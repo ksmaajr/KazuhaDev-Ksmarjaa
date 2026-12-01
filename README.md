@@ -249,6 +249,6 @@ Gunakan **Publikasi Discord** dari menu bot untuk mengirim pengumuman, perubahan
 
 ### Customer Dashboard langsung di Discord
 
-Scheduler memperbarui panel terkelola di `#member-dashboard` setelah endpoint Discord dan token bot terverifikasi. Aktifkan publikasi secara manual dari host dengan `php artisan discord:publish-member-dashboard` jika scheduler belum mengambilnya. Panel menyediakan formulir privat untuk sesi key 15 menit, pilihan paket, konfirmasi invoice dan pembayaran QRIS. Discord memproses masukan formulir. Laravel hanya memeriksa hash dan menyimpan ID lisensi pada cache sesi, tanpa mengirim key kembali atau menampilkannya di kanal. Pengguna sebaiknya tidak menempel key dalam chat.
+Scheduler memperbarui panel terkelola setelah endpoint dan token bot terverifikasi. `php artisan discord:publish-member-dashboard` dapat dijalankan untuk publikasi yang telah disetujui. Member menautkan akun satu kali melalui portal dan OAuth Discord. Panel Discord tidak meminta license key.
 
-Pilih **Perpanjang → paket → Buat invoice → Bayar QRIS**. Invoice dimiliki lisensi yang sedang aktif dalam sesi Discord. Link QRIS membuka halaman pembayaran SumoPod. Verifikasi pembayaran dan pemberian durasi tetap melalui alur settlement yang sama dengan website.
+Pilih **Beli lisensi** atau **Perpanjang**, pilih paket, konfirmasi invoice, lalu pilih **Bayar atau lanjutkan QRIS**. Status invoice di-refresh dari Laravel dan link pembayaran membuka SumoPod. /admin dan /support-queue menyediakan agregat privat sesuai akses akun tertaut dan role guild.

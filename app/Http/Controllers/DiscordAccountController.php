@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LicenseEvent;
 use App\Support\DiscordSettings;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\ConnectionException;
@@ -66,9 +67,12 @@ class DiscordAccountController extends Controller
         }
 
         try {
-            DB::table('discord_account_links')->insert([
-                'scope' => $scope, 'account_id' => $account, 'discord_user_id' => $discordId, 'created_at' => now(), 'updated_at' => now(),
-            ]);
+            DB::transaction(function () use ($scope, $account, $discordId): void {
+                DB::table('discord_account_links')->insert([
+                    'scope' => $scope, 'account_id' => $account, 'discord_user_id' => $discordId, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $this->recordLinkEvent('discord_account_linked', $scope, $account);
+            });
         } catch (UniqueConstraintViolationException) {
             return redirect()->route('discord.account.'.$scope)->withErrors(['discord' => 'Akun sudah tertaut. Lepaskan tautan sebelumnya bila perlu.']);
         }
@@ -80,9 +84,23 @@ class DiscordAccountController extends Controller
     {
         [$scope, $account] = $this->context($request);
         $request->session()->forget('discord_link.'.$scope);
-        DB::table('discord_account_links')->where('scope', $scope)->where('account_id', $account)->delete();
+        DB::transaction(function () use ($scope, $account): void {
+            if (DB::table('discord_account_links')->where('scope', $scope)->where('account_id', $account)->delete()) {
+                $this->recordLinkEvent('discord_account_unlinked', $scope, $account);
+            }
+        });
 
         return redirect()->route('discord.account.'.$scope)->with('success', 'Tautan Discord dilepas.');
+    }
+
+    private function recordLinkEvent(string $action, string $scope, int $account): void
+    {
+        LicenseEvent::create([
+            'action' => $action,
+            'license_key_id' => $scope === 'member' ? $account : null,
+            'user_id' => $scope === 'admin' ? $account : null,
+            'metadata' => ['scope' => $scope],
+        ]);
     }
 
     private function context(Request $request): array

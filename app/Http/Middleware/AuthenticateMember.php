@@ -17,6 +17,9 @@ class AuthenticateMember
             if ($request->expectsJson()) {
                 return response()->json(['success' => false, 'code' => 'member_session_expired'], 401);
             }
+            if ($request->routeIs('discord.account.member') && $request->isMethod('GET')) {
+                $request->session()->put('member_after_login', 'discord.account.member');
+            }
 
             return redirect()->route('member.login')->withErrors(['key' => 'Sesi berakhir atau key sudah tidak tersedia.']);
         }

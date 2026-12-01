@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\LicenseProduct;
 use App\Services\DiscordAccountCommands;
 use App\Services\DiscordBotService;
 use App\Services\DiscordJoinService;
@@ -45,6 +44,11 @@ class DiscordInteractionController extends Controller
 
         if ($interaction['type'] === 3) {
             $action = data_get($interaction, 'data.custom_id');
+            if (in_array($action, ['kz:staff:finance', 'kz:staff:orders', 'kz:staff:licenses', 'kz:staff:support'], true)) {
+                $roles = data_get($interaction, 'member.roles');
+
+                return $this->safely(fn () => response()->json($accounts->staffPanel(substr($action, 9), $user, is_array($roles) ? $roles : [])));
+            }
             if (is_string($action) && $dashboard->handles($action)) {
                 $id = $interaction['id'] ?? null;
                 if (str_starts_with($action, 'kz:member:pay:')) {
@@ -65,12 +69,7 @@ class DiscordInteractionController extends Controller
         if ($interaction['type'] === 5) {
             $components = data_get($interaction, 'data.components');
             if (data_get($interaction, 'data.custom_id') === 'kz:member:login:v1') {
-                $id = $interaction['id'] ?? null;
-                abort_unless(DiscordSettings::snowflake($id), 403);
-                $field = data_get($components, '0.component') ?? data_get($components, '0.components.0');
-                abort_unless(data_get($field, 'custom_id') === 'license_key', 400);
-
-                return $this->safely(fn () => response()->json($dashboard->login($user, $id, data_get($field, 'value'))));
+                return response()->json($dashboard->respond('kz:member:login', $user));
             }
             abort_unless(data_get($interaction, 'data.custom_id') === 'kz:join-application:v1'
                 && is_array($components) && DiscordSettings::snowflake($interaction['id'] ?? null), 403);
@@ -85,6 +84,12 @@ class DiscordInteractionController extends Controller
             return $this->safely(fn () => response()->json($dashboard->respond('kz:member:open', $user)));
         }
 
+        if (in_array($command, ['shop', 'packages', 'buy', 'renew'], true)) {
+            return $this->safely(fn () => response()->json($dashboard->respond(
+                $command === 'renew' ? 'kz:member:renew' : 'kz:member:buy', $user
+            )));
+        }
+
         if ($command === 'ticket') {
             return response()->json($tickets->panel());
         }
@@ -94,6 +99,11 @@ class DiscordInteractionController extends Controller
         }
 
         $roles = data_get($interaction, 'member.roles');
+        if (in_array($command, ['admin', 'support-queue'], true)) {
+            return $this->safely(fn () => response()->json($accounts->staffPanel(
+                $command === 'admin' ? 'home' : 'support', $user, is_array($roles) ? $roles : []
+            )));
+        }
         if (array_key_exists($command, DiscordAccountCommands::DESCRIPTIONS)) {
             return $this->safely(fn () => $this->reply($accounts->response($command, $user, is_array($roles) ? $roles : [])));
         }
@@ -101,8 +111,7 @@ class DiscordInteractionController extends Controller
         $text = match ($command) {
             'join-status' => $join->status($user),
             'website' => route('home'),
-            'shop', 'games' => route('shop'),
-            'packages' => $this->packages(),
+            'games' => route('shop'),
             'status' => DB::selectOne('select 1') !== null ? 'Portal KazuhaDev online · database reachable.' : 'Status database tidak tersedia.',
             'support' => "Gunakan Support Center di Discord. Jaga kerahasiaan license key dan kredensial.\nUse Discord Support Center and keep your license key and credentials private.",
             'help' => '/website · /shop · /packages · /games · /status · /support · /join · /join-status',
@@ -125,17 +134,5 @@ class DiscordInteractionController extends Controller
     private function reply(string $text): JsonResponse
     {
         return response()->json(['type' => 4, 'data' => ['content' => $text, 'flags' => 64, 'allowed_mentions' => ['parse' => []]]]);
-    }
-
-    private function packages(): string
-    {
-        $packages = LicenseProduct::where('is_active', true)->orderBy('price')->limit(8)->get(['name', 'price']);
-        $lines = $packages->map(function (LicenseProduct $product): string {
-            $name = str_replace(['\\', '*', '_', '`', '~', '|', '<', '>', '@', "\r", "\n"], '', $product->name);
-
-            return '• '.mb_substr($name, 0, 80).' · Rp'.number_format($product->price, 0, ',', '.');
-        });
-
-        return "Paket aktif / Active packages\n".$lines->join("\n")."\n".route('shop');
     }
 }

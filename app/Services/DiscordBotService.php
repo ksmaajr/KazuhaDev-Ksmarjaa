@@ -14,6 +14,7 @@ class DiscordBotService
 
     public const COMMANDS = [
         'member-dashboard' => 'Buka dashboard member privat / Open private member dashboard',
+        'buy' => 'Pilih paket aktif dan buat invoice / Choose a plan',
         'join' => 'Ajukan Community Member / Apply to join',
         'join-status' => 'Cek status pendaftaran / Check application status',
         'help' => 'Panduan KazuhaDev / KazuhaDev help',

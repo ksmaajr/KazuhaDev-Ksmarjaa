@@ -23,7 +23,10 @@ class DiscordTicketService
 
     private const ACTIONS = ['claim', 'priority', 'close', 'reopen'];
 
-    public function __construct(private readonly DiscordBotService $bot) {}
+    public function __construct(
+        private readonly DiscordBotService $bot,
+        private readonly DiscordAccountCommands $accounts,
+    ) {}
 
     public function enabled(): bool
     {
@@ -143,10 +146,7 @@ class DiscordTicketService
     private function action(string $user, string $reference, string $channel, array $roles, string $action): string
     {
         $ticket = DB::table('discord_support_tickets')->where('channel_id', $channel)->first();
-        $staff = (array) config('discord.tickets.staff_roles');
-        $roles = array_filter($roles, static fn (mixed $role): bool => is_string($role));
-
-        if (! $ticket || (! array_intersect($staff, $roles) && ! ($action === 'close' && $user === $ticket->owner_id))) {
+        if (! $ticket || (! ($action === 'close' && $user === $ticket->owner_id) && ! $this->accounts->staffAuthorized('support', $user, $roles))) {
             return 'Akses ditolak / Access denied.';
         }
         if (! $this->record($ticket->id, $reference, $user, 'requested_'.$action)) {

@@ -36,7 +36,11 @@ class MemberController extends Controller
         $request->session()->regenerate(true);
         $request->session()->put('member_license_id', $license->id);
 
-        return redirect()->route('member.dashboard');
+        $destination = $request->session()->pull('member_after_login') === 'discord.account.member'
+            ? 'discord.account.member'
+            : 'member.dashboard';
+
+        return redirect()->route($destination);
     }
 
     public function dashboard(Request $request): View

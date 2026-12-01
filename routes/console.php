@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\DiscordBotService;
+use App\Services\DiscordCustomerRoleSync;
 use App\Services\DiscordJoinService;
 use App\Services\DiscordMemberDashboard;
 use Illuminate\Foundation\Inspiring;
@@ -42,3 +43,17 @@ Artisan::command('discord:publish-member-dashboard', function (DiscordMemberDash
 })->purpose('Update the managed Discord member dashboard after deployment');
 
 Schedule::command('discord:publish-member-dashboard')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('discord:reconcile-customers', function (DiscordCustomerRoleSync $sync): int {
+    try {
+        $this->info('Roles pelanggan berubah: '.$sync->run());
+    } catch (RuntimeException $error) {
+        $this->error($error->getMessage());
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Reconcile only the Discord customer role owned by the integration');
+
+Schedule::command('discord:reconcile-customers')->everyFiveMinutes()->withoutOverlapping();

@@ -9,6 +9,7 @@ use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\DiscordCustomerRoleSync;
 use App\Services\DiscordMemberDashboard;
 use App\Services\DiscordPaymentDelivery;
 use App\Services\DiscordTicketService;
@@ -16,7 +17,6 @@ use App\Services\SumoPodService;
 use App\Support\DiscordSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -26,30 +26,78 @@ class DiscordIntegrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_member_dashboard_accepts_a_private_license_and_creates_one_renewal_invoice(): void
+    public function test_customer_role_reconciliation_preserves_manual_roles_and_removes_managed_roles_after_unlink(): void
+    {
+        Http::preventStrayRequests();
+        config(['discord.token' => 'TEST-placeholder-token', 'discord.customer_role_sync' => true]);
+        $guild = config('discord.guild_id');
+        $app = config('discord.application_id');
+        $role = config('discord.verified_customer_role_id');
+        $botRole = '1577230000000000010';
+        $linked = '1577230000000000011';
+        $unlinked = '1577230000000000012';
+        $manual = '1577230000000000013';
+        $base = 'https://discord.com/api/v10/guilds/'.$guild;
+        $license = LicenseKey::factory()->create();
+        DB::table('discord_account_links')->insert(['scope' => 'member', 'account_id' => $license->id, 'discord_user_id' => $linked]);
+        DB::table('discord_customer_role_states')->insert([
+            ['discord_user_id' => $unlinked, 'managed' => true, 'checked_at' => now()->subMinute()],
+            ['discord_user_id' => $manual, 'managed' => false, 'checked_at' => now()->subMinute()],
+        ]);
+        Http::fake([
+            'https://discord.com/api/v10/oauth2/applications/@me' => Http::response(['id' => $app]),
+            $base.'/roles' => Http::response([
+                ['id' => $botRole, 'position' => 15],
+                ['id' => $role, 'position' => 4, 'name' => 'Verified Customer', 'managed' => false, 'permissions' => '0'],
+            ]),
+            $base.'/members/'.$app => Http::response(['roles' => [$botRole]]),
+            $base.'/members/'.$linked => Http::response(['roles' => []]),
+            $base.'/members/'.$unlinked => Http::response(['roles' => [$role]]),
+            $base.'/members/'.$manual => Http::response(['roles' => [$role]]),
+            $base.'/members/*/roles/'.$role => Http::response([], 204),
+        ]);
+        $this->assertSame(2, app(DiscordCustomerRoleSync::class)->run());
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && $request->url() === $base.'/members/'.$linked.'/roles/'.$role);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && $request->url() === $base.'/members/'.$unlinked.'/roles/'.$role);
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'DELETE' && str_contains($request->url(), $manual));
+        $this->assertDatabaseHas('discord_customer_role_states', ['discord_user_id' => $linked, 'managed' => true]);
+    }
+
+    public function test_member_dashboard_requires_linking_and_deduplicates_purchase_and_renewal(): void
     {
         $keys = sodium_crypto_sign_keypair();
         config(['discord.public_key' => bin2hex(sodium_crypto_sign_publickey($keys))]);
         $secret = sodium_crypto_sign_secretkey($keys);
-        $key = 'KF-TEST-DISCORD-PRIVATE';
-        $license = LicenseKey::factory()->create(['key_hash' => hash('sha256', $key)]);
+        $license = LicenseKey::factory()->create();
         $product = LicenseProduct::factory()->create(['is_active' => true, 'name' => 'TEST Renewal']);
+        $user = '1577230000000000002';
         $interaction = ['id' => '1577230000000000001', 'type' => 3, 'guild_id' => config('discord.guild_id'),
-            'application_id' => config('discord.application_id'), 'member' => ['user' => ['id' => '1577230000000000002']]];
-        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:login']], $secret)->assertJsonPath('type', 9);
-        $modal = array_replace($interaction, ['type' => 5, 'data' => ['custom_id' => 'kz:member:login:v1',
-            'components' => [['component' => ['custom_id' => 'license_key', 'value' => $key]]]]]);
-        $this->signed($modal, $secret)->assertOk()->assertJsonPath('data.flags', 64)->assertSee('Berhasil masuk')->assertDontSee($key);
+            'application_id' => config('discord.application_id'), 'member' => ['user' => ['id' => $user]]];
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:login']], $secret)
+            ->assertJsonPath('type', 4)->assertSee('Tautkan akun di portal');
+        $legacy = array_replace($interaction, ['type' => 5, 'data' => ['custom_id' => 'kz:member:login:v1']]);
+        $this->signed($legacy, $secret)->assertJsonPath('type', 4)->assertSee('Tautkan akun di portal');
+        $confirm = $interaction + ['data' => ['custom_id' => 'kz:member:confirm:'.$product->id]];
+        $this->signed($confirm, $secret)->assertSee('Tautkan akun di portal');
+        $this->assertDatabaseCount('purchase_orders', 0);
+
+        DB::table('discord_account_links')->insert(['scope' => 'member', 'account_id' => $license->id, 'discord_user_id' => $user]);
         $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:renew']], $secret)
             ->assertJsonPath('data.components.1.components.0.options.0.value', (string) $product->id);
-        $confirm = $interaction + ['data' => ['custom_id' => 'kz:member:confirm:'.$product->id]];
-        $this->signed($confirm, $secret)->assertOk()->assertSee('Bayar QRIS');
-        $this->signed($confirm, $secret)->assertOk()->assertSee('Bayar QRIS');
-        $this->assertDatabaseCount('purchase_orders', 1);
+        $this->signed($confirm, $secret)->assertJsonPath('data.flags', 64)->assertSee('lanjutkan QRIS');
+        $this->signed($confirm, $secret)->assertSee('lanjutkan QRIS');
+        $purchase = array_replace($interaction, ['id' => '1577230000000000005', 'data' => ['custom_id' => 'kz:member:purchase:'.$product->id]]);
+        $this->signed($purchase, $secret)->assertSee('lanjutkan QRIS');
+        $this->assertDatabaseCount('purchase_orders', 2);
         $this->assertDatabaseHas('purchase_orders', ['owner_license_id' => $license->id, 'purpose' => 'renewal', 'status' => 'pending']);
-        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:logout']], $secret)->assertSee('sudah diakhiri');
-        $this->signed($modal, $secret)->assertSee('sudah diproses');
-        $this->signed($confirm, $secret)->assertSee('Masuk dulu');
+        $this->assertDatabaseHas('purchase_orders', ['owner_license_id' => $license->id, 'purpose' => 'purchase', 'amount' => $product->price]);
+        $invoice = PurchaseOrder::where('purpose', 'purchase')->firstOrFail();
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:cancel:'.$invoice->id]], $secret)
+            ->assertSee('Konfirmasi pembatalan');
+        $this->assertSame('pending', $invoice->fresh()->status);
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:cancel-confirm:'.$invoice->id]], $secret)
+            ->assertSee('cancelled');
+        $this->assertSame('cancelled', $invoice->fresh()->status);
     }
 
     public function test_member_dashboard_only_returns_private_payment_link_to_invoice_owner(): void
@@ -63,8 +111,8 @@ class DiscordIntegrationTest extends TestCase
         $order->gateway_payment_url = 'https://pay-sandbox.sumopod.com/payments/TEST';
         $this->mock(SumoPodService::class)->shouldReceive('createLink')->once()
             ->withArgs(fn (PurchaseOrder $invoice): bool => $invoice->is($order))->andReturn($order);
-        Cache::put('discord-member-session:1577230000000000003', $other->id, 60);
-        Cache::put('discord-member-session:1577230000000000004', $owner->id, 60);
+        DB::table('discord_account_links')->insert(['scope' => 'member', 'account_id' => $other->id, 'discord_user_id' => '1577230000000000003']);
+        DB::table('discord_account_links')->insert(['scope' => 'member', 'account_id' => $owner->id, 'discord_user_id' => '1577230000000000004']);
         $panel = app(DiscordMemberDashboard::class);
         $panel->pay('kz:member:pay:'.$order->id, '1577230000000000003', 'TEST-foreign-token');
         $panel->pay('kz:member:pay:'.$order->id, '1577230000000000004', 'TEST-owner-token');
@@ -210,6 +258,11 @@ class DiscordIntegrationTest extends TestCase
         $this->signed($interaction, $secret)->assertOk()->assertSee('Staff access denied.');
         $interaction['member']['roles'] = [config('discord.staff_roles.finance.0')];
         $this->signed($interaction, $secret)->assertOk()->assertJsonPath('data.flags', 64)->assertSee('Gross');
+        $interaction['data']['name'] = 'support-queue';
+        $this->signed($interaction, $secret)->assertOk()->assertSee('Terbuka');
+        $interaction['member']['roles'] = [config('discord.staff_roles.finance.2')];
+        $this->signed($interaction, $secret)->assertOk()->assertSee('Akses untuk area ini ditolak.');
+        $interaction['member']['roles'] = [config('discord.staff_roles.finance.0')];
         $interaction['data']['name'] = 'licenses';
         $this->signed($interaction, $secret)->assertOk()->assertJsonPath('data.flags', 64)->assertSee('Non-revoked licenses');
         $this->delete('/discord/account')->assertRedirect();
@@ -267,6 +320,9 @@ class DiscordIntegrationTest extends TestCase
         $service->perform($action, 'kz:ticket:claim');
         $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'assignee_id' => null]);
         $action['member']['roles'] = [config('discord.tickets.staff_roles.0')];
+        $service->perform($action, 'kz:ticket:claim');
+        $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'assignee_id' => null]);
+        DB::table('discord_account_links')->insert(['scope' => 'admin', 'account_id' => User::factory()->create()->id, 'discord_user_id' => $other]);
         $service->perform($action, 'kz:ticket:claim');
         $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'assignee_id' => $other]);
     }

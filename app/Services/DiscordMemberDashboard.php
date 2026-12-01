@@ -2,13 +2,12 @@
 
 namespace App\Services;
 
-use App\Models\LicenseKey;
 use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
 use App\Models\Setting;
 use App\Support\DiscordSettings;
 use App\Support\LicenseDuration;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -25,7 +24,7 @@ class DiscordMemberDashboard
 
     public function publish(DiscordBotService $bot): bool
     {
-        if (Setting::valueFor('discord_member_panel_version') === '1' || DiscordSettings::token() === ''
+        if (Setting::valueFor('discord_member_panel_version') === '2' || DiscordSettings::token() === ''
             || DiscordSettings::publicKey() === '' || app()->environment('local', 'testing')) {
             return false;
         }
@@ -54,122 +53,190 @@ class DiscordMemberDashboard
         if (is_string($image) && str_starts_with($image, 'https://')) {
             $embed['image'] = ['url' => $image];
         }
-        $embed['description'] = '**Masuk dengan license key di formulir privat.** Setelah masuk, cek status lisensi, lihat invoice, atau pilih paket dan buat invoice renewal langsung dari Discord.';
+        $embed['description'] = '**Tautkan akun melalui portal resmi.** Setelah tertaut, lihat lisensi, pilih paket pembelian atau perpanjangan, dan kelola invoice di Discord.';
         foreach ($embed['fields'] ?? [] as $index => $field) {
             if (($field['name'] ?? null) === 'English') {
-                $embed['fields'][$index]['value'] = 'Sign in through the private form. Check your license and invoices, or choose a renewal plan and create an invoice in Discord.';
+                $embed['fields'][$index]['value'] = 'Link your account through the official portal. Then check licenses, select plans and manage invoices in Discord.';
             }
         }
         if (! $bot->request('PATCH', $messagePath, [
             'embeds' => [$embed], 'allowed_mentions' => ['parse' => []],
             'components' => [['type' => 1, 'components' => [
                 ['type' => 2, 'style' => 1, 'label' => 'Buka Customer Dashboard', 'custom_id' => 'kz:member:open'],
-                $this->button('Masuk dengan license key', 'login'),
+                $this->button('Tautkan akun', 'login'),
                 $this->button('Pilih paket renewal', 'renew'),
+                $this->button('Beli lisensi', 'buy'),
             ]]],
         ])->successful()) {
             throw new RuntimeException('Discord menolak pembaruan panel member.');
         }
         $bot->syncCommands();
-        Setting::updateOrCreate(['name' => 'discord_member_panel_version'], ['value' => '1']);
+        Setting::updateOrCreate(['name' => 'discord_member_panel_version'], ['value' => '2']);
 
         return true;
     }
 
     public function handles(string $action): bool
     {
-        return in_array($action, ['kz:member:open', 'kz:member:license', 'kz:member:orders', 'kz:member:renew', 'kz:member:package', 'kz:member:login', 'kz:member:logout'], true)
-            || preg_match('/\Akz:member:(confirm|pay):[1-9][0-9]{0,17}\z/', $action) === 1;
-    }
-
-    public function login(string $user, string $interactionId, mixed $key): array
-    {
-        if (! Cache::add('discord-login-interaction:'.$interactionId, true, now()->addMinutes(6))) {
-            return $this->panel('Formulir ini sudah diproses.');
-        }
-        $limit = 'discord-member-login:'.$user;
-        if (RateLimiter::tooManyAttempts($limit, 5)) {
-            return $this->panel('Terlalu banyak percobaan. Coba lagi dalam satu menit.');
-        }
-        RateLimiter::hit($limit, 60);
-        $license = is_string($key) && strlen($key) <= 80 && $key !== ''
-            ? LicenseKey::where('key_hash', hash('sha256', trim($key)))->whereNull('revoked_at')->first()
-            : null;
-        if (! $license) {
-            return $this->panel('License key tidak valid atau akses telah dicabut.');
-        }
-        Cache::put('discord-member-session:'.$user, $license->id, now()->addMinutes(15));
-
-        return $this->panel('Berhasil masuk. Sesi lisensi Discord berlaku 15 menit.');
+        return in_array($action, ['kz:member:open', 'kz:member:license', 'kz:member:orders', 'kz:member:buy',
+            'kz:member:renew', 'kz:member:package', 'kz:member:purchase-package', 'kz:member:login', 'kz:member:logout'], true)
+            || preg_match('/\Akz:member:(confirm|purchase|pay|invoice|cancel|cancel-confirm|buy-page|renew-page):[1-9][0-9]{0,17}\z/', $action) === 1;
     }
 
     public function respond(string $action, string $user, mixed $selection = null, ?string $interactionId = null): array
     {
-        if ($action === 'kz:member:login') {
-            return ['type' => 9, 'data' => ['custom_id' => 'kz:member:login:v1', 'title' => 'Masuk ke Customer Dashboard',
-                'components' => [['type' => 18, 'label' => 'License key · formulir privat', 'component' => [
-                    'type' => 4, 'custom_id' => 'license_key', 'style' => 1, 'max_length' => 80, 'required' => true,
-                ]]],
-            ]];
+        if (in_array($action, ['kz:member:login', 'kz:member:logout'], true)) {
+            return $this->linkPrompt();
         }
-        if ($action === 'kz:member:logout') {
-            Cache::forget('discord-member-session:'.$user);
 
-            return $this->panel('Sesi license key Discord sudah diakhiri.');
+        $owner = $this->accounts->memberLicense($user);
+        $name = substr($action, strlen('kz:member:'));
+        [$verb, $target] = array_pad(explode(':', $name, 2), 2, null);
+
+        if (in_array($verb, ['renew', 'buy', 'renew-page', 'buy-page'], true)) {
+            return $this->catalog(str_starts_with($verb, 'renew'), min((int) ($target ?? 1), 1000));
         }
-        if (str_starts_with($action, 'kz:member:confirm:')) {
-            $owner = $this->accounts->memberLicense($user);
-            if (! $owner || $interactionId === null) {
-                return $this->panel('Masuk dulu dengan license key sebelum membuat invoice.');
-            }
-            $invoice = $this->purchases->order($owner, (int) substr($action, strlen('kz:member:confirm:')),
-                Uuid::uuid5(Uuid::NAMESPACE_URL, 'kazuhadev:discord:renewal:'.$interactionId)->toString(), null, true)->refresh();
-
-            return $this->panel('Invoice **'.$invoice->number.'** · Rp '.number_format($invoice->amount, 0, ',', '.').' · '.$invoice->status,
-                $invoice->status === 'pending' ? [['type' => 1, 'components' => [$this->button('Bayar QRIS', 'pay:'.$invoice->id)]]] : []);
-        }
-        $description = match ($action) {
-            'kz:member:license' => $this->summary('mylicense', $user),
-            'kz:member:orders' => $this->summary('myorders', $user),
-            'kz:member:renew' => 'Pilih paket perpanjangan dari daftar.',
-            'kz:member:package' => 'Konfirmasi untuk membuat invoice. Pembayaran dilakukan terpisah.',
-            default => 'Masuk lewat formulir privat, cek lisensi dan invoice, atau pilih paket perpanjangan.',
-        };
-        $rows = [];
-
-        if ($action === 'kz:member:renew') {
-            $options = LicenseProduct::where('is_active', true)->orderBy('price')->orderBy('id')->limit(25)->get()
-                ->map(fn (LicenseProduct $product): array => [
-                    'label' => mb_substr($product->name, 0, 100),
-                    'value' => (string) $product->id,
-                    'description' => mb_substr('Rp '.number_format($product->price, 0, ',', '.').' · '.LicenseDuration::label($product->duration_seconds ?? $product->days * 86400), 0, 100),
-                ])->all();
-            if ($options === []) {
-                $description = 'Belum ada paket perpanjangan aktif.';
-            } else {
-                $rows[] = ['type' => 1, 'components' => [['type' => 3, 'custom_id' => 'kz:member:package', 'placeholder' => 'Pilih paket renewal / Choose a plan', 'options' => $options]]];
-            }
-        } elseif ($action === 'kz:member:orders' && ($owner = $this->accounts->memberLicense($user))) {
-            $pending = PurchaseOrder::where('owner_license_id', $owner->id)->where('purpose', 'renewal')
-                ->where('status', 'pending')->latest('id')->limit(4)->get(['id', 'number']);
-            if ($pending->isNotEmpty()) {
-                $rows[] = ['type' => 1, 'components' => $pending->map(
-                    fn (PurchaseOrder $order): array => $this->button('Bayar '.$order->number, 'pay:'.$order->id)
-                )->all()];
-            }
-        } elseif ($action === 'kz:member:package') {
+        if (in_array($verb, ['package', 'purchase-package'], true)) {
             $product = is_string($selection) && preg_match('/\A[1-9][0-9]{0,17}\z/', $selection)
                 ? LicenseProduct::where('is_active', true)->find($selection)
                 : null;
-            if ($product) {
-                $description = '**'.mb_substr($product->name, 0, 100).'** · Rp '.number_format($product->price, 0, ',', '.')."\n".$description;
-                $rows[] = ['type' => 1, 'components' => [$this->button('Buat invoice', 'confirm:'.$product->id)]];
-            } else {
-                $description = 'Paket sudah tidak tersedia. Pilih paket lain.';
+            if (! $product) {
+                return $this->panel('Paket sudah tidak tersedia. Pilih paket lain.');
             }
+            if (! $owner) {
+                return $this->linkPrompt();
+            }
+
+            return $this->panel($product->name.' · '.$this->planSummary($product)."\n"
+                .'Periksa paket dan nominal. Mengonfirmasi akan membuat invoice. Pembayaran QRIS dilakukan terpisah.',
+                [['type' => 1, 'components' => [$this->button('Konfirmasi paket dan buat invoice', ($verb === 'package' ? 'confirm:' : 'purchase:').$product->id)]]]);
+        }
+        if (! $owner) {
+            return $this->linkPrompt();
         }
 
-        return $this->panel($description, $rows);
+        if (in_array($verb, ['confirm', 'purchase'], true) && $interactionId !== null) {
+            $invoice = $this->purchases->order($owner, (int) $target,
+                Uuid::uuid5(Uuid::NAMESPACE_URL, 'kazuhadev:discord:order:'.$interactionId)->toString(), null, $verb === 'confirm')->refresh();
+
+            return $this->invoice($invoice);
+        }
+        if ($verb === 'invoice') {
+            $invoice = $this->ownedOrders($owner->id)->find((int) $target);
+
+            return $invoice ? $this->invoice($invoice) : $this->panel('Invoice tidak ditemukan.');
+        }
+        if (in_array($verb, ['cancel', 'cancel-confirm'], true)) {
+            $invoice = $this->ownedOrders($owner->id)->find((int) $target);
+            if (! $invoice || ! $this->canCancel($invoice)) {
+                return $this->panel('Invoice tidak tersedia untuk pembatalan. Periksa status melalui Invoice.');
+            }
+            if ($verb === 'cancel') {
+                return $this->panel('Batalkan invoice '.$invoice->number.' senilai Rp '.number_format($invoice->amount, 0, ',', '.').'?',
+                    [['type' => 1, 'components' => [
+                        $this->button('Konfirmasi pembatalan', 'cancel-confirm:'.$invoice->id),
+                        $this->button('Kembali', 'invoice:'.$invoice->id),
+                    ]]]);
+            }
+            $accepted = RateLimiter::attempt('discord-cancel:'.$owner->id, 10, function () use ($invoice): bool {
+                $this->purchases->cancel($invoice, null, null);
+
+                return true;
+            });
+
+            return $accepted ? $this->invoice($invoice->refresh()) : $this->panel('Batas pembatalan tercapai. Coba lagi dalam satu menit.');
+        }
+        if ($verb === 'orders') {
+            $orders = $this->ownedOrders($owner->id)->latest('id')->limit(5)->get();
+            if ($orders->isEmpty()) {
+                return $this->panel('Belum ada invoice untuk akun ini.');
+            }
+
+            return $this->panel('Pilih invoice untuk memeriksa status atau melanjutkan pembayaran.',
+                [['type' => 1, 'components' => $orders->map(fn (PurchaseOrder $order): array => $this->button($order->number.' · '.$order->status, 'invoice:'.$order->id))->all()]]);
+        }
+
+        $remaining = $owner->expires_at ? LicenseDuration::label((int) max(0, $owner->expires_at->getTimestamp() - now()->getTimestamp())) : 'Belum dimulai';
+        $expires = $owner->expires_at?->setTimezone('Asia/Jakarta')->format('d M Y H:i').' WIB';
+        $games = $owner->games()->pluck('games.name')->join(', ');
+        $pending = $this->ownedOrders($owner->id)->where('status', 'pending')->count();
+
+        return $this->panel("Akun tertaut · 1 lisensi\nStatus: ".$owner->status()
+            ."\nSisa durasi: ".$remaining."\nKedaluwarsa: ".($owner->expires_at ? $expires : '—')
+            ."\nAktivasi: ".($owner->activated_at ? 'Sudah aktif' : 'Belum aktif')
+            ."\nPerangkat: ".($owner->hwid_hash ? 'Terikat' : 'Belum terikat')
+            ."\nAkses: ".mb_substr($games ?: '—', 0, 450)."\nInvoice tertunda: ".$pending);
+    }
+
+    private function linkPrompt(): array
+    {
+        return $this->panel('Tautkan akun member melalui portal resmi untuk melihat data pribadi atau membuat invoice.',
+            [$this->link('Tautkan akun di portal', route('discord.account.member'))]);
+    }
+
+    private function catalog(bool $renewal, int $page): array
+    {
+        $products = LicenseProduct::where('is_active', true)->orderBy('price')->orderBy('id')
+            ->simplePaginate(20, ['*'], 'page', $page);
+        $rows = [];
+        if ($products->isNotEmpty()) {
+            $rows[] = ['type' => 1, 'components' => [['type' => 3,
+                'custom_id' => $renewal ? 'kz:member:package' : 'kz:member:purchase-package',
+                'placeholder' => 'Pilih paket', 'options' => $products->getCollection()->map(fn (LicenseProduct $product): array => [
+                    'label' => mb_substr($product->name, 0, 100), 'value' => (string) $product->id,
+                    'description' => $this->planSummary($product),
+                ])->all(),
+            ]]];
+        }
+        $paging = [];
+        $prefix = $renewal ? 'renew-page:' : 'buy-page:';
+        if ($page > 1) {
+            $paging[] = $this->button('Sebelumnya', $prefix.($page - 1));
+        }
+        if ($products->hasMorePages() && $page < 1000) {
+            $paging[] = $this->button('Berikutnya', $prefix.($page + 1));
+        }
+        if ($paging !== []) {
+            $rows[] = ['type' => 1, 'components' => $paging];
+        }
+
+        return $this->panel(($products->isEmpty() ? 'Tidak ada paket pada halaman ini.' : ($renewal ? 'Paket perpanjangan' : 'Katalog lisensi')).' · Halaman '.$page, $rows);
+    }
+
+    private function planSummary(LicenseProduct $product): string
+    {
+        return mb_substr('Rp '.number_format($product->price, 0, ',', '.').' · '
+            .LicenseDuration::label($product->duration_seconds ?? $product->days * 86400), 0, 100);
+    }
+
+    private function ownedOrders(int $owner): Builder
+    {
+        return PurchaseOrder::where('owner_license_id', $owner);
+    }
+
+    private function invoice(PurchaseOrder $order): array
+    {
+        $rows = [];
+        $actions = [$this->button('Perbarui status', 'invoice:'.$order->id)];
+        if ($order->status === 'pending') {
+            $actions[] = $this->button('Bayar atau lanjutkan QRIS', 'pay:'.$order->id);
+        }
+        if ($this->canCancel($order)) {
+            $actions[] = $this->button('Batalkan invoice', 'cancel:'.$order->id);
+        }
+        $rows[] = ['type' => 1, 'components' => $actions];
+        $expires = $order->gateway_expires_at?->setTimezone('Asia/Jakarta')->format('d M Y H:i');
+
+        return $this->panel('Invoice **'.$order->number.'** · Rp '.number_format($order->amount, 0, ',', '.')
+            ."\nPaket: ".$order->product_name."\nOrder: ".$order->status
+            ."\nGateway: ".($order->gateway_status ?? 'Belum dibuat').' · '.($order->gateway_mode ?? 'Belum dipilih')
+            ."\nKedaluwarsa: ".($expires ? $expires.' WIB' : '—'), $rows);
+    }
+
+    private function canCancel(PurchaseOrder $order): bool
+    {
+        return $order->status === 'pending' && ! $order->gateway_payment_id
+            && ! in_array($order->gateway_status, ['creating', 'uncertain'], true);
     }
 
     public function pay(string $action, string $user, mixed $token): void
@@ -179,7 +246,7 @@ class DiscordMemberDashboard
         }
         try {
             $owner = $this->accounts->memberLicense($user);
-            $order = $owner ? PurchaseOrder::where('owner_license_id', $owner->id)->where('purpose', 'renewal')
+            $order = $owner ? $this->ownedOrders($owner->id)
                 ->where('status', 'pending')->find((int) substr($action, strlen('kz:member:pay:'))) : null;
             $payload = $this->panel('Invoice tidak ditemukan atau sesi sudah berakhir.');
             if ($order) {
@@ -209,9 +276,9 @@ class DiscordMemberDashboard
     private function panel(string $description, array $rows = []): array
     {
         $navigation = ['type' => 1, 'components' => [
-            $this->button('Masuk', 'login'), $this->button('Lisensi', 'license'),
+            $this->button('Tautkan', 'login'), $this->button('Lisensi', 'license'),
             $this->button('Invoice', 'orders'), $this->button('Perpanjang', 'renew'),
-            $this->button('Keluar sesi', 'logout'),
+            $this->button('Beli lisensi', 'buy'),
         ]];
 
         return ['type' => 4, 'data' => [
@@ -220,13 +287,6 @@ class DiscordMemberDashboard
             'embeds' => [['title' => 'Customer Dashboard', 'description' => $description, 'color' => 0x7C3AED]],
             'components' => [$navigation, ...$rows],
         ]];
-    }
-
-    private function summary(string $name, string $user): string
-    {
-        $summary = $this->accounts->response($name, $user, []);
-
-        return explode("\nhttp", $summary, 2)[0];
     }
 
     private function button(string $label, string $action): array

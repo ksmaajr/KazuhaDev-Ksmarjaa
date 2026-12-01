@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\LicenseKey;
 use App\Models\PurchaseOrder;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DiscordAccountCommands
@@ -24,6 +23,7 @@ class DiscordAccountCommands
         'finance-report' => 'Ringkasan keuangan bulan ini / Monthly finance',
         'orders' => 'Ringkasan order / Order overview',
         'licenses' => 'Ringkasan lisensi / License overview',
+        'support-queue' => 'Antrean tiket privat staf / Private support queue',
     ];
 
     public function response(string $name, string $discordId, array $roles): string
@@ -64,19 +64,53 @@ class DiscordAccountCommands
 
     public function memberLicense(string $discordId): ?LicenseKey
     {
-        $id = Cache::get('discord-member-session:'.$discordId) ?? $this->linked('member', $discordId);
+        $id = $this->linked('member', $discordId);
 
         return $id ? LicenseKey::query()->whereNull('revoked_at')->find($id) : null;
+    }
+
+    public function staffPanel(string $screen, string $discordId, array $roles): array
+    {
+        $finance = $this->staffAuthorized('finance', $discordId, $roles);
+        $licenses = $this->staffAuthorized('licenses', $discordId, $roles);
+        $support = $this->staffAuthorized('support', $discordId, $roles);
+        $description = 'Akses staf ditolak. Tautkan administrator website dan gunakan role yang sesuai.';
+        $buttons = [['type' => 2, 'style' => 5, 'label' => 'Tautkan akun admin', 'url' => route('discord.account.admin')]];
+        if ($finance || $licenses || $support) {
+            $description = 'Pilih area kerja sesuai akses Anda.';
+            if ($screen === 'finance' && $finance) {
+                $description = $this->finance('finance-report');
+            } elseif ($screen === 'licenses' && $licenses) {
+                $description = 'Lisensi belum dicabut · '.LicenseKey::whereNull('revoked_at')->count();
+            } elseif ($screen === 'orders' && $finance) {
+                $description = 'Order production tertunda · '.PurchaseOrder::where('gateway_mode', 'production')->where('status', 'pending')->count();
+            } elseif ($screen === 'support' && $support) {
+                $tickets = DB::table('discord_support_tickets');
+                $open = (clone $tickets)->where('status', 'open');
+                $description = 'Terbuka · '.(clone $open)->count().' · Belum diambil · '.(clone $open)->whereNull('assignee_id')->count()
+                    .' · Prioritas tinggi · '.(clone $open)->where('priority', 'high')->count();
+            } elseif ($screen !== 'home') {
+                $description = 'Akses untuk area ini ditolak.';
+            }
+
+            foreach (['finance' => ['Finance', $finance], 'orders' => ['Order', $finance], 'licenses' => ['Lisensi', $licenses], 'support' => ['Antrean tiket', $support]] as $key => [$label, $allowed]) {
+                if ($allowed) {
+                    $buttons[] = ['type' => 2, 'style' => 2, 'label' => $label, 'custom_id' => 'kz:staff:'.$key];
+                }
+            }
+        }
+
+        return ['type' => 4, 'data' => [
+            'flags' => 64, 'allowed_mentions' => ['parse' => []],
+            'embeds' => [['title' => 'KazuhaDev Staff Workspace', 'description' => $description, 'color' => 0x7C3AED]],
+            'components' => $buttons ? [['type' => 1, 'components' => $buttons]] : [],
+        ]];
     }
 
     private function staff(string $name, string $discordId, array $roles): string
     {
         $scope = $name === 'licenses' ? 'licenses' : 'finance';
-        $permitted = (array) config('discord.staff_roles.'.$scope);
-        $staffRoles = array_filter($roles, static fn (mixed $role): bool => is_string($role));
-        $id = $this->linked('admin', $discordId);
-        $admin = $id ? User::find($id) : null;
-        if (! $admin?->isAdmin() || ! array_intersect($permitted, $staffRoles)) {
+        if (! $this->staffAuthorized($scope, $discordId, $roles)) {
             return 'Akses staf ditolak. / Staff access denied.';
         }
 
@@ -91,6 +125,16 @@ class DiscordAccountCommands
             'orders' => 'orders.index',
             'licenses' => 'licenses',
         });
+    }
+
+    public function staffAuthorized(string $scope, string $discordId, array $roles): bool
+    {
+        $permitted = (array) config($scope === 'support' ? 'discord.tickets.staff_roles' : 'discord.staff_roles.'.$scope);
+        $staffRoles = array_filter($roles, static fn (mixed $role): bool => is_string($role));
+        $id = $this->linked('admin', $discordId);
+        $admin = $id ? User::find($id) : null;
+
+        return $admin?->isAdmin() === true && (bool) array_intersect($permitted, $staffRoles);
     }
 
     private function finance(string $name): string
