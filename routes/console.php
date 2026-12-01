@@ -1,6 +1,8 @@
 <?php
 
+use App\Services\DiscordBotService;
 use App\Services\DiscordJoinService;
+use App\Services\DiscordMemberDashboard;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -26,3 +28,17 @@ Artisan::command('discord:sync-join-roles', function (DiscordJoinService $join):
 })->purpose('Grant Community Member after reviewed Discord applications');
 
 Schedule::command('discord:sync-join-roles')->everyMinute()->withoutOverlapping();
+
+Artisan::command('discord:publish-member-dashboard', function (DiscordMemberDashboard $dashboard, DiscordBotService $bot): int {
+    try {
+        $dashboard->publish($bot);
+    } catch (RuntimeException $error) {
+        $this->error($error->getMessage());
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Update the managed Discord member dashboard after deployment');
+
+Schedule::command('discord:publish-member-dashboard')->everyFiveMinutes()->withoutOverlapping();

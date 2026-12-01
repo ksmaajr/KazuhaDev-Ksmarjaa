@@ -246,3 +246,9 @@ Set `DISCORD_OAUTH_CLIENT_SECRET` di environment server. Daftarkan dua Redirect 
 
 Command personal mencakup status member, status lisensi, invoice yang dimiliki dan akses ke renewal resmi. Ringkasan staf memerlukan akun admin tertaut dan ID role Discord yang sesuai. Command data privat merespons secara ephemeral. Perubahan lisensi, reset HWID, pembayaran, dan pengelolaan administrator tetap dilakukan melalui portal terautentikasi.
 Gunakan **Publikasi Discord** dari menu bot untuk mengirim pengumuman, perubahan produk, catatan rilis, roadmap, atau status layanan dalam dua bahasa. Ringkasan finance melalui /sales, /revenue dan /finance-report memakai definisi FinanceReportService dan periode Asia/Jakarta.
+
+### Customer Dashboard langsung di Discord
+
+Scheduler memperbarui panel terkelola di `#member-dashboard` setelah endpoint Discord dan token bot terverifikasi. Aktifkan publikasi secara manual dari host dengan `php artisan discord:publish-member-dashboard` jika scheduler belum mengambilnya. Panel menyediakan formulir privat untuk sesi key 15 menit, pilihan paket, konfirmasi invoice dan pembayaran QRIS. Discord memproses masukan formulir. Laravel hanya memeriksa hash dan menyimpan ID lisensi pada cache sesi, tanpa mengirim key kembali atau menampilkannya di kanal. Pengguna sebaiknya tidak menempel key dalam chat.
+
+Pilih **Perpanjang → paket → Buat invoice → Bayar QRIS**. Invoice dimiliki lisensi yang sedang aktif dalam sesi Discord. Link QRIS membuka halaman pembayaran SumoPod. Verifikasi pembayaran dan pemberian durasi tetap melalui alur settlement yang sama dengan website.

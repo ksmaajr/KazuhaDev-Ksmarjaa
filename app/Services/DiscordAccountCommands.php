@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\LicenseKey;
 use App\Models\PurchaseOrder;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DiscordAccountCommands
@@ -37,8 +38,7 @@ class DiscordAccountCommands
             return $this->staff($name, $discordId, $roles);
         }
 
-        $id = $this->linked('member', $discordId);
-        $license = $id ? LicenseKey::query()->whereNull('revoked_at')->find($id) : null;
+        $license = $this->memberLicense($discordId);
         if (! $license) {
             return "Akun member belum tertaut atau akses sudah dicabut. / Member account unlinked or access revoked.\n".route('discord.account.member');
         }
@@ -60,6 +60,13 @@ class DiscordAccountCommands
         $lines = $orders->map(fn (PurchaseOrder $order): string => preg_replace('/[^A-Za-z0-9_-]/', '', $order->number).' · '.$order->status);
 
         return ($lines->isEmpty() ? 'Belum ada invoice / No invoices' : $lines->join("\n"))."\n".route('member.dashboard');
+    }
+
+    public function memberLicense(string $discordId): ?LicenseKey
+    {
+        $id = Cache::get('discord-member-session:'.$discordId) ?? $this->linked('member', $discordId);
+
+        return $id ? LicenseKey::query()->whereNull('revoked_at')->find($id) : null;
     }
 
     private function staff(string $name, string $discordId, array $roles): string

@@ -13,6 +13,7 @@ class DiscordBotService
     private const API = 'https://discord.com/api/v10';
 
     public const COMMANDS = [
+        'member-dashboard' => 'Buka dashboard member privat / Open private member dashboard',
         'join' => 'Ajukan Community Member / Apply to join',
         'join-status' => 'Cek status pendaftaran / Check application status',
         'help' => 'Panduan KazuhaDev / KazuhaDev help',

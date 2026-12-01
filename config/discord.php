@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'member_panel' => [
+        'channel_id' => env('DISCORD_MEMBER_DASHBOARD_CHANNEL_ID', '1577234850438447207'),
+        'message_id' => env('DISCORD_MEMBER_DASHBOARD_MESSAGE_ID', '1577235029132578848'),
+    ],
     'guild_id' => env('DISCORD_GUILD_ID', '1577225730750812190'),
     'application_id' => env('DISCORD_APPLICATION_ID', '1577228766676254771'),
     'token' => env('DISCORD_BOT_TOKEN'),

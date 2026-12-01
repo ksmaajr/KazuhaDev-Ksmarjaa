@@ -6,6 +6,7 @@ use App\Models\LicenseProduct;
 use App\Services\DiscordAccountCommands;
 use App\Services\DiscordBotService;
 use App\Services\DiscordJoinService;
+use App\Services\DiscordMemberDashboard;
 use App\Services\DiscordTicketService;
 use App\Support\DiscordSettings;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 class DiscordInteractionController extends Controller
 {
-    public function __invoke(Request $request, DiscordJoinService $join, DiscordAccountCommands $accounts, DiscordTicketService $tickets): JsonResponse
+    public function __invoke(Request $request, DiscordJoinService $join, DiscordAccountCommands $accounts, DiscordTicketService $tickets, DiscordMemberDashboard $dashboard): JsonResponse
     {
         $body = $request->getContent();
         abort_if(strlen($body) > 65536, 413);
@@ -39,11 +40,22 @@ class DiscordInteractionController extends Controller
         $user = data_get($interaction, 'member.user.id');
         abort_unless(in_array($interaction['type'] ?? null, [2, 3, 5], true)
             && ($interaction['application_id'] ?? null) === config('discord.application_id')
-            && ($interaction['guild_id'] ?? null) === config('discord.guild_id')
+            && ($interaction['guild_id'] ?? data_get($interaction, 'guild.id')) === config('discord.guild_id')
             && DiscordSettings::snowflake($user), 403);
 
         if ($interaction['type'] === 3) {
             $action = data_get($interaction, 'data.custom_id');
+            if (is_string($action) && $dashboard->handles($action)) {
+                $id = $interaction['id'] ?? null;
+                if (str_starts_with($action, 'kz:member:pay:')) {
+                    app()->terminating(fn () => $dashboard->pay($action, $user, $interaction['token'] ?? null));
+
+                    return response()->json(['type' => 5, 'data' => ['flags' => 64]]);
+                }
+
+                return $this->safely(fn () => response()->json($dashboard->respond($action, $user,
+                    data_get($interaction, 'data.values.0'), DiscordSettings::snowflake($id) ? $id : null)));
+            }
             abort_unless(is_string($action) && $tickets->accepts($action) && DiscordSettings::snowflake($interaction['id'] ?? null), 403);
             app()->terminating(fn () => $tickets->perform($interaction, $action));
 
@@ -52,6 +64,14 @@ class DiscordInteractionController extends Controller
 
         if ($interaction['type'] === 5) {
             $components = data_get($interaction, 'data.components');
+            if (data_get($interaction, 'data.custom_id') === 'kz:member:login:v1') {
+                $id = $interaction['id'] ?? null;
+                abort_unless(DiscordSettings::snowflake($id), 403);
+                $field = data_get($components, '0.component') ?? data_get($components, '0.components.0');
+                abort_unless(data_get($field, 'custom_id') === 'license_key', 400);
+
+                return $this->safely(fn () => response()->json($dashboard->login($user, $id, data_get($field, 'value'))));
+            }
             abort_unless(data_get($interaction, 'data.custom_id') === 'kz:join-application:v1'
                 && is_array($components) && DiscordSettings::snowflake($interaction['id'] ?? null), 403);
 
@@ -60,6 +80,10 @@ class DiscordInteractionController extends Controller
 
         $command = data_get($interaction, 'data.name');
         abort_unless(is_string($command) && array_key_exists($command, DiscordBotService::COMMANDS + DiscordAccountCommands::DESCRIPTIONS), 404);
+
+        if ($command === 'member-dashboard') {
+            return $this->safely(fn () => response()->json($dashboard->respond('kz:member:open', $user)));
+        }
 
         if ($command === 'ticket') {
             return response()->json($tickets->panel());
@@ -71,7 +95,7 @@ class DiscordInteractionController extends Controller
 
         $roles = data_get($interaction, 'member.roles');
         if (array_key_exists($command, DiscordAccountCommands::DESCRIPTIONS)) {
-            return $this->reply($accounts->response($command, $user, is_array($roles) ? $roles : []));
+            return $this->safely(fn () => $this->reply($accounts->response($command, $user, is_array($roles) ? $roles : [])));
         }
 
         $text = match ($command) {
@@ -85,6 +109,17 @@ class DiscordInteractionController extends Controller
         };
 
         return $this->reply($text);
+    }
+
+    private function safely(\Closure $handler): JsonResponse
+    {
+        try {
+            return $handler();
+        } catch (\Throwable $error) {
+            logger()->warning('Discord interaction failed', ['type' => $error::class]);
+
+            return $this->reply('Layanan belum bisa diakses. Buka portal resmi atau coba lagi. / Service unavailable. Try again or open the official portal.');
+        }
     }
 
     private function reply(string $text): JsonResponse

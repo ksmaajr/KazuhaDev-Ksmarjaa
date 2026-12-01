@@ -9,11 +9,14 @@ use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\DiscordMemberDashboard;
 use App\Services\DiscordPaymentDelivery;
 use App\Services\DiscordTicketService;
+use App\Services\SumoPodService;
 use App\Support\DiscordSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -22,6 +25,54 @@ use Tests\TestCase;
 class DiscordIntegrationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_member_dashboard_accepts_a_private_license_and_creates_one_renewal_invoice(): void
+    {
+        $keys = sodium_crypto_sign_keypair();
+        config(['discord.public_key' => bin2hex(sodium_crypto_sign_publickey($keys))]);
+        $secret = sodium_crypto_sign_secretkey($keys);
+        $key = 'KF-TEST-DISCORD-PRIVATE';
+        $license = LicenseKey::factory()->create(['key_hash' => hash('sha256', $key)]);
+        $product = LicenseProduct::factory()->create(['is_active' => true, 'name' => 'TEST Renewal']);
+        $interaction = ['id' => '1577230000000000001', 'type' => 3, 'guild_id' => config('discord.guild_id'),
+            'application_id' => config('discord.application_id'), 'member' => ['user' => ['id' => '1577230000000000002']]];
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:login']], $secret)->assertJsonPath('type', 9);
+        $modal = array_replace($interaction, ['type' => 5, 'data' => ['custom_id' => 'kz:member:login:v1',
+            'components' => [['component' => ['custom_id' => 'license_key', 'value' => $key]]]]]);
+        $this->signed($modal, $secret)->assertOk()->assertJsonPath('data.flags', 64)->assertSee('Berhasil masuk')->assertDontSee($key);
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:renew']], $secret)
+            ->assertJsonPath('data.components.1.components.0.options.0.value', (string) $product->id);
+        $confirm = $interaction + ['data' => ['custom_id' => 'kz:member:confirm:'.$product->id]];
+        $this->signed($confirm, $secret)->assertOk()->assertSee('Bayar QRIS');
+        $this->signed($confirm, $secret)->assertOk()->assertSee('Bayar QRIS');
+        $this->assertDatabaseCount('purchase_orders', 1);
+        $this->assertDatabaseHas('purchase_orders', ['owner_license_id' => $license->id, 'purpose' => 'renewal', 'status' => 'pending']);
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:logout']], $secret)->assertSee('sudah diakhiri');
+        $this->signed($modal, $secret)->assertSee('sudah diproses');
+        $this->signed($confirm, $secret)->assertSee('Masuk dulu');
+    }
+
+    public function test_member_dashboard_only_returns_private_payment_link_to_invoice_owner(): void
+    {
+        Http::fake(['https://discord.com/api/v10/webhooks/*' => Http::response([])]);
+        $owner = LicenseKey::factory()->create();
+        $other = LicenseKey::factory()->create();
+        $order = PurchaseOrder::factory()->create(['owner_license_id' => $owner->id, 'purpose' => 'renewal', 'status' => 'pending']);
+        $order->gateway_status = 'pending';
+        $order->gateway_mode = 'sandbox';
+        $order->gateway_payment_url = 'https://pay-sandbox.sumopod.com/payments/TEST';
+        $this->mock(SumoPodService::class)->shouldReceive('createLink')->once()
+            ->withArgs(fn (PurchaseOrder $invoice): bool => $invoice->is($order))->andReturn($order);
+        Cache::put('discord-member-session:1577230000000000003', $other->id, 60);
+        Cache::put('discord-member-session:1577230000000000004', $owner->id, 60);
+        $panel = app(DiscordMemberDashboard::class);
+        $panel->pay('kz:member:pay:'.$order->id, '1577230000000000003', 'TEST-foreign-token');
+        $panel->pay('kz:member:pay:'.$order->id, '1577230000000000004', 'TEST-owner-token');
+        $sent = Http::recorded()->values();
+        $this->assertCount(2, $sent);
+        $this->assertStringNotContainsString('pay-sandbox.sumopod.com', $sent[0][0]->body());
+        $this->assertSame($order->gateway_payment_url, $sent[1][0]['components'][1]['components'][0]['url']);
+    }
 
     public function test_settings_require_admin_and_preserve_encrypted_token(): void
     {
@@ -159,6 +210,8 @@ class DiscordIntegrationTest extends TestCase
         $this->signed($interaction, $secret)->assertOk()->assertSee('Staff access denied.');
         $interaction['member']['roles'] = [config('discord.staff_roles.finance.0')];
         $this->signed($interaction, $secret)->assertOk()->assertJsonPath('data.flags', 64)->assertSee('Gross');
+        $interaction['data']['name'] = 'licenses';
+        $this->signed($interaction, $secret)->assertOk()->assertJsonPath('data.flags', 64)->assertSee('Non-revoked licenses');
         $this->delete('/discord/account')->assertRedirect();
         $this->signed($interaction, $secret)->assertOk()->assertSee('Staff access denied.');
     }
