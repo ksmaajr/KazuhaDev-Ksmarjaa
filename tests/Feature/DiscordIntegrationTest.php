@@ -31,11 +31,11 @@ class DiscordIntegrationTest extends TestCase
 
         $admin = User::factory()->create();
         $token = 'TEST-private-bot-token';
-        $this->actingAs($admin)->from('/discord-settings')->put('/discord-settings', ['discord_bot_token' => $token])->assertRedirect('/discord-settings');
+        $this->actingAs($admin)->put('/discord-settings', ['discord_bot_token' => $token])->assertRedirect('/discord-settings');
         $this->assertNotSame($token, Setting::valueFor('discord_bot_token'));
         $this->assertSame($token, DiscordSettings::token());
         $this->put('/discord-settings', [])->assertRedirect('/discord-settings');
-        $this->get('/discord-settings')->assertOk()->assertSee('Bot Discord')->assertDontSee($token);
+        $this->get('/discord-settings')->assertOk()->assertSee('Bot Discord')->assertSee('data-native-submit')->assertDontSee($token);
     }
 
     public function test_signed_ping_and_read_only_command_reject_invalid_scope(): void
@@ -145,7 +145,10 @@ class DiscordIntegrationTest extends TestCase
             'https://discord.com/api/v10/users/@me' => Http::response(['id' => $discord]),
         ]);
 
-        $this->actingAs($admin)->get('/discord/account')->assertOk();
+        $accountPage = $this->actingAs($admin)->get('/discord/account')->assertOk()->assertSee('data-native-submit');
+        $this->assertStringContainsString("form-action 'self' https://discord.com", $accountPage->headers->get('Content-Security-Policy'));
+        $settingsPage = $this->get('/discord-settings')->assertOk();
+        $this->assertStringNotContainsString('https://discord.com', $settingsPage->headers->get('Content-Security-Policy'));
         $this->post('/discord/account')->assertRedirect();
         $state = session('discord_link.admin.state');
         $this->get('/discord/account/callback?'.http_build_query(['state' => $state, 'code' => 'test-code']))->assertRedirect('/discord/account');

@@ -66,7 +66,7 @@ class DiscordSettingsController extends Controller
             LicenseEvent::create(['user_id' => $request->user()->id, 'action' => 'discord_settings_updated', 'metadata' => ['payments_enabled' => $enabled]]);
         });
 
-        return back()->with('success', 'Pengaturan Discord disimpan.');
+        return redirect()->route('discord.settings')->with('success', 'Pengaturan Discord disimpan.');
     }
 
     public function test(DiscordBotService $bot): RedirectResponse
@@ -90,25 +90,25 @@ class DiscordSettingsController extends Controller
                 throw new RuntimeException('Pengiriman tes Discord gagal (HTTP '.$response->status().').');
             }
         } catch (RuntimeException $error) {
-            return back()->withErrors(['discord' => $error->getMessage()]);
+            return redirect()->route('discord.settings')->withErrors(['discord' => $error->getMessage()]);
         }
 
-        return back()->with('success', 'Bot dan kedua channel terverifikasi. Pesan TEST dikirim ke sandbox.');
+        return redirect()->route('discord.settings')->with('success', 'Bot dan kedua channel terverifikasi. Pesan TEST dikirim ke sandbox.');
     }
 
     public function commands(DiscordBotService $bot): RedirectResponse
     {
         if (DiscordSettings::publicKey() === '' || ! function_exists('sodium_crypto_sign_verify_detached')) {
-            return back()->withErrors(['discord' => 'Atur public key dan pastikan ekstensi Sodium tersedia.']);
+            return redirect()->route('discord.settings')->withErrors(['discord' => 'Atur public key dan pastikan ekstensi Sodium tersedia.']);
         }
 
         try {
             $bot->syncCommands();
         } catch (RuntimeException $error) {
-            return back()->withErrors(['discord' => $error->getMessage()]);
+            return redirect()->route('discord.settings')->withErrors(['discord' => $error->getMessage()]);
         }
 
-        return back()->with('success', 'Command guild telah disinkronkan.');
+        return redirect()->route('discord.settings')->with('success', 'Command guild telah disinkronkan.');
     }
 
     private function save(string $name, string $value): void

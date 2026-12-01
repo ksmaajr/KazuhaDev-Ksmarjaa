@@ -3,7 +3,7 @@
         <div><span class="eyebrow">DISCORD / PUBLICATIONS</span><h1>Publikasi Discord</h1><p>Kirim pengumuman, rilis, roadmap, atau status layanan ke kanal resmi.</p></div>
         <a class="btn secondary" href="{{ route('discord.settings') }}">Pengaturan bot</a>
     </div>
-    <form method="post" action="{{ route('discord.publications.store') }}" class="payment-settings-form">
+    <form method="post" data-native-submit action="{{ route('discord.publications.store') }}" class="payment-settings-form">
         @csrf
         <section class="panel settings-payment">
             <div class="panel-heading"><div><h2>Pesan publik</h2><p>Publikasi tampil dalam bahasa Indonesia dan Inggris.</p></div></div>

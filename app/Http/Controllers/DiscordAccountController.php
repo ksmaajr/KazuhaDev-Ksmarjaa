@@ -82,7 +82,7 @@ class DiscordAccountController extends Controller
         $request->session()->forget('discord_link.'.$scope);
         DB::table('discord_account_links')->where('scope', $scope)->where('account_id', $account)->delete();
 
-        return back()->with('success', 'Tautan Discord dilepas.');
+        return redirect()->route('discord.account.'.$scope)->with('success', 'Tautan Discord dilepas.');
     }
 
     private function context(Request $request): array

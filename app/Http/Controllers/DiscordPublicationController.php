@@ -64,12 +64,12 @@ class DiscordPublicationController extends Controller
                 throw new RuntimeException('Discord menolak publikasi (HTTP '.$notification->status().').');
             }
         } catch (RuntimeException $error) {
-            return back()->withInput($request->except('confirm'))->withErrors(['publication' => $error->getMessage()]);
+            return redirect()->route('discord.publications.create')->withInput($request->except('confirm'))->withErrors(['publication' => $error->getMessage()]);
         }
 
         LicenseEvent::create(['user_id' => $request->user()->id, 'action' => 'discord_publication_sent',
             'metadata' => ['channel' => $data['channel'], 'message_id' => $notification->json('id'), 'type' => $data['type']]]);
 
-        return back()->with('success', 'Publikasi terkirim ke #'.$data['channel'].'.');
+        return redirect()->route('discord.publications.create')->with('success', 'Publikasi terkirim ke #'.$data['channel'].'.');
     }
 }

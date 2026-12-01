@@ -26,7 +26,7 @@
                     <div><strong>Catatan staf</strong><p>{{ $application->review_note }}</p></div>
                 @endif
                 @if($application->status === 'pending')
-                    <form method="post" action="{{ route('discord.join.update', $application->id) }}">
+                    <form method="post" data-native-submit action="{{ route('discord.join.update', $application->id) }}">
                         @csrf @method('PUT')
                         <input type="hidden" name="version" value="{{ $application->version }}">
                         <label for="decision-{{ $application->id }}">Keputusan</label>

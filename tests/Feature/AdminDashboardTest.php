@@ -27,7 +27,7 @@ class AdminDashboardTest extends TestCase
     public function test_login_and_logout_work(): void
     {
         $user = User::factory()->create(['password' => 'correct-password']);
-        $this->get('/login')->assertOk()->assertSee('Selamat datang kembali.');
+        $this->get('/login')->assertOk()->assertSee('Masuk ke dashboard');
         $this->post('/login', ['email' => $user->email, 'password' => 'correct-password'])->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($user);
         $this->post('/logout')->assertRedirect('/login');
@@ -61,7 +61,9 @@ class AdminDashboardTest extends TestCase
     {
         [$license,$key] = app(LicenseService::class)->issue(['member_name' => 'Test Member', 'label' => 'Client A', 'game_ids' => [Game::where('code', 'rules-of-survival')->firstOrFail()->id], 'days' => 7], null, '127.0.0.1');
         app(LicenseService::class)->check($key, 'DEVICE-ALPHA-001', true, '127.0.0.1');
-        $this->actingAs(User::factory()->create())->get('/licenses')->assertOk()->assertSee('DEVICE-ALPHA-001');
+        $this->actingAs(User::factory()->create())->get('/licenses')->assertOk()
+            ->assertSee('Perangkat terikat')->assertDontSee('DEVICE-ALPHA-001');
+        $this->getJson(route('records.show', ['license', $license->id]))->assertOk()->assertSee('DEVICE-ALPHA-001');
     }
 
     public function test_admin_issues_whole_day_key_without_starting_expiry_and_can_copy_later(): void

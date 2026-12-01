@@ -29,9 +29,9 @@ class DiscordJoinController extends Controller
         ]);
 
         if (! $service->review($application, (int) $data['version'], $request->user()->id, $data['decision'], $data['note'] ?? null)) {
-            return back()->withErrors(['application' => 'Aplikasi berubah atau sudah direview. Muat ulang antrean.']);
+            return redirect()->route('discord.join.index')->withErrors(['application' => 'Aplikasi berubah atau sudah direview. Muat ulang antrean.']);
         }
 
-        return back()->with('success', 'Keputusan aplikasi tersimpan.');
+        return redirect()->route('discord.join.index')->with('success', 'Keputusan aplikasi tersimpan.');
     }
 }

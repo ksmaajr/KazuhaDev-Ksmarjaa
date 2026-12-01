@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Game;
+use App\Models\LicenseKey;
 use App\Models\PurchaseOrder;
 use App\Models\User;
 use App\Services\LicenseService;
@@ -152,7 +153,8 @@ class DllVariantTest extends TestCase
         [$license, $key, $headers] = $this->access($game);
         PurchaseOrder::factory()->create(['owner_license_id' => $license->id, 'issued_license_id' => $license->id, 'product_name' => 'Original', 'status' => 'paid', 'paid_at' => now()->subDay(), 'duration_seconds' => 86400]);
         PurchaseOrder::factory()->create(['owner_license_id' => $license->id, 'issued_license_id' => $license->id, 'product_name' => 'Renewed package', 'status' => 'paid', 'paid_at' => now(), 'duration_seconds' => 172800]);
-        PurchaseOrder::factory()->create(['owner_license_id' => $license->id, 'issued_license_id' => $license->id, 'product_name' => 'Sandbox ignored', 'status' => 'paid', 'gateway_mode' => 'sandbox', 'paid_at' => now()->addMinute()]);
+        $demo = LicenseKey::factory()->create();
+        PurchaseOrder::factory()->create(['owner_license_id' => $license->id, 'issued_license_id' => $demo->id, 'product_name' => 'Sandbox ignored', 'status' => 'paid', 'gateway_mode' => 'sandbox', 'paid_at' => now()->addMinute()]);
         PurchaseOrder::factory()->create(['owner_license_id' => $license->id, 'issued_license_id' => $license->id, 'product_name' => 'Pending ignored', 'status' => 'pending']);
         $this->getJson('/api/v1/licenses/status', $headers)->assertOk()->assertJsonPath('data.account.member_name', 'QA Member')
             ->assertJsonPath('data.account.key_hint', $license->key_hint)->assertJsonPath('data.account.package.name', 'Renewed package')
