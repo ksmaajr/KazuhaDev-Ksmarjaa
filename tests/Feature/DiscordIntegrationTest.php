@@ -1,0 +1,216 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\LicenseEvent;
+use App\Models\LicenseKey;
+use App\Models\LicenseProduct;
+use App\Models\PurchaseOrder;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\DiscordPaymentDelivery;
+use App\Services\DiscordTicketService;
+use App\Support\DiscordSettings;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+class DiscordIntegrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_settings_require_admin_and_preserve_encrypted_token(): void
+    {
+        $this->withoutVite();
+        $this->get('/discord-settings')->assertRedirect('/login');
+        $this->actingAs(User::factory()->create(['role' => 'member']))->get('/discord-settings')->assertForbidden();
+
+        $admin = User::factory()->create();
+        $token = 'TEST-private-bot-token';
+        $this->actingAs($admin)->from('/discord-settings')->put('/discord-settings', ['discord_bot_token' => $token])->assertRedirect('/discord-settings');
+        $this->assertNotSame($token, Setting::valueFor('discord_bot_token'));
+        $this->assertSame($token, DiscordSettings::token());
+        $this->put('/discord-settings', [])->assertRedirect('/discord-settings');
+        $this->get('/discord-settings')->assertOk()->assertSee('Bot Discord')->assertDontSee($token);
+    }
+
+    public function test_signed_ping_and_read_only_command_reject_invalid_scope(): void
+    {
+        $keys = sodium_crypto_sign_keypair();
+        config(['discord.public_key' => bin2hex(sodium_crypto_sign_publickey($keys))]);
+        $secret = sodium_crypto_sign_secretkey($keys);
+        $this->signed(['type' => 1], $secret)->assertOk()->assertExactJson(['type' => 1]);
+        $this->signed(['type' => 1], $secret, now()->timestamp - 601)->assertUnauthorized();
+        $this->postJson('/api/discord/interactions', ['type' => 1])->assertUnauthorized();
+
+        LicenseProduct::factory()->create(['name' => 'TEST Public Package', 'is_active' => true]);
+        LicenseProduct::factory()->create(['name' => 'TEST Hidden Package', 'is_active' => false]);
+        $interaction = ['type' => 2, 'guild_id' => config('discord.guild_id'), 'application_id' => config('discord.application_id'),
+            'member' => ['user' => ['id' => '1577225732395106385']], 'data' => ['name' => 'packages']];
+        $this->signed($interaction, $secret)->assertOk()->assertJsonPath('data.flags', 64)->assertSee('TEST Public Package')->assertDontSee('TEST Hidden Package');
+        $this->signed(array_replace($interaction, ['guild_id' => '1577225732395106385']), $secret)->assertForbidden();
+    }
+
+    public function test_payment_delivery_is_deduplicated_and_sandbox_is_separate(): void
+    {
+        Http::preventStrayRequests();
+        config(['discord.token' => 'TEST-placeholder-token']);
+        Setting::create(['name' => 'discord_payment_enabled_at', 'value' => now()->subMinute()->toDateTimeString()]);
+        $production = DiscordSettings::channel('production');
+        $sandbox = DiscordSettings::channel('sandbox');
+        $app = config('discord.application_id');
+        $guild = config('discord.guild_id');
+        $channel = ['type' => 0, 'guild_id' => $guild, 'permission_overwrites' => [['type' => 0, 'id' => $guild, 'allow' => '0', 'deny' => '1024']]];
+        Http::fake([
+            'https://discord.com/api/v10/oauth2/applications/@me' => Http::response(['id' => $app]),
+            'https://discord.com/api/v10/guilds/'.$guild.'/roles' => Http::response([]),
+            'https://discord.com/api/v10/channels/'.$production => Http::response($channel + ['name' => '💳・payment-events']),
+            'https://discord.com/api/v10/channels/'.$sandbox => Http::response($channel + ['name' => '🧪・sandbox-payments']),
+            'https://discord.com/api/v10/channels/*/messages' => Http::response(['id' => '1577234922681139273']),
+        ]);
+
+        $license = LicenseKey::factory()->create();
+        foreach (['production' => 'order_paid', 'sandbox' => 'payment_test_completed'] as $mode => $action) {
+            $order = PurchaseOrder::factory()->create(['gateway_mode' => $mode, 'status' => 'paid', 'verified_at' => now(),
+                'paid_at' => now(), 'issued_license_id' => $license->id, 'payment_reference' => 'TEST-private-reference']);
+            LicenseEvent::create(['action' => $action, 'metadata' => ['order_number' => $order->number, 'key' => 'TEST-private-key']]);
+        }
+        $pending = PurchaseOrder::factory()->create(['gateway_mode' => 'production', 'status' => 'pending']);
+        LicenseEvent::create(['action' => 'order_paid', 'metadata' => ['order_number' => $pending->number]]);
+
+        $delivery = app(DiscordPaymentDelivery::class);
+        $this->assertSame(2, $delivery->run());
+        $this->assertSame(0, $delivery->run());
+        $this->assertDatabaseCount('discord_deliveries', 3);
+
+        $messages = Http::recorded(fn (Request $request): bool => $request->method() === 'POST')->values();
+        $this->assertCount(2, $messages);
+        [$productionMessage] = $messages[0];
+        [$sandboxMessage] = $messages[1];
+        $this->assertStringEndsWith('/'.$production.'/messages', $productionMessage->url());
+        $this->assertStringEndsWith('/'.$sandbox.'/messages', $sandboxMessage->url());
+        $this->assertSame('SANDBOX — SIMULATION ONLY', $sandboxMessage['embeds'][0]['description']);
+        $this->assertStringNotContainsString('TEST-private-', $productionMessage->body());
+        $this->assertSame(['parse' => []], $productionMessage['allowed_mentions']);
+    }
+
+    public function test_join_application_is_reviewed_once_and_revises_safely(): void
+    {
+        $this->withoutVite();
+        $keys = sodium_crypto_sign_keypair();
+        config(['discord.public_key' => bin2hex(sodium_crypto_sign_publickey($keys))]);
+        $secret = sodium_crypto_sign_secretkey($keys);
+        Setting::create(['name' => 'discord_join_enabled', 'value' => '1']);
+        $interaction = ['type' => 2, 'guild_id' => config('discord.guild_id'), 'application_id' => config('discord.application_id'),
+            'member' => ['user' => ['id' => '1577225732395106385']], 'data' => ['name' => 'join']];
+        $this->signed($interaction, $secret)->assertOk()->assertJsonPath('type', 9)
+            ->assertJsonPath('data.components.0.type', 18);
+
+        $answers = ['language' => 'EN', 'motivation' => 'I want to help improve the community documentation.',
+            'contribution' => 'Writing bilingual help articles.', 'rules' => 'YES'];
+        $form = array_replace($interaction, ['id' => '1577225732395106386', 'type' => 5, 'data' => [
+            'custom_id' => 'kz:join-application:v1', 'components' => collect($answers)->map(
+                fn (string $value, string $id): array => ['type' => 18, 'component' => ['type' => 4, 'custom_id' => $id, 'value' => $value]]
+            )->values()->all(),
+        ]]);
+        $this->signed($form, $secret)->assertOk()->assertSee('Application received');
+        $this->signed($form, $secret)->assertOk()->assertSee('Pending review');
+        $this->assertDatabaseCount('discord_join_applications', 1);
+        $case = DB::table('discord_join_applications')->first();
+        $admin = User::factory()->create();
+        $this->actingAs($admin)->get('/discord-join-applications')->assertOk()->assertSee('Writing bilingual help articles.');
+        $this->put('/discord-join-applications/'.$case->id, ['version' => 1, 'decision' => 'revision'])->assertSessionHasNoErrors();
+        $this->signed(array_replace($form, ['id' => '1577225732395106387']), $secret)->assertOk()->assertSee('Application received');
+        $this->put('/discord-join-applications/'.$case->id, ['version' => 1, 'decision' => 'approved'])->assertSessionHasErrors('application');
+        $this->put('/discord-join-applications/'.$case->id, ['version' => 2, 'decision' => 'approved'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('discord_join_applications', ['id' => $case->id, 'status' => 'approved', 'role_sync' => 'pending', 'version' => 2]);
+        $this->assertDatabaseCount('discord_join_reviews', 4);
+    }
+
+    public function test_oauth_state_and_discord_staff_role_are_both_required_for_admin_data(): void
+    {
+        Http::preventStrayRequests();
+        $this->withoutVite();
+        $keys = sodium_crypto_sign_keypair();
+        config(['discord.public_key' => bin2hex(sodium_crypto_sign_publickey($keys)), 'discord.oauth_client_secret' => 'TEST-oauth-secret']);
+        $secret = sodium_crypto_sign_secretkey($keys);
+        $admin = User::factory()->create();
+        $discord = '1577225732395106385';
+        Http::fake([
+            'https://discord.com/api/v10/oauth2/token' => Http::response(['access_token' => 'TEST-access-token']),
+            'https://discord.com/api/v10/users/@me' => Http::response(['id' => $discord]),
+        ]);
+
+        $this->actingAs($admin)->get('/discord/account')->assertOk();
+        $this->post('/discord/account')->assertRedirect();
+        $state = session('discord_link.admin.state');
+        $this->get('/discord/account/callback?'.http_build_query(['state' => $state, 'code' => 'test-code']))->assertRedirect('/discord/account');
+        $this->get('/discord/account/callback?'.http_build_query(['state' => $state, 'code' => 'test-code']))->assertForbidden();
+
+        $interaction = ['type' => 2, 'guild_id' => config('discord.guild_id'), 'application_id' => config('discord.application_id'),
+            'member' => ['user' => ['id' => $discord], 'roles' => []], 'data' => ['name' => 'sales']];
+        $this->signed($interaction, $secret)->assertOk()->assertSee('Staff access denied.');
+        $interaction['member']['roles'] = [config('discord.staff_roles.finance.0')];
+        $this->signed($interaction, $secret)->assertOk()->assertJsonPath('data.flags', 64)->assertSee('Gross');
+        $this->delete('/discord/account')->assertRedirect();
+        $this->signed($interaction, $secret)->assertOk()->assertSee('Staff access denied.');
+    }
+
+    private function signed(array $payload, string $secret, ?int $timestamp = null): TestResponse
+    {
+        $body = json_encode($payload, JSON_THROW_ON_ERROR);
+        $timestamp = (string) ($timestamp ?? now()->timestamp);
+
+        return $this->call('POST', '/api/discord/interactions', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_SIGNATURE_TIMESTAMP' => $timestamp,
+            'HTTP_X_SIGNATURE_ED25519' => bin2hex(sodium_crypto_sign_detached($timestamp.$body, $secret)),
+        ], $body);
+    }
+
+    public function test_ticket_requires_authorized_staff_and_creates_only_one_private_channel(): void
+    {
+        Http::preventStrayRequests();
+        config(['discord.token' => 'TEST-placeholder-token']);
+        Setting::create(['name' => 'discord_tickets_enabled', 'value' => '1']);
+        $guild = config('discord.guild_id');
+        $app = config('discord.application_id');
+        $parent = config('discord.tickets.category_id');
+        $channel = '1577225732395106386';
+        $requester = '1577225732395106385';
+        $other = '1577225732395106387';
+        Http::fake([
+            'https://discord.com/api/v10/oauth2/applications/@me' => Http::response(['id' => $app]),
+            'https://discord.com/api/v10/channels/'.$parent => Http::response(['type' => 4, 'guild_id' => $guild]),
+            'https://discord.com/api/v10/guilds/'.$guild.'/channels' => Http::response(['id' => $channel]),
+            'https://discord.com/api/v10/channels/'.$channel.'/messages' => Http::response(['id' => $channel]),
+            'https://discord.com/api/v10/channels/'.$channel => Http::response(['id' => $channel]),
+            'https://discord.com/api/v10/webhooks/*' => Http::response([]),
+        ]);
+
+        $service = app(DiscordTicketService::class);
+        $open = ['id' => '1577225732395106388', 'member' => ['user' => ['id' => $requester]],
+            'data' => ['values' => ['technical']], 'token' => 'TEST-interaction-token'];
+        $service->perform($open, 'kz:ticket:open');
+        $service->perform($open, 'kz:ticket:open');
+        $creates = Http::recorded(fn (Request $request): bool => $request->url() === 'https://discord.com/api/v10/guilds/'.$guild.'/channels')->values();
+        $this->assertCount(1, $creates);
+        $overwrites = $creates[0][0]['permission_overwrites'];
+        $this->assertSame($guild, $overwrites[0]['id']);
+        $this->assertSame(1024, (int) $overwrites[0]['deny'] & 1024);
+        $this->assertSame($requester, $overwrites[2]['id']);
+        $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'channel_id' => $channel, 'status' => 'open']);
+
+        $action = ['id' => '1577225732395106389', 'member' => ['user' => ['id' => $other], 'roles' => []],
+            'channel_id' => $channel, 'token' => 'TEST-interaction-token'];
+        $service->perform($action, 'kz:ticket:claim');
+        $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'assignee_id' => null]);
+        $action['member']['roles'] = [config('discord.tickets.staff_roles.0')];
+        $service->perform($action, 'kz:ticket:claim');
+        $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'assignee_id' => $other]);
+    }
+}

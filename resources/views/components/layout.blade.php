@@ -19,7 +19,7 @@
 <x-sidebar-group id="sales" title="Penjualan & pembayaran" icon="shopping" :items="[['orders.index','receipt','Pesanan lisensi'],['products.index','package','Paket lisensi'],['finance.index','wallet','Keuangan & laporan']]"/>
 <x-sidebar-group id="integration" title="Integrasi & game" icon="code" :items="[['games.index','gamepad','Konfigurasi game'],['api.console','code','API console']]"/>
 <div class="nav-caption">SYSTEM</div>
-<x-sidebar-group id="settings" title="Pengaturan" icon="settings" :items="[['settings','settings','Pengaturan API'],['payments.settings','wallet','Payment gateway']]"/>
+<x-sidebar-group id="settings" title="Pengaturan" icon="settings" :items="[['settings','settings','Pengaturan API'],['payments.settings','wallet','Payment gateway'],['discord.settings','settings','Bot Discord']]"/>
 <x-sidebar-group id="administration" title="Administrasi" icon="shield" :items="[['admins.index','users','Kelola administrator']]"/>
 <div class="nav-caption">PORTAL</div><a href="{{ route('member.login') }}" class="nav-item"><x-icon name="device" size="18"/><span>Portal member</span><x-icon name="arrow" size="13"/></a><a href="{{ route('shop') }}" class="nav-item"><x-icon name="shopping" size="18"/><span>Toko publik</span><x-icon name="arrow" size="13"/></a></nav>
 <div class="sidebar-bottom">

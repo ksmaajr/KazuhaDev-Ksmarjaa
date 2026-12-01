@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['key', 'hwid', 'sandbox_api_key', 'production_api_key', 'sandbox_webhook_secret', 'production_webhook_secret', 'sandbox_webhook_token', 'production_webhook_token']);
+        $exceptions->dontFlash(['key', 'hwid', 'sandbox_api_key', 'production_api_key', 'sandbox_webhook_secret', 'production_webhook_secret', 'sandbox_webhook_token', 'production_webhook_token', 'discord_bot_token', 'code', 'state']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

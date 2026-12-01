@@ -222,3 +222,26 @@ Konfigurasi Game kini mendukung beberapa DLL bernama, misalnya Infinity (`infini
 POST validate dan GET status menambahkan `data.account` berisi nama member, key tersamarkan, paket dari pesanan lunas terakhir dan seluruh akses game. Key manual tanpa pesanan mempunyai paket null. Data expired/sisa durasi tetap pada field lama. Kontrak lengkap, contoh request, aturan client dan langkah migrasi terdapat di [CLIENT_API.md](CLIENT_API.md).
 
 Implementasi dan binary injector/DLL merupakan tahap terpisah. Perubahan server ini belum memasang heartbeat/IPC/deteksi launcher di binary desktop. Instruksi payment manual pada bagian lama README menggambarkan tahap awal; status SumoPod terbaru dijelaskan pada WORKLOG, dengan Sandbox tetap tidak menerbitkan key/perpanjangan/pendapatan riil.
+
+## Integrasi Discord KazuhaDev
+
+Tarik perubahan melalui `update-kazuhadev`. Pastikan proses tersebut menjalankan migrasi Laravel atau jalankan `php artisan migrate --force` dari direktori aplikasi setelah update. Scheduler Laravel yang sudah dipakai invoice pruning juga menjalankan `discord:deliver-payments` setiap menit. PHP harus memiliki Sodium untuk validasi Discord Interactions.
+
+1. Buka **Pengaturan → Bot Discord** sebagai administrator. Isi token bot existing dan public key dari **Discord Developer Portal → General Information**. Token tersimpan terenkripsi dengan APP_KEY. Alternatifnya gunakan `DISCORD_BOT_TOKEN` dan `DISCORD_INTERACTIONS_PUBLIC_KEY` pada environment production.
+2. Simpan, lalu jalankan **Verifikasi kanal dan kirim TEST**. Kanal production dan sandbox berasal dari guild KazuhaDev dan dapat diatur ulang dari menu. TEST hanya masuk ke sandbox.
+3. Salin HTTPS **Interactions Endpoint URL** dari menu ke Discord Developer Portal dan simpan sampai PING terverifikasi. Klik **Sinkronkan slash command** di website. Jalankan `/status` dan `/packages` di guild untuk uji arah Discord → Laravel.
+4. Aktifkan notifikasi dari menu. Scheduler hanya mengambil event pembayaran setelah aktivasi dari data tersimpan. Sandbox memakai kanal tersendiri. Pastikan `php artisan schedule:list` menampilkan `discord:deliver-payments`; pengiriman dapat diperiksa dari jumlah hasil di menu admin.
+
+Kegagalan Discord tidak masuk ke transaksi pembayaran. Delivery 429 dijadwalkan ulang. Status *Perlu ditinjau* mencakup hasil gagal, ambigu, atau klaim yang terhenti. Cocokkan event dengan pesan di Discord sebelum mengulang pengiriman manual. Matikan notifikasi melalui menu jika perlu.
+
+### Join Application dan Support Center
+
+Aktifkan Join Application dari pengaturan bot. /join mengirim formulir bilingual dan /join-status menampilkan status pemohon secara privat. Administrator meninjau dari antrean Join Applications dan dapat menyetujui, menolak, atau meminta revisi. Scheduler mensinkronkan Community Member setelah persetujuan. Posisi role bot harus di atas role komunitas. Discord System Messages saat ini menyambut anggota baru di general-chat. Owner dapat mengarahkan pesan native ke Welcome melalui pengaturan guild.
+
+Aktifkan /ticket setelah endpoint HTTPS dan bot terverifikasi. Pilihan kategori membuat kanal privat untuk pemohon dan tim support. Claim, prioritas, close dan reopen dicatat di database. Operasi Discord yang hasilnya ambigu dapat meninggalkan status creating atau changing dan memerlukan rekonsiliasi agar tiket tidak diduplikasi. Uji melalui satu akun nonstaf dan satu akun support setelah deploy.
+
+### Pengaitan member dan admin
+
+Set `DISCORD_OAUTH_CLIENT_SECRET` di environment server. Daftarkan dua Redirect URI HTTPS di Discord Developer Portal, masing-masing `/member/discord/callback` dan `/discord/account/callback` pada domain website. Gunakan tautan Discord di sidebar member atau pengaturan admin. OAuth memakai scope identify. Tautan dapat dilepas dari website.
+
+Command personal mencakup status member, status lisensi, invoice yang dimiliki dan akses ke renewal resmi. Ringkasan staf memerlukan akun admin tertaut dan ID role Discord yang sesuai. Command data privat merespons secara ephemeral. Perubahan lisensi, reset HWID, pembayaran, dan pengelolaan administrator tetap dilakukan melalui portal terautentikasi.

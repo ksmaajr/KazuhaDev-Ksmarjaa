@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\LicenseController;
+use App\Http\Controllers\DiscordInteractionController;
 use App\Http\Controllers\SumoPodWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -11,3 +12,5 @@ Route::prefix('v1')->middleware('throttle:license-api')->group(function (): void
     Route::get('/games/dll', [LicenseController::class, 'dll'])->name('api.dll');
     Route::get('/licenses/status', [LicenseController::class, 'status'])->name('api.status');
 });
+
+Route::post('/discord/interactions', DiscordInteractionController::class)->middleware('throttle:180,1')->name('discord.interactions');

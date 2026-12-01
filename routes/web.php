@@ -3,6 +3,9 @@
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DiscordAccountController;
+use App\Http\Controllers\DiscordJoinController;
+use App\Http\Controllers\DiscordSettingsController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\GameController;
 use App\Http\Controllers\LicenseController;
@@ -31,6 +34,16 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:admin-login')->name('login.store');
 });
 Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
+    Route::get('/discord/account', [DiscordAccountController::class, 'show'])->name('discord.account.admin');
+    Route::post('/discord/account', [DiscordAccountController::class, 'authorizeLink'])->middleware('throttle:8,1')->name('discord.account.admin.authorize');
+    Route::get('/discord/account/callback', [DiscordAccountController::class, 'callback'])->middleware('throttle:12,1')->name('discord.account.admin.callback');
+    Route::delete('/discord/account', [DiscordAccountController::class, 'unlink'])->name('discord.account.admin.unlink');
+    Route::get('/discord-join-applications', [DiscordJoinController::class, 'index'])->name('discord.join.index');
+    Route::put('/discord-join-applications/{application}', [DiscordJoinController::class, 'update'])->whereNumber('application')->name('discord.join.update');
+    Route::get('/discord-settings', [DiscordSettingsController::class, 'edit'])->name('discord.settings');
+    Route::put('/discord-settings', [DiscordSettingsController::class, 'update'])->name('discord.settings.update');
+    Route::post('/discord-settings/test', [DiscordSettingsController::class, 'test'])->middleware('throttle:4,1')->name('discord.settings.test');
+    Route::post('/discord-settings/commands', [DiscordSettingsController::class, 'commands'])->middleware('throttle:4,1')->name('discord.settings.commands');
     Route::get('/payment-settings', [PaymentSettingsController::class, 'edit'])->name('payments.settings');
     Route::put('/payment-settings', [PaymentSettingsController::class, 'update'])->name('payments.settings.update');
     Route::get('/finance', [FinanceController::class, 'index'])->name('finance.index');
@@ -71,6 +84,10 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
 Route::get('/member/login', [MemberController::class, 'login'])->name('member.login');
 Route::post('/member/login', [MemberController::class, 'authenticate'])->middleware('throttle:member-login')->name('member.authenticate');
 Route::middleware(AuthenticateMember::class)->group(function (): void {
+    Route::get('/member/discord', [DiscordAccountController::class, 'show'])->name('discord.account.member');
+    Route::post('/member/discord', [DiscordAccountController::class, 'authorizeLink'])->middleware('throttle:8,1')->name('discord.account.member.authorize');
+    Route::get('/member/discord/callback', [DiscordAccountController::class, 'callback'])->middleware('throttle:12,1')->name('discord.account.member.callback');
+    Route::delete('/member/discord', [DiscordAccountController::class, 'unlink'])->name('discord.account.member.unlink');
     Route::get('/member/records/{kind}/{id}', [RecordDetailsController::class, 'member'])->whereNumber('id')->name('member.records.show');
     Route::get('/member/renew', [StorefrontController::class, 'renew'])->name('member.renew');
     Route::post('/member/renew', [StorefrontController::class, 'renewOrder'])->middleware('throttle:10,1')->name('member.renew.store');
