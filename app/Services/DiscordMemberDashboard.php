@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
+use App\Support\DiscordSettings;
 use App\Support\LicenseDuration;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Http;
@@ -113,8 +114,11 @@ class DiscordMemberDashboard
 
     private function linkPrompt(): array
     {
-        return $this->panel('Tautkan akun member melalui portal resmi untuk melihat data pribadi atau membuat invoice.',
-            [$this->link('Tautkan akun di portal', route('discord.account.member'))]);
+        $description = DiscordSettings::oauthSecret() === ''
+            ? 'Pengaitan akun belum aktif. Admin perlu menyelesaikan konfigurasi OAuth Discord.'
+            : 'Tautkan akun member melalui portal resmi untuk melihat data pribadi atau membuat invoice.';
+
+        return $this->panel($description);
     }
 
     private function catalog(bool $renewal, int $page): array
@@ -219,7 +223,8 @@ class DiscordMemberDashboard
     private function panel(string $description, array $rows = []): array
     {
         $navigation = ['type' => 1, 'components' => [
-            $this->button('Tautkan', 'login'), $this->button('Lisensi', 'license'),
+            ['type' => 2, 'style' => 5, 'label' => 'Tautkan akun di portal', 'url' => route('discord.account.member')],
+            $this->button('Lisensi', 'license'),
             $this->button('Invoice', 'orders'), $this->button('Perpanjang', 'renew'),
             $this->button('Beli lisensi', 'buy'),
         ]];

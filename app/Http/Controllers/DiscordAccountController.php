@@ -19,7 +19,7 @@ class DiscordAccountController extends Controller
     {
         [$scope, $account] = $this->context($request);
 
-        return view('discord-account', ['scope' => $scope, 'configured' => filled(config('discord.oauth_client_secret')),
+        return view('discord-account', ['scope' => $scope, 'configured' => filled(DiscordSettings::oauthSecret()),
             'license' => $request->attributes->get('member_license'),
             'linked' => DB::table('discord_account_links')->where('scope', $scope)->where('account_id', $account)->exists()]);
     }
@@ -27,7 +27,7 @@ class DiscordAccountController extends Controller
     public function authorizeLink(Request $request): RedirectResponse
     {
         [$scope, $account] = $this->context($request);
-        abort_unless(filled(config('discord.oauth_client_secret')), 503);
+        abort_unless(filled(DiscordSettings::oauthSecret()), 503);
         $state = Str::random(64);
         $request->session()->put('discord_link.'.$scope, ['state' => $state, 'account' => $account, 'expires' => now()->addMinutes(5)->timestamp]);
 
@@ -43,12 +43,12 @@ class DiscordAccountController extends Controller
         $state = $request->session()->pull('discord_link.'.$scope);
         $input = $request->validate(['state' => ['required', 'string', 'size:64'], 'code' => ['required', 'string', 'max:512']]);
         abort_unless(is_array($state) && $state['account'] === $account && $state['expires'] >= now()->timestamp
-            && hash_equals($state['state'], $input['state']) && filled(config('discord.oauth_client_secret')), 403);
+            && hash_equals($state['state'], $input['state']) && filled(DiscordSettings::oauthSecret()), 403);
 
         try {
             $oauth = Http::asForm()->acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(6)
                 ->post('https://discord.com/api/v10/oauth2/token', [
-                    'client_id' => config('discord.application_id'), 'client_secret' => config('discord.oauth_client_secret'),
+                    'client_id' => config('discord.application_id'), 'client_secret' => DiscordSettings::oauthSecret(),
                     'grant_type' => 'authorization_code', 'code' => $input['code'], 'redirect_uri' => route('discord.account.'.$scope.'.callback'),
                 ]);
             $token = $oauth->json('access_token');

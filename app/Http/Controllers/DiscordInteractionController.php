@@ -62,14 +62,23 @@ class DiscordInteractionController extends Controller
             }
             if (is_string($action) && $dashboard->handles($action)) {
                 $id = $interaction['id'] ?? null;
+                $update = (((int) data_get($interaction, 'message.flags', 0)) & 64) !== 0;
                 if (str_starts_with($action, 'kz:member:pay:')) {
                     app()->terminating(fn () => $dashboard->pay($action, $user, $interaction['token'] ?? null));
 
-                    return response()->json(['type' => 5, 'data' => ['flags' => 64]]);
+                    return response()->json($update ? ['type' => 6] : ['type' => 5, 'data' => ['flags' => 64]]);
                 }
 
-                return $this->safely(fn () => response()->json($dashboard->respond($action, $user,
-                    data_get($interaction, 'data.values.0'), DiscordSettings::snowflake($id) ? $id : null)));
+                return $this->safely(function () use ($dashboard, $action, $user, $interaction, $id, $update): JsonResponse {
+                    $payload = $dashboard->respond($action, $user,
+                        data_get($interaction, 'data.values.0'), DiscordSettings::snowflake($id) ? $id : null);
+                    if ($update && $payload['type'] === 4) {
+                        $payload['type'] = 7;
+                        unset($payload['data']['flags']);
+                    }
+
+                    return response()->json($payload);
+                });
             }
             abort_unless(is_string($action) && $tickets->accepts($action) && DiscordSettings::snowflake($interaction['id'] ?? null), 403);
             if ($action === 'kz:ticket:open') {

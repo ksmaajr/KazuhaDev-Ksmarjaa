@@ -15,6 +15,11 @@
                     <input id="discord-token" name="discord_bot_token" type="password" maxlength="256" autocomplete="new-password" placeholder="{{ $tokenConfigured ? 'Dikonfigurasi · kosongkan untuk mempertahankan' : 'Belum dikonfigurasi' }}">
                     <label for="discord-public-key">Public key aplikasi</label>
                     <input id="discord-public-key" name="public_key" type="text" maxlength="64" autocomplete="off" value="{{ old('public_key', $publicKey) }}">
+                    <label for="discord-oauth-secret">OAuth2 Client Secret</label>
+                    <input id="discord-oauth-secret" name="discord_oauth_client_secret" type="password" maxlength="256" autocomplete="new-password" placeholder="{{ $oauthConfigured ? 'Dikonfigurasi · kosongkan untuk mempertahankan' : 'Belum dikonfigurasi' }}">
+                    <p class="field-help">Daftarkan Redirect URI ini pada Discord Developer Portal → OAuth2.</p>
+                    <div class="endpoint-compact"><code>{{ route('discord.account.member.callback') }}</code></div>
+                    <div class="endpoint-compact"><code>{{ route('discord.account.admin.callback') }}</code></div>
                     <label>Interactions Endpoint URL</label>
                     <div class="endpoint-compact"><code>{{ route('discord.interactions') }}</code></div>
                     <p class="field-help">Setelah penyimpanan, daftarkan URL ini di Discord Developer Portal dan tunggu verifikasi sebelum sinkronisasi command.</p>

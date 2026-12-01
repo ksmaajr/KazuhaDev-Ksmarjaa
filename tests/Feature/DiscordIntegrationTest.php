@@ -28,6 +28,35 @@ class DiscordIntegrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_member_navigation_edits_only_the_ephemeral_card(): void
+    {
+        $keys = sodium_crypto_sign_keypair();
+        config(['discord.public_key' => bin2hex(sodium_crypto_sign_publickey($keys))]);
+        $secret = sodium_crypto_sign_secretkey($keys);
+        $interaction = ['type' => 3, 'guild_id' => config('discord.guild_id'), 'application_id' => config('discord.application_id'),
+            'member' => ['user' => ['id' => '1577230000000000200']], 'data' => ['custom_id' => 'kz:member:license']];
+        $public = $this->signed($interaction + ['message' => ['flags' => 0]], $secret)->assertOk()
+            ->assertJsonPath('type', 4)->assertJsonPath('data.flags', 64);
+        $private = $this->signed($interaction + ['message' => ['flags' => 64]], $secret)->assertOk()
+            ->assertJsonPath('type', 7)->assertJsonMissingPath('data.flags');
+        $this->assertSame($public->json('data.components'), $private->json('data.components'));
+        $buttons = collect($private->json('data.components'))->pluck('components')->collapse();
+        $this->assertSame(1, $buttons->where('label', 'Tautkan akun di portal')->count());
+    }
+
+    public function test_admin_can_save_an_encrypted_oauth_secret_without_exposing_it(): void
+    {
+        $this->withoutVite();
+        $secret = 'TEST-oauth-client-secret';
+        $this->actingAs(User::factory()->create())->put('/discord-settings', ['discord_oauth_client_secret' => $secret])
+            ->assertRedirect('/discord-settings')->assertSessionHasNoErrors();
+        $this->assertNotSame($secret, Setting::valueFor('discord_oauth_client_secret'));
+        $this->assertSame($secret, DiscordSettings::oauthSecret());
+        $this->get('/discord-settings')->assertOk()->assertDontSee($secret);
+        $this->from('/discord-settings')->put('/discord-settings', ['discord_oauth_client_secret' => 'invalid secret'])
+            ->assertSessionHasErrors('discord_oauth_client_secret')->assertSessionMissing('_old_input.discord_oauth_client_secret');
+    }
+
     public function test_every_published_channel_button_has_a_signed_interaction_handler(): void
     {
         $keys = sodium_crypto_sign_keypair();

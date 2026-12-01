@@ -10,10 +10,20 @@ class DiscordSettings
 {
     public static function token(): string
     {
-        $encrypted = Setting::valueFor('discord_bot_token');
+        return self::secret('discord_bot_token', 'discord.token');
+    }
+
+    public static function oauthSecret(): string
+    {
+        return self::secret('discord_oauth_client_secret', 'discord.oauth_client_secret');
+    }
+
+    private static function secret(string $setting, string $fallback): string
+    {
+        $encrypted = Setting::valueFor($setting);
 
         if ($encrypted === '') {
-            return (string) config('discord.token');
+            return (string) config($fallback);
         }
 
         try {

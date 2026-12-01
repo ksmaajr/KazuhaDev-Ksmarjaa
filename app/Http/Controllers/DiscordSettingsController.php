@@ -20,6 +20,7 @@ class DiscordSettingsController extends Controller
     {
         return view('discord-settings', [
             'tokenConfigured' => DiscordSettings::token() !== '',
+            'oauthConfigured' => DiscordSettings::oauthSecret() !== '',
             'publicKey' => DiscordSettings::publicKey(),
             'production' => DiscordSettings::channel('production'),
             'sandbox' => DiscordSettings::channel('sandbox'),
@@ -34,6 +35,7 @@ class DiscordSettingsController extends Controller
     {
         $data = $request->validate([
             'discord_bot_token' => ['nullable', 'string', 'regex:/\A[A-Za-z0-9._-]{10,256}\z/'],
+            'discord_oauth_client_secret' => ['nullable', 'string', 'regex:/\A[A-Za-z0-9._-]{10,256}\z/'],
             'public_key' => ['nullable', 'string', 'regex:/\A[0-9a-f]{64}\z/i'],
             'production' => ['nullable', 'string', 'regex:/\A[0-9]{17,20}\z/', 'different:sandbox'],
             'sandbox' => ['nullable', 'string', 'regex:/\A[0-9]{17,20}\z/'],
@@ -51,6 +53,9 @@ class DiscordSettingsController extends Controller
         DB::transaction(function () use ($data, $enabled, $request): void {
             if (filled($data['discord_bot_token'] ?? null)) {
                 $this->save('discord_bot_token', Crypt::encryptString($data['discord_bot_token']));
+            }
+            if (filled($data['discord_oauth_client_secret'] ?? null)) {
+                $this->save('discord_oauth_client_secret', Crypt::encryptString($data['discord_oauth_client_secret']));
             }
 
             if (filled($data['public_key'] ?? null)) {
