@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\DiscordPublicationController;
 use App\Models\LicenseEvent;
 use App\Models\LicenseKey;
 use App\Models\LicenseProduct;
@@ -212,5 +213,51 @@ class DiscordIntegrationTest extends TestCase
         $action['member']['roles'] = [config('discord.tickets.staff_roles.0')];
         $service->perform($action, 'kz:ticket:claim');
         $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'assignee_id' => $other]);
+    }
+
+    public function test_publication_requires_admin_confirmation_and_never_pings_users(): void
+    {
+        Http::preventStrayRequests();
+        config(['discord.token' => 'TEST-placeholder-token']);
+        $app = config('discord.application_id');
+        $channel = DiscordPublicationController::CHANNELS['announcements'];
+        Http::fake([
+            'https://discord.com/api/v10/oauth2/applications/@me' => Http::response(['id' => $app]),
+            'https://discord.com/api/v10/channels/'.$channel => Http::response(['type' => 0, 'guild_id' => config('discord.guild_id'), 'name' => '📢・announcements']),
+            'https://discord.com/api/v10/channels/'.$channel.'/messages' => Http::response(['id' => $channel]),
+        ]);
+        $payload = ['channel' => 'announcements', 'type' => 'information', 'title' => 'TEST',
+            'indonesian' => 'Pengumuman @everyone', 'english' => 'Announcement @everyone'];
+        $this->actingAs(User::factory()->create(['role' => 'member']))->post('/discord-publications', $payload + ['confirm' => 1])->assertForbidden();
+        $this->actingAs(User::factory()->create())->post('/discord-publications', $payload)->assertSessionHasErrors('confirm');
+        Http::assertNothingSent();
+        $this->post('/discord-publications', $payload + ['confirm' => 1])->assertSessionHasNoErrors();
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+            && $request['allowed_mentions'] === ['parse' => []] && $request['enforce_nonce'] === true);
+        $this->assertDatabaseHas('license_events', ['action' => 'discord_publication_sent']);
+    }
+
+    public function test_member_commands_only_show_linked_license_and_own_invoices(): void
+    {
+        $this->withoutVite();
+        $keys = sodium_crypto_sign_keypair();
+        config(['discord.public_key' => bin2hex(sodium_crypto_sign_publickey($keys))]);
+        $secret = sodium_crypto_sign_secretkey($keys);
+        $member = LicenseKey::factory()->create();
+        $foreign = LicenseKey::factory()->create();
+        $discord = '1577225732395106385';
+        DB::table('discord_account_links')->insert(['scope' => 'member', 'account_id' => $member->id,
+            'discord_user_id' => $discord, 'created_at' => now(), 'updated_at' => now()]);
+        PurchaseOrder::factory()->create(['owner_license_id' => $member->id, 'number' => 'TEST-OWN-INVOICE']);
+        PurchaseOrder::factory()->create(['owner_license_id' => $member->id, 'number' => 'TEST-SANDBOX', 'gateway_mode' => 'sandbox']);
+        PurchaseOrder::factory()->create(['owner_license_id' => $foreign->id, 'number' => 'TEST-FOREIGN-INVOICE']);
+        $interaction = ['type' => 2, 'guild_id' => config('discord.guild_id'), 'application_id' => config('discord.application_id'),
+            'member' => ['user' => ['id' => $discord]], 'data' => ['name' => 'myorders']];
+
+        $this->withSession(['member_license_id' => $member->id])->get('/member/discord')->assertOk()->assertSee('Akun member tertaut.')->assertSee('class="nav-item selected"', false);
+        $this->signed($interaction, $secret)->assertJsonPath('data.flags', 64)->assertSee('TEST-OWN-INVOICE')
+            ->assertDontSee('TEST-FOREIGN-INVOICE')->assertDontSee('TEST-SANDBOX');
+        $member->update(['revoked_at' => now()]);
+        $this->signed($interaction, $secret)->assertSee('access revoked')->assertDontSee('TEST-OWN-INVOICE');
     }
 }

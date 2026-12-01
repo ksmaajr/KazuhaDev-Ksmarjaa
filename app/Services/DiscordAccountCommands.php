@@ -19,6 +19,8 @@ class DiscordAccountCommands
         'unlink' => 'Kelola tautan member / Manage member link',
         'admin' => 'Buka workspace admin / Open admin workspace',
         'sales' => 'Ringkasan penjualan hari ini / Today sales summary',
+        'revenue' => 'Pendapatan tujuh hari / Seven-day revenue',
+        'finance-report' => 'Ringkasan keuangan bulan ini / Monthly finance',
         'orders' => 'Ringkasan order / Order overview',
         'licenses' => 'Ringkasan lisensi / License overview',
     ];
@@ -31,7 +33,7 @@ class DiscordAccountCommands
         if ($name === 'admin') {
             return route('discord.account.admin');
         }
-        if (in_array($name, ['sales', 'orders', 'licenses'], true)) {
+        if (in_array($name, ['sales', 'revenue', 'finance-report', 'orders', 'licenses'], true)) {
             return $this->staff($name, $discordId, $roles);
         }
 
@@ -72,23 +74,33 @@ class DiscordAccountCommands
         }
 
         $record = match ($name) {
-            'sales' => $this->sales(),
+            'sales', 'revenue', 'finance-report' => $this->finance($name),
             'orders' => 'Production pending · '.PurchaseOrder::where('gateway_mode', 'production')->where('status', 'pending')->count(),
             'licenses' => 'Non-revoked licenses · '.LicenseKey::whereNull('revoked_at')->count(),
         };
 
         return $record."\n".route(match ($name) {
-            'sales' => 'finance.index', 'orders' => 'orders.index', 'licenses' => 'licenses',
+            'sales', 'revenue', 'finance-report' => 'finance.index',
+            'orders' => 'orders.index',
+            'licenses' => 'licenses',
         });
     }
 
-    private function sales(): string
+    private function finance(string $name): string
     {
-        $date = now('Asia/Jakarta')->toDateString();
-        $report = app(FinanceReportService::class)->report($date, $date);
+        $today = now('Asia/Jakarta')->toImmutable();
+        $from = match ($name) {
+            'revenue' => $today->subDays(6),
+            'finance-report' => $today->startOfMonth(),
+            default => $today,
+        };
+        $report = app(FinanceReportService::class)->report($from->toDateString(), $today->toDateString());
 
         return 'Gross · Rp'.number_format($report['income'], 0, ',', '.')
-            .' · Net · Rp'.number_format($report['net'], 0, ',', '.').' · '.$date.' WIB';
+            .' · Fees · Rp'.number_format($report['fees'], 0, ',', '.')
+            .' · Expenses · Rp'.number_format($report['expenses'], 0, ',', '.')
+            .' · Net · Rp'.number_format($report['net'], 0, ',', '.')
+            .' · '.$from->toDateString().' – '.$today->toDateString().' WIB';
     }
 
     private function linked(string $scope, string $discord): ?int

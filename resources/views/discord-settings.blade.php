@@ -50,7 +50,7 @@
     </form>
 
     <section class="panel settings-payment">
-        <div class="panel-heading"><div><h2>Operasi bot</h2><a href="{{ route('discord.account.admin') }}">Tautkan identitas admin</a><p>Uji koneksi, sinkronkan command, dan lihat status pengiriman.</p></div></div>
+        <div class="panel-heading"><div><h2>Operasi bot</h2><a href="{{ route('discord.publications.create') }}">Publikasi Discord</a><a href="{{ route('discord.account.admin') }}">Tautkan identitas admin</a><p>Uji koneksi, sinkronkan command, dan lihat status pengiriman.</p></div></div>
         <div class="form-content">
             <span class="muted">Terkirim {{ $results['sent'] ?? 0 }} · Retry {{ $results['retry'] ?? 0 }} · Perlu ditinjau {{ ($results['failed'] ?? 0) + ($results['uncertain'] ?? 0) + ($results['sending'] ?? 0) }}</span>
             <form method="post" action="{{ route('discord.settings.test') }}">@csrf<button class="btn" type="submit">Verifikasi kanal dan kirim TEST</button></form>

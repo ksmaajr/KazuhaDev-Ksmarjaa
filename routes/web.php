@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DiscordAccountController;
 use App\Http\Controllers\DiscordJoinController;
+use App\Http\Controllers\DiscordPublicationController;
 use App\Http\Controllers\DiscordSettingsController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\GameController;
@@ -40,6 +41,8 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
     Route::delete('/discord/account', [DiscordAccountController::class, 'unlink'])->name('discord.account.admin.unlink');
     Route::get('/discord-join-applications', [DiscordJoinController::class, 'index'])->name('discord.join.index');
     Route::put('/discord-join-applications/{application}', [DiscordJoinController::class, 'update'])->whereNumber('application')->name('discord.join.update');
+    Route::get('/discord-publications', [DiscordPublicationController::class, 'create'])->name('discord.publications.create');
+    Route::post('/discord-publications', [DiscordPublicationController::class, 'store'])->middleware('throttle:4,1')->name('discord.publications.store');
     Route::get('/discord-settings', [DiscordSettingsController::class, 'edit'])->name('discord.settings');
     Route::put('/discord-settings', [DiscordSettingsController::class, 'update'])->name('discord.settings.update');
     Route::post('/discord-settings/test', [DiscordSettingsController::class, 'test'])->middleware('throttle:4,1')->name('discord.settings.test');
