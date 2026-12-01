@@ -1,5 +1,5 @@
 <x-dynamic-component :component="$renewal?'member-layout':'public-layout'" :title="$renewal?'Perpanjang Lisensi':'Paket Lisensi'" :license="$license">
-<div class="store-redesign {{ $renewal ? 'renewal-studio' : '' }}" @if($renewal) data-no-ui-icon @endif><section class="storefront-intro"><div><span class="eyebrow">{{ $renewal?'RENEW YOUR ACCESS':'KAZUHADEV / LICENSE STORE' }}</span><h1>{{ $renewal?'Waktu baru. Key yang sama.':'Temukan lisensi Anda.' }}</h1><p>{{ $renewal?'Pilih durasi untuk key Anda. Perpanjangan menjaga HWID, akses game, dan aktivasi pertama.':'Pilih paket yang sesuai dengan kebutuhan Anda. Satu alur pembelian, dari pemilihan lisensi hingga aktivasi.' }}</p></div><div class="storefront-assurance"><x-icon name="shield" size="25"/><span>{{ $renewal?$license->key_hint:'Akses satu perangkat' }}<small>{{ $renewal?$license->member_name:'Durasi dimulai sejak aktivasi pertama' }}</small></span></div></section>
+<div class="store-redesign {{ $renewal ? 'renewal-studio' : '' }}" @if($renewal) data-no-ui-icon @endif><section class="storefront-intro" data-no-ui-icon><div><span class="eyebrow">{{ $renewal?'RENEW YOUR ACCESS':'KAZUHADEV / LICENSE STORE' }}</span><h1>{{ $renewal?'Waktu baru. Key yang sama.':'Temukan lisensi Anda.' }}</h1><p>{{ $renewal?'Pilih durasi untuk key Anda. Perpanjangan menjaga HWID, akses game, dan aktivasi pertama.':'Pilih paket yang sesuai dengan kebutuhan Anda. Satu alur pembelian, dari pemilihan lisensi hingga aktivasi.' }}</p></div><div class="storefront-assurance"><x-icon name="shield" size="25"/><span>{{ $renewal?$license->key_hint:'Akses satu perangkat' }}<small>{{ $renewal?$license->member_name:'Durasi dimulai sejak aktivasi pertama' }}</small></span></div></section>
 @if($renewal)<div class="renewal-benefits"><div><span class="renewal-benefit-icon"><x-icon name="key" size="21"/></span><div><strong>Key tetap sama</strong><small>Tidak perlu mengganti license key</small></div></div><div><span class="renewal-benefit-icon"><x-icon name="device" size="21"/></span><div><strong>Perangkat tetap terikat</strong><small>HWID dan akses game dipertahankan</small></div></div><div><span class="renewal-benefit-icon"><x-icon name="clock" size="21"/></span><div><strong>Tambahan masa berlaku</strong><small>Setelah pembayaran terverifikasi</small></div></div></div>@endif
 @if($gatewayMode==='sandbox')<div class="hint-box"><x-icon name="code" size="17"/><span>{{ $renewal ? 'Lingkungan demo: simulasi pembayaran tidak memperpanjang lisensi produksi atau mencatat pendapatan riil.' : 'Lingkungan demo: pembelian sandbox menerbitkan key demo untuk portal member, tanpa akses produksi atau pendapatan riil.' }}</span></div>@endif
 @if(($pendingInvoices ?? collect())->isNotEmpty())
@@ -174,5 +174,55 @@
 @media(max-width:850px){.renewal-benefits{grid-template-columns:1fr}.member-with-sidebar .renewal-studio .storefront-intro{padding:22px}.renewal-empty{flex-wrap:wrap}.renewal-empty>div{flex:1 1 180px}}
 @media(max-width:480px){.renewal-empty{padding:16px}.renewal-empty .btn{width:100%;justify-content:center}.renewal-empty-icon{width:48px;height:48px}}
 @media(prefers-reduced-motion:reduce){.renewal-studio>.storefront-intro,.renewal-benefits,.renewal-empty{animation:none!important}}
+/* Mobile-first catalog refinements, scoped to public storefront. */
+@media(max-width:760px){
+.storefront-body .store-redesign{gap:12px;--store-radius:15px}
+.storefront-body .store-redesign .storefront-intro{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:20px 17px;min-height:0;border-radius:18px}
+.storefront-body .store-redesign .storefront-intro:after{width:280px;height:280px;right:-100px;top:-150px}
+.storefront-body .store-redesign .storefront-intro h1{font-size:clamp(26px,7.6vw,38px);line-height:1.12;letter-spacing:-.045em;margin:9px 0}
+.storefront-body .store-redesign .storefront-intro p{font-size:13px;line-height:1.65;margin:0;max-width:none}
+.storefront-body .store-redesign .storefront-intro .eyebrow{font-size:9px;letter-spacing:.12em}
+.storefront-body .store-redesign .storefront-assurance{width:100%;box-sizing:border-box;gap:10px;padding:11px 12px;border-radius:11px}
+.storefront-body .store-redesign .storefront-assurance>svg{width:21px;height:21px;flex:none}
+.storefront-body .store-redesign .storefront-assurance span{font-size:12px}
+.storefront-body .store-redesign .storefront-assurance small{font-size:11px;margin-top:2px;max-width:none}
+.storefront-body .store-redesign>.hint-box{padding:10px 12px;gap:8px;font-size:11px;line-height:1.6;border-radius:10px;align-items:flex-start}
+.storefront-body .store-redesign>.hint-box svg{flex:none;margin-top:2px}
+.storefront-body .store-redesign .checkout-steps{gap:6px}
+.storefront-body .store-redesign .checkout-steps>span{padding:9px 7px;gap:5px;border-radius:10px;font-size:11px;line-height:1.4;align-items:center;text-align:center;justify-content:flex-start;min-height:75px}
+.storefront-body .store-redesign .checkout-steps b{width:24px;height:24px;flex:none;font-size:10px}
+.storefront-body .store-redesign .store-catalog-heading{align-items:center;margin:6px 0 0;gap:8px}
+.storefront-body .store-redesign .store-catalog-heading h2{font-size:21px;line-height:1.2;margin:4px 0 0}
+.storefront-body .store-redesign .store-catalog-heading>span{font-size:11px;text-align:right;flex:none}
+.storefront-body .store-redesign .storefront-filters{padding:12px;border-radius:13px}
+.storefront-body .store-redesign .storefront-filters .filter-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.storefront-body .store-redesign .storefront-filters .filter-search{grid-column:1/-1}
+.storefront-body .store-redesign .storefront-filters .filter-primary>*{width:100%;min-width:0;margin:0}
+.storefront-body .store-redesign .storefront-filters label{font-size:11px;line-height:1.5;margin-bottom:4px}
+.storefront-body .store-redesign .storefront-filters input,.storefront-body .store-redesign .storefront-filters select{font-size:16px;min-height:44px;width:100%;min-width:0}
+.storefront-body .store-redesign .storefront-filters select{padding-inline:8px;font-size:16px}
+.storefront-body .store-redesign .storefront-filters .btn{min-height:44px;justify-content:center}
+.storefront-body .store-redesign .store-products,.storefront-body .store-redesign .store-products:has(>.store-premium-card:only-of-type){grid-template-columns:minmax(0,1fr);gap:12px}
+.storefront-body .store-redesign .store-products .store-premium-card{border-radius:15px;min-width:0}
+.storefront-body .store-redesign .store-premium-card .game-cover,.storefront-body .store-cover-fallback{height:clamp(135px,42vw,200px)}
+.storefront-body .store-redesign .store-premium-card .game-card-body{padding:15px;gap:10px}
+.storefront-body .store-redesign .store-premium-card .game-card-body h2{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
+.storefront-body .store-redesign .store-price-panel{padding:11px;gap:8px}
+.storefront-body .store-redesign .store-price-panel .product-price{font-size:24px}
+.storefront-body .store-redesign .store-card-footer .btn{min-height:46px}
+.storefront-body .store-redesign .store-pending-invoices{padding:12px}
+.storefront-body .store-redesign .store-pending-row{padding:10px;gap:7px}
+.storefront-body .store-redesign .store-pending-row>svg{flex:none}
+.storefront-body .store-redesign .checkout-dialog{width:calc(100% - 24px);max-width:480px;max-height:calc(100dvh - 24px);padding:16px;border-radius:16px;box-sizing:border-box;overflow:auto}
+.storefront-body .store-redesign .checkout-dialog input{font-size:16px}
+.storefront-body .store-redesign .checkout-dialog .modal-actions{display:flex;gap:8px;flex-wrap:wrap}
+.storefront-body .store-redesign .checkout-dialog .modal-actions .btn{flex:1 1 120px;justify-content:center}
+}
+@media(max-width:350px){
+.storefront-body .store-redesign .store-price-panel{grid-template-columns:1fr}
+.storefront-body .store-redesign .store-duration-tile{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:8px}
+.storefront-body .store-redesign .store-catalog-heading h2{font-size:19px}
+}
+@media(hover:none){.storefront-body .store-redesign .store-products .store-premium-card:hover{transform:none}}
 </style>
 </x-dynamic-component>
