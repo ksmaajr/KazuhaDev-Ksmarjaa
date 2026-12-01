@@ -109,4 +109,32 @@
 .store-footer-v3 nav a{display:inline-flex;align-items:center;gap:5px;color:#e8d8ef;font-size:12px;text-decoration:none}
 .store-footer-v3 nav a:hover{color:#ffc0e7}
 @media(max-width:650px){.storefront-body .store-footer-v3{align-items:flex-start;gap:14px;padding:15px}.store-footer-v3 nav{width:100%;border-top:1px solid #50405c;padding-top:12px}}
+/* Mobile storefront: two compact navigation rows, aligned to the page gutter. */
+@media(max-width:760px){
+.storefront-body .store-header-v2{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand actions" "nav nav";gap:8px 10px;margin:10px 12px 0;padding:11px;min-height:0;border-radius:14px}
+.storefront-body .store-header-v2>.brand{grid-area:brand;min-width:0;gap:7px;margin:0}
+.storefront-body .store-header-v2 .brand-mark{width:34px;height:34px;border-radius:9px;flex:none}
+.storefront-body .store-brand-copy{gap:3px;min-width:0}
+.storefront-body .store-brand-copy strong{font-size:16px;white-space:nowrap}
+.storefront-body .store-brand-copy small{font-size:8px;letter-spacing:.12em}
+.storefront-body .store-header-v2 .member-header-actions{grid-area:actions;justify-self:end;width:auto;gap:5px;flex-wrap:nowrap}
+.storefront-body .store-header-v2 .store-member-cta{min-height:40px;padding:0 9px;font-size:11px;gap:5px;white-space:nowrap}
+.storefront-body .store-header-v2 .store-member-cta>svg:last-child{display:none}
+.storefront-body .store-header-v2 .member-header-actions>.icon-btn{width:40px;height:40px;flex:none}
+.storefront-body .store-header-v2 .store-header-nav{grid-area:nav;order:initial;width:100%;padding-top:8px;border-top:1px solid var(--line)}
+.storefront-body .store-header-v2 .store-header-nav a{min-height:40px;padding:8px 10px;font-size:12px;justify-content:center}
+.storefront-body .storefront-main{width:100%;max-width:100%;padding:14px 12px max(16px,env(safe-area-inset-bottom));box-sizing:border-box}
+.storefront-body .storefront-main>[data-live-content]{min-width:0}
+.storefront-body .store-footer-v3{margin-top:18px;padding:14px;border-radius:13px;gap:12px}
+.storefront-body .store-footer-v3 nav{gap:16px}
+}
+@media(max-width:390px){
+.storefront-body .store-header-v2{grid-template-areas:"brand actions" "nav nav";gap:8px 5px;padding:9px}
+.storefront-body .store-header-v2 .brand-mark{width:30px;height:30px}
+.storefront-body .store-brand-copy strong{font-size:14px}
+.storefront-body .store-brand-copy small{font-size:7px}
+.storefront-body .store-header-v2 .store-member-cta{font-size:10px;padding-inline:7px}
+.storefront-body .store-header-v2 .store-member-cta>svg:first-child{display:none}
+}
+@media(max-width:340px){.storefront-body .store-header-v2{grid-template-areas:"brand brand" "actions actions" "nav nav"}.storefront-body .store-header-v2 .member-header-actions{width:100%;justify-self:stretch}}
 </style></head><body class="member-body storefront-body"><header class="member-header store-header-v2"><a class="brand" href="{{ route('home') }}"><img class="brand-mark admin-brand-mark kz-brand-image" src="{{ asset('kz-brand.webp') }}" width="44" height="44" alt=""><span class="store-brand-copy"><strong>KazuhaDev<span class="brand-dot">.</span></strong><small>LICENSE STORE</small></span></a><nav class="store-header-nav" aria-label="Navigasi toko"><a href="{{ route('shop') }}" @if(request()->routeIs('home','shop')) aria-current="page" @endif><x-icon name="package" size="16"/> Katalog lisensi</a></nav><div class="member-header-actions"><a class="btn primary compact store-member-cta" href="{{ $memberSessionLicense ? route('member.dashboard') : route('member.login') }}"><x-icon name="user" size="16"/> {{ $memberSessionLicense?'Dashboard member':'Masuk member' }} <x-icon name="arrow" size="14"/></a><x-theme-toggle/></div></header><main class="storefront-main"><x-flash-messages/><div data-live-content>{{ $slot }}</div><footer class="footer store-footer-v3"><div class="store-footer-brand"><img src="{{ asset('kz-brand.webp') }}" width="36" height="36" alt=""><div><strong>KazuhaDev.</strong><small>© {{ now()->year }} · License Store</small></div></div><div class="store-footer-info"><x-icon name="shield" size="19"/><div><strong>Lisensi perangkat</strong><small>Masa berlaku sejak aktivasi</small></div></div><nav aria-label="Navigasi footer"><a href="{{ route('shop') }}">Katalog lisensi <x-icon name="arrow" size="13"/></a><a href="{{ route($memberSessionLicense ? 'member.dashboard' : 'member.login') }}">{{ $memberSessionLicense ? 'Dashboard member' : 'Portal member' }} <x-icon name="arrow" size="13"/></a></nav></footer></main><x-feedback/></body></html>
