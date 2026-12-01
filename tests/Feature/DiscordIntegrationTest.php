@@ -44,6 +44,32 @@ class DiscordIntegrationTest extends TestCase
         $this->assertSame(1, $buttons->where('label', 'Tautkan akun di portal')->count());
     }
 
+    public function test_member_can_reveal_only_the_linked_key_and_paid_owned_purchase_keys(): void
+    {
+        $keys = sodium_crypto_sign_keypair();
+        config(['discord.public_key' => bin2hex(sodium_crypto_sign_publickey($keys))]);
+        $secret = sodium_crypto_sign_secretkey($keys);
+        $owner = LicenseKey::factory()->create(['key_value' => 'TEST-LINKED-KEY']);
+        $issued = LicenseKey::factory()->create(['key_value' => 'TEST-NEW-PURCHASE-KEY']);
+        $invoice = PurchaseOrder::factory()->create(['owner_license_id' => $owner->id, 'issued_license_id' => $issued->id, 'purpose' => 'purchase']);
+        $user = '1577230000000000200';
+        DB::table('discord_account_links')->insert(['scope' => 'member', 'account_id' => $owner->id, 'discord_user_id' => $user]);
+        $interaction = ['type' => 3, 'guild_id' => config('discord.guild_id'), 'application_id' => config('discord.application_id'),
+            'member' => ['user' => ['id' => $user]]];
+
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:license']], $secret)
+            ->assertSee('kz:member:reveal-key')->assertDontSee('TEST-LINKED-KEY');
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:reveal-key']], $secret)
+            ->assertJsonPath('data.flags', 64)->assertSee('TEST-LINKED-KEY');
+        $showIssued = $interaction + ['data' => ['custom_id' => 'kz:member:issued-key:'.$invoice->id]];
+        $this->signed($showIssued, $secret)->assertDontSee('TEST-NEW-PURCHASE-KEY');
+        $invoice->update(['status' => 'paid']);
+        $this->signed($showIssued + ['message' => ['flags' => 64]], $secret)
+            ->assertJsonPath('type', 7)->assertSee('TEST-NEW-PURCHASE-KEY');
+        $this->signed(array_replace($showIssued, ['member' => ['user' => ['id' => '1577230000000000201']]]), $secret)
+            ->assertDontSee('TEST-NEW-PURCHASE-KEY');
+    }
+
     public function test_auto_approval_grants_community_role_only_after_screening(): void
     {
         config(['discord.token' => 'TEST-placeholder-token', 'discord.auto_approve_members' => true]);

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\LicenseKey;
 use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
 use App\Support\DiscordSettings;
@@ -25,8 +26,8 @@ class DiscordMemberDashboard
     public function handles(string $action): bool
     {
         return in_array($action, ['kz:member:open', 'kz:member:license', 'kz:member:orders', 'kz:member:purchase-orders', 'kz:member:buy',
-            'kz:member:renew', 'kz:member:package', 'kz:member:purchase-package', 'kz:member:login', 'kz:member:logout'], true)
-            || preg_match('/\Akz:member:(confirm|purchase|pay|invoice|cancel|cancel-confirm|buy-page|renew-page):[1-9][0-9]{0,17}\z/', $action) === 1;
+            'kz:member:renew', 'kz:member:package', 'kz:member:purchase-package', 'kz:member:login', 'kz:member:logout', 'kz:member:reveal-key'], true)
+            || preg_match('/\Akz:member:(confirm|purchase|pay|invoice|cancel|cancel-confirm|buy-page|renew-page|issued-key):[1-9][0-9]{0,17}\z/', $action) === 1;
     }
 
     public function retainLatestCard(string $user, array $interaction): void
@@ -109,6 +110,15 @@ class DiscordMemberDashboard
             return $this->linkPrompt(in_array($verb, ['purchase', 'purchase-orders'], true));
         }
 
+        if ($verb === 'reveal-key') {
+            return $this->licenseKey($owner, 'license');
+        }
+        if ($verb === 'issued-key') {
+            $invoice = $this->ownedOrders($owner->id)->where('purpose', 'purchase')->where('status', 'paid')->find((int) $target);
+
+            return $this->licenseKey($invoice?->issuedLicense, $invoice ? 'invoice:'.$invoice->id : 'purchase-orders', true);
+        }
+
         if (in_array($verb, ['confirm', 'purchase'], true) && $interactionId !== null) {
             $invoice = $this->purchases->order($owner, (int) $target,
                 Uuid::uuid5(Uuid::NAMESPACE_URL, 'kazuhadev:discord:order:'.$interactionId)->toString(), null, $verb === 'confirm')->refresh();
@@ -160,7 +170,20 @@ class DiscordMemberDashboard
             ."\nSisa durasi: ".$remaining."\nKedaluwarsa: ".($owner->expires_at ? $expires : '—')
             ."\nAktivasi: ".($owner->activated_at ? 'Sudah aktif' : 'Belum aktif')
             ."\nPerangkat: ".($owner->hwid_hash ? 'Terikat' : 'Belum terikat')
-            ."\nAkses: ".mb_substr($games ?: '—', 0, 450)."\nInvoice tertunda: ".$pending);
+            ."\nAkses: ".mb_substr($games ?: '—', 0, 450)."\nInvoice tertunda: ".$pending,
+            [['type' => 1, 'components' => [$this->button('Tampilkan license key / Show key', 'reveal-key', 2, '🔐')]]]);
+    }
+
+    private function licenseKey(?LicenseKey $license, string $back, bool $purchase = false): array
+    {
+        $key = $license && ! $license->revoked_at ? $license->key_value : null;
+        $description = $key
+            ? "**License key Anda / Your license key**\n```\n".$key."\n```\nSimpan key ini secara pribadi. / Keep this key private."
+            : 'License key tidak tersedia. / License key unavailable.';
+
+        return $this->panel($description, [['type' => 1, 'components' => [
+            $this->button($key ? 'Sembunyikan key / Hide key' : 'Kembali / Back', $back, 2, '🔒'),
+        ]]], $purchase);
     }
 
     private function linkPrompt(bool $purchase = false): array
@@ -222,6 +245,9 @@ class DiscordMemberDashboard
     {
         $rows = [];
         $actions = [$this->button('Perbarui status', 'invoice:'.$order->id)];
+        if ($order->purpose === 'purchase' && $order->status === 'paid' && $order->issued_license_id) {
+            $actions[] = $this->button('Tampilkan license key / Show key', 'issued-key:'.$order->id, 1, '🔐');
+        }
         if ($order->status === 'pending' && in_array($order->gateway_status, [null, 'pending'], true)) {
             $actions[] = $this->button('Bayar atau lanjutkan QRIS', 'pay:'.$order->id, 1);
         }
