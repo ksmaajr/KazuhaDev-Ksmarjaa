@@ -44,6 +44,36 @@ class DiscordIntegrationTest extends TestCase
         $this->assertSame(1, $buttons->where('label', 'Tautkan akun di portal')->count());
     }
 
+    public function test_auto_approval_grants_community_role_only_after_screening(): void
+    {
+        config(['discord.token' => 'TEST-placeholder-token', 'discord.auto_approve_members' => true]);
+        $guild = config('discord.guild_id');
+        $app = config('discord.application_id');
+        $role = config('discord.community_role_id');
+        $botRole = '1577230000000000101';
+        $ready = '1577230000000000102';
+        $pending = '1577230000000000103';
+        $base = 'https://discord.com/api/v10';
+        Http::preventStrayRequests();
+        Http::fake([
+            $base.'/oauth2/applications/@me' => Http::response(['id' => $app]),
+            $base.'/guilds/'.$guild.'/roles' => Http::response([
+                ['id' => $role, 'name' => 'Community Member', 'managed' => false, 'permissions' => '0', 'mentionable' => false, 'position' => 1],
+                ['id' => $botRole, 'position' => 2],
+            ]),
+            $base.'/guilds/'.$guild.'/members/'.$app => Http::response(['roles' => [$botRole]]),
+            $base.'/guilds/'.$guild.'/members?*' => Http::response([
+                ['user' => ['id' => $ready], 'pending' => false, 'roles' => []],
+                ['user' => ['id' => $pending], 'pending' => true, 'roles' => []],
+                ['user' => ['id' => $app, 'bot' => true], 'roles' => [$botRole]],
+            ]),
+            $base.'/guilds/'.$guild.'/members/'.$ready.'/roles/'.$role => Http::response([], 204),
+        ]);
+
+        $this->artisan('discord:auto-approve-members')->expectsOutput('Community roles granted: 1')->assertSuccessful();
+        Http::assertSentCount(5);
+    }
+
     public function test_admin_can_save_an_encrypted_oauth_secret_without_exposing_it(): void
     {
         $this->withoutVite();

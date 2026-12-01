@@ -21,7 +21,8 @@ class DiscordChannelPanels
     public function components(array $buttons): array
     {
         return array_map(fn (array $row): array => ['type' => 1, 'components' => array_map(
-            fn (array $button): array => ['type' => 2, 'style' => 2, 'label' => $button['label'], 'custom_id' => $button['id']],
+            fn (array $button): array => ['type' => 2, 'style' => $button['style'] ?? 2, 'label' => $button['label'], 'custom_id' => $button['id']]
+                + (isset($button['emoji']) ? ['emoji' => ['name' => $button['emoji']]] : []),
             $row
         )], array_chunk($buttons, 5));
     }
@@ -61,7 +62,7 @@ class DiscordChannelPanels
                 'components' => array_map(fn (array $button): array => [
                     'type' => $button['type'], 'style' => $button['style'] ?? null, 'label' => $button['label'] ?? null,
                     'custom_id' => $button['custom_id'] ?? null,
-                ], $row['components'] ?? []),
+                ] + (isset($button['emoji']['name']) ? ['emoji' => ['name' => $button['emoji']['name']]] : []), $row['components'] ?? []),
             ])->all();
             if ($current !== $components) {
                 $paths[$name] = [$messagePath, $components];

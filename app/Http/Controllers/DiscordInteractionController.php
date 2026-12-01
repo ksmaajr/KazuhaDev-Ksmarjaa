@@ -64,6 +64,9 @@ class DiscordInteractionController extends Controller
                 $id = $interaction['id'] ?? null;
                 $update = (((int) data_get($interaction, 'message.flags', 0)) & 64) !== 0;
                 if (str_starts_with($action, 'kz:member:pay:')) {
+                    if (! $update) {
+                        $dashboard->retainLatestCard($user, $interaction);
+                    }
                     app()->terminating(fn () => $dashboard->pay($action, $user, $interaction['token'] ?? null));
 
                     return response()->json($update ? ['type' => 6] : ['type' => 5, 'data' => ['flags' => 64]]);
@@ -72,9 +75,13 @@ class DiscordInteractionController extends Controller
                 return $this->safely(function () use ($dashboard, $action, $user, $interaction, $id, $update): JsonResponse {
                     $payload = $dashboard->respond($action, $user,
                         data_get($interaction, 'data.values.0'), DiscordSettings::snowflake($id) ? $id : null);
-                    if ($update && $payload['type'] === 4) {
-                        $payload['type'] = 7;
-                        unset($payload['data']['flags']);
+                    if ($payload['type'] === 4) {
+                        if ($update) {
+                            $payload['type'] = 7;
+                            unset($payload['data']['flags']);
+                        } else {
+                            $dashboard->retainLatestCard($user, $interaction);
+                        }
                     }
 
                     return response()->json($payload);
@@ -121,14 +128,18 @@ class DiscordInteractionController extends Controller
         $command = data_get($interaction, 'data.name');
         abort_unless(is_string($command) && array_key_exists($command, DiscordBotService::COMMANDS + DiscordAccountCommands::DESCRIPTIONS), 404);
 
-        if ($command === 'member-dashboard') {
-            return $this->safely(fn () => response()->json($dashboard->respond('kz:member:open', $user)));
-        }
+        if (in_array($command, ['member-dashboard', 'shop', 'packages', 'buy', 'renew'], true)) {
+            return $this->safely(function () use ($dashboard, $command, $user, $interaction): JsonResponse {
+                $action = match ($command) {
+                    'member-dashboard' => 'kz:member:open',
+                    'renew' => 'kz:member:renew',
+                    default => 'kz:member:buy',
+                };
+                $payload = $dashboard->respond($action, $user);
+                $dashboard->retainLatestCard($user, $interaction);
 
-        if (in_array($command, ['shop', 'packages', 'buy', 'renew'], true)) {
-            return $this->safely(fn () => response()->json($dashboard->respond(
-                $command === 'renew' ? 'kz:member:renew' : 'kz:member:buy', $user
-            )));
+                return response()->json($payload);
+            });
         }
 
         if ($command === 'ticket') {

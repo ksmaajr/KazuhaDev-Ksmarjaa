@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LicenseEvent;
+use App\Services\DiscordCustomerRoleSync;
 use App\Support\DiscordSettings;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\ConnectionException;
@@ -77,6 +78,10 @@ class DiscordAccountController extends Controller
             return redirect()->route('discord.account.'.$scope)->withErrors(['discord' => 'Akun sudah tertaut. Lepaskan tautan sebelumnya bila perlu.']);
         }
 
+        if ($scope === 'member') {
+            $this->syncCustomer($discordId);
+        }
+
         return redirect()->route('discord.account.'.$scope)->with('success', 'Identitas Discord tertaut.');
     }
 
@@ -84,13 +89,31 @@ class DiscordAccountController extends Controller
     {
         [$scope, $account] = $this->context($request);
         $request->session()->forget('discord_link.'.$scope);
-        DB::transaction(function () use ($scope, $account): void {
-            if (DB::table('discord_account_links')->where('scope', $scope)->where('account_id', $account)->delete()) {
+        $discordId = DB::transaction(function () use ($scope, $account): ?string {
+            $link = DB::table('discord_account_links')->where('scope', $scope)->where('account_id', $account);
+            $discordId = (clone $link)->lockForUpdate()->value('discord_user_id');
+            if ($link->delete()) {
                 $this->recordLinkEvent('discord_account_unlinked', $scope, $account);
             }
+
+            return $discordId;
         });
+        if ($scope === 'member' && $discordId) {
+            $this->syncCustomer($discordId);
+        }
 
         return redirect()->route('discord.account.'.$scope)->with('success', 'Tautan Discord dilepas.');
+    }
+
+    private function syncCustomer(string $discordId): void
+    {
+        defer(function () use ($discordId): void {
+            try {
+                app(DiscordCustomerRoleSync::class)->run($discordId);
+            } catch (\RuntimeException $error) {
+                report($error);
+            }
+        });
     }
 
     private function recordLinkEvent(string $action, string $scope, int $account): void

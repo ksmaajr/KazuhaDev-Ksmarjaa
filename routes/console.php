@@ -30,6 +30,20 @@ Artisan::command('discord:sync-join-roles', function (DiscordJoinService $join):
 
 Schedule::command('discord:sync-join-roles')->everyMinute()->withoutOverlapping();
 
+Artisan::command('discord:auto-approve-members', function (DiscordJoinService $join): int {
+    try {
+        $this->info('Community roles granted: '.$join->approveMembers());
+    } catch (RuntimeException $error) {
+        $this->error($error->getMessage());
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Grant Community Member to members who have passed screening');
+
+Schedule::command('discord:auto-approve-members')->everyMinute()->withoutOverlapping();
+
 Artisan::command('discord:publish-panels {--channel=} {--apply}', function (DiscordChannelPanels $panels): int {
     $channel = $this->option('channel');
     if (! $this->option('apply')) {

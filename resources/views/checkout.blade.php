@@ -58,6 +58,13 @@
             <section class="invoice-payment" aria-label="Pembayaran invoice"><h2 class="invoice-section-title"><span><x-icon name="wallet" size="18"/></span>{{ $isPaid?'Hasil pembayaran':'Metode & pembayaran' }}</h2>
                 <div class="invoice-total-card"><div class="studio-total-kicker">KAZUHADEV <span> / </span> INVOICE</div><span><x-icon name="wallet" size="14"/> {{ $isPaid?'Total pembayaran':'Total invoice' }}</span><strong><small>Rp</small> {{ number_format($order->amount,0,',','.') }}</strong><div><x-icon :name="$isPaid ? 'check' : 'clock'" size="13"/><span>{{ $isPaid ? ($order->gateway_mode==='sandbox'?'Terkonfirmasi · simulasi':'Lunas · terverifikasi') : ($isCancelled?'Pesanan dibatalkan':'Belum dibayar') }}</span></div></div>
                 @if($isPaid && $order->issuedLicense)
+                    @if($order->purpose === 'purchase' && $order->guest_token_hash && !$order->issuedLicense->revoked_at)
+                        <form method="post" action="{{ route('checkout.discord', $order->number) }}">
+                            @csrf
+                            <button type="submit" class="btn primary">Tautkan Discord / Link Discord</button>
+                            <p class="field-help">Setelah akun tertaut, dashboard member dan opsi perpanjangan akan muncul di Discord.</p>
+                        </form>
+                    @endif
                     <div class="paid-key"><span class="eyebrow"><x-icon name="key" size="15"/> {{ $order->gateway_mode==='sandbox'?'LICENSE KEY DEMO':($order->purpose==='renewal'?'KEY ANDA TETAP SAMA':'LICENSE KEY ANDA') }}</span><code>{{ $order->issuedLicense->key_value }}</code>@if($order->gateway_mode==='sandbox')<p class="field-help">Key demo hanya untuk login portal member, tanpa akses game produksi.</p>@endif<button type="button" class="btn secondary compact" data-copy="{{ $order->issuedLicense->key_value }}"><x-icon name="copy" size="15"/> Salin key</button><a class="btn primary compact" href="{{ route('member.login') }}"><x-icon name="device" size="15"/> Buka portal member <x-icon name="arrow" size="15"/></a></div>
                 @elseif($isPaid)
                     <div class="invoice-notice"><x-icon name="check" size="20"/><div><strong>Simulasi pembayaran selesai</strong><p>Tidak ada akses produksi atau pemasukan riil dari simulasi ini.</p></div></div>
@@ -73,6 +80,16 @@
                         <div class="invoice-notice is-warning" role="status"><x-icon name="info" size="20"/><div><strong>Pembayaran belum siap</strong><p>{{ $gatewayIssue }} Pesanan Anda tersimpan; hubungi admin dan sertakan nomor pesanan. Setelah konfigurasi lengkap, muat ulang halaman ini untuk memilih metode pembayaran.</p></div></div>
                     @else
                         <div class="invoice-notice" role="status"><x-icon name="shield" size="20"/><div><strong>Menunggu konfirmasi gateway</strong><p>Status gateway: {{ $order->gateway_status }}. Jangan membayar ulang sebelum status dikonfirmasi. Hubungi admin dengan nomor pesanan jika memerlukan bantuan.</p></div></div>
+                    @endif
+                    @if($order->canBeCancelled())
+                        <details class="invoice-notice">
+                            <summary>Batalkan invoice / Cancel invoice</summary>
+                            <form method="post" action="{{ route('checkout.cancel', $order->number) }}">
+                                @csrf
+                                <button type="submit" class="btn secondary">Konfirmasi pembatalan</button>
+                                @error('order')<p class="field-help" role="alert">{{ $message }}</p>@enderror
+                            </form>
+                        </details>
                     @endif
                 @else
                     <a class="btn secondary full" href="{{ route('shop') }}"><x-icon name="shopping" size="16"/> Kembali ke paket</a>

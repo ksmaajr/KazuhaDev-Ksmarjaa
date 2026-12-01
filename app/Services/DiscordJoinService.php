@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Setting;
 use App\Support\DiscordSettings;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -164,26 +165,7 @@ class DiscordJoinService
             return 0;
         }
 
-        $guild = (string) config('discord.guild_id');
-        $role = (string) config('discord.community_role_id');
-        $botId = $this->bot->identity();
-        $roles = $this->bot->request('GET', '/guilds/'.$guild.'/roles');
-        if (! $roles->successful() || ! is_array($roles->json())) {
-            throw new RuntimeException('Role guild tidak tersedia.');
-        }
-        $target = collect($roles->json())->firstWhere('id', $role);
-        if (! DiscordSettings::snowflake($role) || ($target['name'] ?? '') !== 'Community Member'
-            || ($target['managed'] ?? true) || ($target['permissions'] ?? null) !== '0' || ($target['mentionable'] ?? true)) {
-            throw new RuntimeException('Role Community Member tidak memenuhi konfigurasi.');
-        }
-
-        $member = $this->bot->request('GET', '/guilds/'.$guild.'/members/'.$botId);
-        $botRoles = collect($roles->json())->whereIn('id', $member->json('roles') ?? []);
-        $higher = $botRoles->contains(fn (array $candidate): bool => $candidate['position'] > $target['position']
-            || ($candidate['position'] === $target['position'] && strcmp($candidate['id'], $target['id']) < 0));
-        if (! $member->successful() || ! $higher) {
-            throw new RuntimeException('Posisi bot harus lebih tinggi dari Community Member.');
-        }
+        [$guild, $role] = $this->communityRole();
 
         $granted = 0;
         foreach ($applications as $application) {
@@ -212,6 +194,73 @@ class DiscordJoinService
         }
 
         return $granted;
+    }
+
+    public function approveMembers(): int
+    {
+        if (! config('discord.auto_approve_members') || DiscordSettings::token() === '') {
+            return 0;
+        }
+
+        [$guild, $role] = $this->communityRole();
+        $cacheKey = 'discord:auto-approve:'.$guild;
+        $cursor = (string) Cache::get($cacheKey, '0');
+        $path = '/guilds/'.$guild.'/members';
+        $response = $this->bot->request('GET', $path.'?limit=100&after='.$cursor);
+        if (! $response->successful() || ! is_array($response->json())) {
+            throw new RuntimeException('Daftar anggota Discord gagal dibaca. Periksa Server Members Intent.');
+        }
+
+        $granted = 0;
+        foreach ($response->json() as $member) {
+            $id = data_get($member, 'user.id');
+            if (! DiscordSettings::snowflake($id)) {
+                continue;
+            }
+            if (! data_get($member, 'user.bot', false) && ! ($member['pending'] ?? false)
+                && ! in_array($role, $member['roles'] ?? [], true)) {
+                $result = $this->bot->request('PUT', $path.'/'.$id.'/roles/'.$role);
+                if (! $result->successful() && $result->status() !== 404) {
+                    throw new RuntimeException('Role Community Member belum dapat diberikan.');
+                }
+                $granted += (int) $result->successful();
+            }
+            Cache::put($cacheKey, $id, now()->addDay());
+            if ($granted >= 12) {
+                return $granted;
+            }
+        }
+        if (count($response->json()) < 100) {
+            Cache::forget($cacheKey);
+        }
+
+        return $granted;
+    }
+
+    private function communityRole(): array
+    {
+        $guild = (string) config('discord.guild_id');
+        $role = (string) config('discord.community_role_id');
+        $botId = $this->bot->identity();
+        $roles = $this->bot->request('GET', '/guilds/'.$guild.'/roles');
+        if (! $roles->successful() || ! is_array($roles->json())) {
+            throw new RuntimeException('Role guild tidak tersedia.');
+        }
+        $target = collect($roles->json())->firstWhere('id', $role);
+        if (! DiscordSettings::snowflake($role) || ($target['name'] ?? '') !== 'Community Member'
+            || ($target['managed'] ?? true) || ($target['permissions'] ?? null) !== '0' || ($target['mentionable'] ?? true)) {
+            throw new RuntimeException('Role Community Member tidak memenuhi konfigurasi.');
+        }
+
+        $member = $this->bot->request('GET', '/guilds/'.$guild.'/members/'.$botId);
+        $botRoles = collect($roles->json())->whereIn('id', $member->json('roles') ?? []);
+        $higher = $botRoles->contains(fn (array $candidate): bool => $candidate['position'] > $target['position']
+            || ($candidate['position'] === $target['position'] && strcmp($candidate['id'], $target['id']) < 0));
+        if (! $member->successful() || ! $higher) {
+            throw new RuntimeException('Posisi bot harus lebih tinggi dari Community Member.');
+        }
+
+        return [$guild, $role];
     }
 
     private function maySubmit(object $application): bool

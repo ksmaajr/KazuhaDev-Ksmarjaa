@@ -41,6 +41,21 @@ class InvoiceLifecycleTest extends TestCase
         $this->get('/checkout/'.$order->number)->assertOk()->assertSee('Invoice Buyer');
     }
 
+    public function test_only_the_paid_guest_checkout_session_can_link_the_issued_license(): void
+    {
+        $license = LicenseKey::factory()->create();
+        $order = PurchaseOrder::factory()->create([
+            'owner_license_id' => null, 'guest_token_hash' => hash('sha256', 'guest-invoice'),
+            'purpose' => 'purchase', 'issued_license_id' => $license->id,
+        ]);
+        $url = route('checkout.discord', $order->number);
+        $this->withSession(['checkout_secret' => 'guest-invoice'])->post($url)->assertNotFound();
+        $order->update(['status' => 'paid']);
+        $this->withSession(['checkout_secret' => 'someone-else'])->post($url)->assertNotFound();
+        $this->withSession(['checkout_secret' => 'guest-invoice'])->get(route('checkout.receipt', $order))->assertSee('Tautkan Discord');
+        $this->post($url)->assertRedirect(route('discord.account.member'))->assertSessionHas('member_license_id', $license->id);
+    }
+
     public function test_guest_cannot_delete_invoice_even_with_own_checkout_session(): void
     {
         $order = PurchaseOrder::factory()->create(['owner_license_id' => null, 'guest_token_hash' => hash('sha256', 'guest-invoice')]);

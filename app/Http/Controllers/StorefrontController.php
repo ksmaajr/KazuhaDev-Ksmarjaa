@@ -15,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -27,6 +28,9 @@ class StorefrontController extends Controller
         }
         $filters = ListFilters::read($request, ['game' => ['nullable', 'integer', 'exists:games,id']]);
         $query = LicenseProduct::where('is_active', true);
+        if ($request->integer('product') > 0) {
+            $query->whereKey($request->integer('product'));
+        }
         ListFilters::search($query, $filters, ['name', 'description']);
         if ($filters['game'] ?? null) {
             $query->where(fn ($q) => $q->whereJsonContains('game_ids', (int) $filters['game'])->orWhereJsonContains('game_ids', (string) $filters['game']));
@@ -81,7 +85,7 @@ class StorefrontController extends Controller
         return redirect()->route('checkout.receipt', ['order' => $order->number]);
     }
 
-    private function pendingInvoices(Request $request, string $purpose): \Illuminate\Support\Collection
+    private function pendingInvoices(Request $request, string $purpose): Collection
     {
         $guest = $request->session()->get('checkout_secret');
         $member = LicenseKey::find($request->session()->get('member_license_id'));
@@ -89,6 +93,7 @@ class StorefrontController extends Controller
         if (! $guest && ! $member) {
             return collect();
         }
+
         return PurchaseOrder::where('status', 'pending')->where('purpose', $purpose)
             ->where(function ($query) use ($guest, $member, $purpose): void {
                 if ($guest && $purpose === 'purchase') {
@@ -97,7 +102,7 @@ class StorefrontController extends Controller
                 if ($member) {
                     $query->orWhere('owner_license_id', $member->id);
                 }
-                if (!$member && $purpose !== 'purchase') {
+                if (! $member && $purpose !== 'purchase') {
                     $query->whereRaw('1 = 0');
                 }
             })->orderByDesc('id')->get();
@@ -109,6 +114,7 @@ class StorefrontController extends Controller
         $ownGuest = $guest && $order->guest_token_hash && hash_equals($order->guest_token_hash, hash('sha256', $guest));
         $member = LicenseKey::find($request->session()->get('member_license_id'));
         $ownMember = $member && ! $member->revoked_at && $order->owner_license_id === $member->id;
+
         return $ownGuest || $ownMember || ($request->user() && $request->user()->role === 'admin');
     }
 
@@ -145,6 +151,29 @@ class StorefrontController extends Controller
         if ($invoice->gateway_payment_id) {
             $request->session()->put('payment_return_order', $invoice->number);
         }
+
+        return redirect()->route('checkout.receipt', ['order' => $order->number]);
+    }
+
+    public function linkDiscord(Request $request, PurchaseOrder $order): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        $checkout = $request->session()->get('checkout_secret');
+        $issued = $order->issuedLicense;
+        abort_unless(is_string($checkout) && $order->guest_token_hash
+            && hash_equals($order->guest_token_hash, hash('sha256', $checkout))
+            && $order->purpose === 'purchase' && $order->status === 'paid' && $issued && ! $issued->revoked_at, 404);
+
+        $request->session()->regenerate(true);
+        $request->session()->put('member_license_id', $issued->id);
+
+        return redirect()->route('discord.account.member')->header('Cache-Control', 'private, no-store');
+    }
+
+    public function cancel(Request $request, PurchaseOrder $order, PurchaseService $service): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        $service->cancel($order, null, $request->ip());
 
         return redirect()->route('checkout.receipt', ['order' => $order->number]);
     }

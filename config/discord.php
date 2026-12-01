@@ -13,7 +13,8 @@ return [
         'order-events' => ['1577234915353956444', 'finance'],
         'admin-activity' => ['1577234980533178407', 'administration'],
     ],
-    'customer_role_sync' => env('DISCORD_CUSTOMER_ROLE_SYNC', false),
+    'customer_role_sync' => env('DISCORD_CUSTOMER_ROLE_SYNC', true),
+    'auto_approve_members' => env('DISCORD_AUTO_APPROVE_MEMBERS', true),
     'verified_customer_role_id' => env('DISCORD_VERIFIED_CUSTOMER_ROLE_ID', '1577234319204819036'),
     'member_panel' => [
         'channel_id' => env('DISCORD_MEMBER_DASHBOARD_CHANNEL_ID', '1577234850438447207'),

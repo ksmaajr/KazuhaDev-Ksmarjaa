@@ -139,23 +139,30 @@
     "buttons": [
       {
         "label": "Buka dashboard / Open dashboard",
-        "id": "kz:member:open"
+        "id": "kz:member:open",
+        "style": 1,
+        "emoji": "👤"
       },
       {
-        "label": "Tautkan akun",
-        "id": "kz:member:login"
+        "label": "Kelola tautan / Manage link",
+        "id": "kz:member:login",
+        "emoji": "🔗"
       },
       {
         "label": "Lisensi saya",
-        "id": "kz:member:license"
+        "id": "kz:member:license",
+        "emoji": "🔑"
       },
       {
         "label": "Invoice perpanjangan",
-        "id": "kz:member:orders"
+        "id": "kz:member:orders",
+        "emoji": "🧾"
       },
       {
         "label": "Perpanjang lisensi / Renew",
-        "id": "kz:member:renew"
+        "id": "kz:member:renew",
+        "style": 3,
+        "emoji": "🔄"
       },
       {
         "label": "Hubungi support",
@@ -177,21 +184,20 @@
       }
     ]
   },
-  "renew-license": {
-    "channel": "1577234855064764491",
-    "message": "1577235038653649053",
+  "buy-license": {
+    "channel": "1577281937674862674",
+    "message": "1577281987872555040",
     "buttons": [
       {
-        "label": "Pilih paket renewal",
-        "id": "kz:member:renew"
+        "label": "Pilih paket / Browse plans",
+        "id": "kz:member:buy",
+        "style": 1,
+        "emoji": "🛒"
       },
       {
-        "label": "Lihat masa berlaku",
-        "id": "kz:member:license"
-      },
-      {
-        "label": "Lanjutkan pembayaran",
-        "id": "kz:member:orders"
+        "label": "Invoice pembelian / Purchase invoices",
+        "id": "kz:member:purchase-orders",
+        "emoji": "🧾"
       }
     ]
   },

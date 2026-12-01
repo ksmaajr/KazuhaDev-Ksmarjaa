@@ -12,9 +12,9 @@ class DiscordCustomerRoleSync
 {
     public function __construct(private readonly DiscordBotService $bot) {}
 
-    public function run(): int
+    public function run(?string $onlyUser = null): int
     {
-        if (! config('discord.customer_role_sync')) {
+        if (! config('discord.customer_role_sync') || DiscordSettings::token() === '') {
             return 0;
         }
         $guild = (string) config('discord.guild_id');
@@ -42,7 +42,7 @@ class DiscordCustomerRoleSync
         $existing = (clone $states)->orderBy('checked_at')->orderBy('discord_user_id')->limit(6)->pluck('discord_user_id');
         $changed = 0;
 
-        foreach ($new->merge($existing)->unique() as $user) {
+        foreach ($onlyUser === null ? $new->merge($existing)->unique() : [$onlyUser] as $user) {
             if (! DiscordSettings::snowflake($user)) {
                 continue;
             }
@@ -71,6 +71,8 @@ class DiscordCustomerRoleSync
                 $managed = true;
                 $changed++;
                 $action = 'discord_verified_customer_granted';
+            } elseif ($eligible && $hasRole) {
+                $managed = true;
             } elseif (! $eligible && $managed && $hasRole) {
                 $result = $this->bot->request('DELETE', $memberPath.'/roles/'.$roleId);
                 if (! $result->successful()) {

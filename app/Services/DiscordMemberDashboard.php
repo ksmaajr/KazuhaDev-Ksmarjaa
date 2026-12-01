@@ -7,6 +7,8 @@ use App\Models\PurchaseOrder;
 use App\Support\DiscordSettings;
 use App\Support\LicenseDuration;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -27,9 +29,51 @@ class DiscordMemberDashboard
             || preg_match('/\Akz:member:(confirm|purchase|pay|invoice|cancel|cancel-confirm|buy-page|renew-page):[1-9][0-9]{0,17}\z/', $action) === 1;
     }
 
+    public function retainLatestCard(string $user, array $interaction): void
+    {
+        $channel = $interaction['channel_id'] ?? data_get($interaction, 'channel.id');
+        $id = $interaction['id'] ?? null;
+        $token = $interaction['token'] ?? null;
+        if (! DiscordSettings::snowflake($channel) || ! DiscordSettings::snowflake($id)
+            || ! is_string($token) || ! preg_match('/\A[A-Za-z0-9._-]{10,512}\z/', $token)) {
+            return;
+        }
+
+        $key = 'discord:member-card:'.$channel.':'.$user;
+        defer(function () use ($key, $id, $token): void {
+            try {
+                $discard = Cache::lock($key.':lock', 5)->block(2, function () use ($key, $id, $token): ?string {
+                    $previous = Cache::get($key);
+                    if (($previous['id'] ?? null) === $id) {
+                        return null;
+                    }
+                    if ($previous && (int) $previous['id'] > (int) $id) {
+                        return $token;
+                    }
+
+                    Cache::put($key, ['id' => $id, 'token' => Crypt::encryptString($token)], now()->addMinutes(14));
+
+                    return $previous ? Crypt::decryptString($previous['token']) : null;
+                });
+                if ($discard) {
+                    Http::withoutRedirecting()->connectTimeout(3)->timeout(5)->delete(
+                        'https://discord.com/api/v10/webhooks/'.config('discord.application_id').'/'.$discard.'/messages/@original'
+                    );
+                }
+            } catch (\Throwable $error) {
+                logger()->warning('Discord dashboard card cleanup failed.', ['type' => $error::class]);
+            }
+        });
+    }
+
     public function respond(string $action, string $user, mixed $selection = null, ?string $interactionId = null): array
     {
         if (in_array($action, ['kz:member:login', 'kz:member:logout'], true)) {
+            if ($this->accounts->memberLicense($user)) {
+                return $this->panel('**Akun Discord sudah tertaut.** Buka pengaturan akun untuk mengelola atau melepas tautan.',
+                    [$this->link('Kelola tautan / Manage link', route('discord.account.member'))]);
+            }
+
             return $this->linkPrompt();
         }
 
@@ -48,7 +92,13 @@ class DiscordMemberDashboard
                 return $this->panel('Paket sudah tidak tersedia. Pilih paket lain.');
             }
             if (! $owner) {
-                return $this->linkPrompt($verb === 'purchase-package');
+                if ($verb === 'purchase-package') {
+                    return $this->panel('**'.$product->name.'** · '.$this->planSummary($product)
+                        ."\n\nSelesaikan pembayaran QRIS. Setelah lunas, pilih **Tautkan Discord** di halaman invoice untuk membuka akses member.",
+                        [$this->link('Buka checkout / Open checkout', route('shop', ['product' => $product->id]))], true);
+                }
+
+                return $this->linkPrompt();
             }
 
             return $this->panel('**'.$product->name.'** · '.$this->planSummary($product)."\n\n"
@@ -121,7 +171,8 @@ class DiscordMemberDashboard
 
         $rows = [$this->link('Tautkan akun di portal', route('discord.account.member'))];
         if ($purchase) {
-            $rows[] = $this->link('Pembelian pertama / First purchase', route('shop'));
+            return $this->panel('Buka toko di browser yang dipakai saat checkout untuk melihat invoice pembelian pertama.',
+                [$this->link('Buka toko dan invoice / Store & invoices', route('shop'))], true);
         }
 
         return $this->panel($description, $rows, $purchase);
@@ -226,8 +277,9 @@ class DiscordMemberDashboard
     private function panel(string $description, array $rows = [], bool $purchase = false): array
     {
         $navigation = ['type' => 1, 'components' => $purchase
-            ? [$this->button('Paket baru', 'buy'), $this->button('Invoice pembelian', 'purchase-orders')]
-            : [$this->button('Lisensi saya', 'license'), $this->button('Perpanjang', 'renew'), $this->button('Invoice perpanjangan', 'orders')]];
+            ? [$this->button('Paket baru', 'buy', 1, '🛒'), $this->button('Invoice pembelian', 'purchase-orders', 2, '🧾')]
+            : [$this->button('Lisensi saya', 'license', 1, '🔑'), $this->button('Perpanjang', 'renew', 3, '🔄'),
+                $this->button('Invoice', 'orders', 2, '🧾'), $this->button('Akun Discord', 'login', 2, '🔗')]];
 
         return ['type' => 4, 'data' => [
             'flags' => 64,
@@ -242,9 +294,10 @@ class DiscordMemberDashboard
         ]];
     }
 
-    private function button(string $label, string $action, int $style = 2): array
+    private function button(string $label, string $action, int $style = 2, ?string $emoji = null): array
     {
-        return ['type' => 2, 'style' => $style, 'label' => $label, 'custom_id' => 'kz:member:'.$action];
+        return ['type' => 2, 'style' => $style, 'label' => $label, 'custom_id' => 'kz:member:'.$action]
+            + ($emoji ? ['emoji' => ['name' => $emoji]] : []);
     }
 
     private function link(string $label, string $url): array

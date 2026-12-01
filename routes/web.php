@@ -30,6 +30,8 @@ Route::get('/payment/cancel', [StorefrontController::class, 'paymentReturn'])->m
 Route::get('/checkout/{order:number}', [StorefrontController::class, 'receipt'])->name('checkout.receipt');
 Route::get('/checkout/{order:number}/status', [StorefrontController::class, 'status'])->middleware('throttle:60,1')->name('checkout.status');
 Route::post('/checkout/{order:number}/payment', [StorefrontController::class, 'payment'])->middleware('throttle:10,1')->name('checkout.payment');
+Route::post('/checkout/{order:number}/discord', [StorefrontController::class, 'linkDiscord'])->middleware('throttle:10,1')->name('checkout.discord');
+Route::post('/checkout/{order:number}/cancel', [StorefrontController::class, 'cancel'])->middleware('throttle:10,1')->name('checkout.cancel');
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthController::class, 'create'])->name('login');
     Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:admin-login')->name('login.store');
