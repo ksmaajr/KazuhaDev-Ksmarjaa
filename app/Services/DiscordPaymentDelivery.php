@@ -19,7 +19,7 @@ class DiscordPaymentDelivery
         'payment_expired' => 'Pembayaran kedaluwarsa / Payment expired',
     ];
 
-    public function __construct(private readonly DiscordBotService $bot) {}
+    public function __construct(private readonly DiscordBotService $bot, private readonly DiscordDeliveryTransport $transport) {}
 
     public function run(): int
     {
@@ -73,38 +73,11 @@ class DiscordPaymentDelivery
                 break;
             }
 
-            $claims = DB::table('discord_deliveries');
-            $reserved = $claims->insertOrIgnore(['event_id' => $event->id, 'status' => 'sending', 'attempts' => 1, 'created_at' => now(), 'updated_at' => now()]);
-            if (! $reserved) {
-                $reserved = DB::table('discord_deliveries')->where('event_id', $event->id)->where('status', 'retry')->where('retry_at', '<=', now())
-                    ->update(['status' => 'sending', 'attempts' => DB::raw('attempts + 1'), 'updated_at' => now()]);
-            }
-            if (! $reserved) {
+            $status = $this->transport->send($event->id, $destinations[$environment], $this->payload($event, $order, $environment));
+            if ($status === 'already-claimed') {
                 continue;
             }
-
-            $claim = DB::table('discord_deliveries')->where('event_id', $event->id);
-            try {
-                $response = $this->bot->request('POST', '/channels/'.$destinations[$environment].'/messages', $this->payload($event, $order, $environment));
-            } catch (RuntimeException) {
-                $claim->update(['status' => 'uncertain', 'updated_at' => now()]);
-                break;
-            }
-
-            if ($response->status() === 429) {
-                $delay = max(1, min(86400, (int) ceil((float) ($response->json('retry_after') ?? $response->header('Retry-After') ?? 60))));
-                $claim->update(['status' => $claim->value('attempts') >= 8 ? 'failed' : 'retry', 'retry_at' => now()->addSeconds($delay), 'updated_at' => now()]);
-                break;
-            }
-
-            $id = $response->json('id');
-            $sent = $response->successful() && DiscordSettings::snowflake($id);
-            $claim->update([
-                'status' => $sent ? 'sent' : ($response->serverError() || $response->successful() ? 'uncertain' : 'failed'),
-                'message_id' => $sent ? $id : null,
-                'updated_at' => now(),
-            ]);
-            if (! $sent) {
+            if ($status !== 'sent') {
                 break;
             }
             $delivered++;

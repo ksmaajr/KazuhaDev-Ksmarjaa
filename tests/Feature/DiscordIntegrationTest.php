@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\DiscordCustomerRoleSync;
 use App\Services\DiscordMemberDashboard;
+use App\Services\DiscordOperationsDelivery;
 use App\Services\DiscordPaymentDelivery;
 use App\Services\DiscordTicketService;
 use App\Services\SumoPodService;
@@ -25,6 +26,38 @@ use Tests\TestCase;
 class DiscordIntegrationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_operations_delivery_retries_rate_limit_and_excludes_sandbox_and_sensitive_metadata(): void
+    {
+        Http::preventStrayRequests();
+        config(['discord.token' => 'TEST-placeholder-token', 'discord.operations_since' => now()->subMinute()->toDateTimeString()]);
+        $guild = config('discord.guild_id');
+        $app = config('discord.application_id');
+        $channel = config('discord.operations_channels.product-events.0');
+        $base = 'https://discord.com/api/v10';
+        $path = $base.'/channels/'.$channel;
+        Http::fake([
+            $base.'/oauth2/applications/@me' => Http::response(['id' => $app]),
+            $base.'/guilds/'.$guild.'/roles' => Http::response([]),
+            $path => Http::response(['type' => 0, 'guild_id' => $guild, 'name' => '📦・product-events',
+                'permission_overwrites' => [['type' => 0, 'id' => $guild, 'allow' => '0', 'deny' => '1024']]]),
+            $path.'/messages' => Http::sequence()->push(['retry_after' => 5], 429)->push(['id' => '1577230000000000021']),
+        ]);
+        $sandbox = LicenseKey::factory()->create();
+        PurchaseOrder::factory()->create(['issued_license_id' => $sandbox->id, 'gateway_mode' => 'sandbox']);
+        $hidden = LicenseEvent::create(['action' => 'activated', 'license_key_id' => $sandbox->id, 'metadata' => ['hwid' => 'TEST-HIDDEN']]);
+        $event = LicenseEvent::create(['action' => 'product_updated', 'metadata' => ['raw' => 'TEST-SECRET']]);
+        $worker = app(DiscordOperationsDelivery::class);
+        $this->assertSame(0, $worker->run());
+        $this->assertDatabaseHas('discord_deliveries', ['event_id' => $hidden->id, 'status' => 'skipped']);
+        $this->assertDatabaseHas('discord_deliveries', ['event_id' => $event->id, 'status' => 'retry', 'attempts' => 1]);
+        $this->assertSame(0, $worker->run());
+        $this->travel(6)->seconds();
+        $this->assertSame(1, $worker->run());
+        $this->assertSame(0, $worker->run());
+        $this->assertDatabaseHas('discord_deliveries', ['event_id' => $event->id, 'status' => 'sent', 'attempts' => 2]);
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'POST' && str_contains($request->body(), 'TEST-'));
+    }
 
     public function test_customer_role_reconciliation_preserves_manual_roles_and_removes_managed_roles_after_unlink(): void
     {
@@ -290,12 +323,16 @@ class DiscordIntegrationTest extends TestCase
         $guild = config('discord.guild_id');
         $app = config('discord.application_id');
         $parent = config('discord.tickets.category_id');
+        $ops = config('discord.tickets.operations_channel_id');
         $channel = '1577225732395106386';
         $requester = '1577225732395106385';
         $other = '1577225732395106387';
         Http::fake([
             'https://discord.com/api/v10/oauth2/applications/@me' => Http::response(['id' => $app]),
             'https://discord.com/api/v10/channels/'.$parent => Http::response(['type' => 4, 'guild_id' => $guild]),
+            'https://discord.com/api/v10/channels/'.$ops => Http::response(['type' => 0, 'guild_id' => $guild, 'name' => '🎧・support-operations',
+                'permission_overwrites' => [['type' => 0, 'id' => $guild, 'allow' => '0', 'deny' => '1024']]]),
+            'https://discord.com/api/v10/channels/'.$ops.'/messages' => Http::response(['id' => $ops]),
             'https://discord.com/api/v10/guilds/'.$guild.'/channels' => Http::response(['id' => $channel]),
             'https://discord.com/api/v10/channels/'.$channel.'/messages' => Http::response(['id' => $channel]),
             'https://discord.com/api/v10/channels/'.$channel => Http::response(['id' => $channel]),
@@ -305,15 +342,26 @@ class DiscordIntegrationTest extends TestCase
         $service = app(DiscordTicketService::class);
         $open = ['id' => '1577225732395106388', 'member' => ['user' => ['id' => $requester]],
             'data' => ['values' => ['technical']], 'token' => 'TEST-interaction-token'];
-        $service->perform($open, 'kz:ticket:open');
-        $service->perform($open, 'kz:ticket:open');
+        $this->assertSame('kz:ticket:intake:technical', $service->intakeModal('technical')['data']['custom_id']);
+        $fields = [
+            ['component' => ['custom_id' => 'subject', 'value' => 'Failed to open launcher']],
+            ['component' => ['custom_id' => 'description', 'value' => 'The launcher shows a connection error after login.']],
+        ];
+        $unsafe = array_replace($fields, [1 => ['component' => ['custom_id' => 'description', 'value' => 'My password: TEST-DO-NOT-STORE']]]);
+        $this->assertNull($service->intake('kz:ticket:intake:technical', $unsafe));
+        $intake = $service->intake('kz:ticket:intake:technical', $fields);
+        $service->perform($open, 'kz:ticket:open', $intake);
+        $service->perform($open, 'kz:ticket:open', $intake);
         $creates = Http::recorded(fn (Request $request): bool => $request->url() === 'https://discord.com/api/v10/guilds/'.$guild.'/channels')->values();
         $this->assertCount(1, $creates);
         $overwrites = $creates[0][0]['permission_overwrites'];
         $this->assertSame($guild, $overwrites[0]['id']);
         $this->assertSame(1024, (int) $overwrites[0]['deny'] & 1024);
         $this->assertSame($requester, $overwrites[2]['id']);
-        $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'channel_id' => $channel, 'status' => 'open']);
+        $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'channel_id' => $channel, 'status' => 'open', 'subject' => 'Failed to open launcher']);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+            && $request->url() === 'https://discord.com/api/v10/channels/'.$ops.'/messages'
+            && ! str_contains($request->body(), 'Failed to open launcher'));
 
         $action = ['id' => '1577225732395106389', 'member' => ['user' => ['id' => $other], 'roles' => []],
             'channel_id' => $channel, 'token' => 'TEST-interaction-token'];
@@ -325,6 +373,10 @@ class DiscordIntegrationTest extends TestCase
         DB::table('discord_account_links')->insert(['scope' => 'admin', 'account_id' => User::factory()->create()->id, 'discord_user_id' => $other]);
         $service->perform($action, 'kz:ticket:claim');
         $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'assignee_id' => $other]);
+        $transition = array_replace($action, ['id' => '1577225732395106390', 'data' => ['values' => ['resolved']]]);
+        $service->perform($transition, 'kz:ticket:transition');
+        $this->assertDatabaseHas('discord_support_tickets', ['owner_id' => $requester, 'workflow_state' => 'resolved']);
+        $this->assertDatabaseHas('discord_support_actions', ['interaction_id' => $transition['id'], 'action' => 'resolved']);
     }
 
     public function test_publication_requires_admin_confirmation_and_never_pings_users(): void

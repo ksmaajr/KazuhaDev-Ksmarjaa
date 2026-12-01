@@ -88,7 +88,13 @@ class DiscordAccountCommands
                 $tickets = DB::table('discord_support_tickets');
                 $open = (clone $tickets)->where('status', 'open');
                 $description = 'Terbuka · '.(clone $open)->count().' · Belum diambil · '.(clone $open)->whereNull('assignee_id')->count()
-                    .' · Prioritas tinggi · '.(clone $open)->where('priority', 'high')->count();
+                    .' · Prioritas tinggi · '.(clone $open)->where('priority', 'high')->count()
+                    ."\nMenunggu pelanggan · ".(clone $open)->where('workflow_state', 'waiting_customer')->count()
+                    .' · Selesai hari ini · '.(clone $tickets)->whereDate('resolved_at', now('Asia/Jakarta')->toDateString())->count();
+                foreach ((clone $open)->whereNotNull('channel_id')->orderByRaw("CASE WHEN priority = 'high' THEN 0 ELSE 1 END")
+                    ->orderBy('id')->limit(5)->get(['channel_id', 'category', 'workflow_state']) as $ticket) {
+                    $description .= "\n<#".$ticket->channel_id.'> · '.$ticket->category.' · '.$ticket->workflow_state;
+                }
             } elseif ($screen !== 'home') {
                 $description = 'Akses untuk area ini ditolak.';
             }

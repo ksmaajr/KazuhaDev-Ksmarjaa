@@ -1,6 +1,18 @@
 <?php
 
 return [
+    'operations_since' => env('DISCORD_OPERATIONS_SINCE'),
+    'operations_channels' => [
+        'license-events' => ['1577234927349538886', 'licenses'],
+        'activation-events' => ['1577234929635303546', 'licenses'],
+        'renewal-events' => ['1577234931640176731', 'licenses'],
+        'hwid-events' => ['1577234934165143612', 'licenses'],
+        'license-alerts' => ['1577234936354705469', 'licenses'],
+        'product-events' => ['1577234920508620800', 'finance'],
+        'finance-reports' => ['1577234918436769853', 'finance'],
+        'order-events' => ['1577234915353956444', 'finance'],
+        'admin-activity' => ['1577234980533178407', 'administration'],
+    ],
     'customer_role_sync' => env('DISCORD_CUSTOMER_ROLE_SYNC', false),
     'verified_customer_role_id' => env('DISCORD_VERIFIED_CUSTOMER_ROLE_ID', '1577234319204819036'),
     'member_panel' => [
@@ -18,10 +30,12 @@ return [
     'oauth_client_secret' => env('DISCORD_OAUTH_CLIENT_SECRET'),
     'tickets' => [
         'category_id' => env('DISCORD_SUPPORT_CATEGORY_ID', '1577234885134000168'),
+        'operations_channel_id' => env('DISCORD_SUPPORT_OPERATIONS_CHANNEL_ID', '1577234973612712087'),
         'staff_roles' => ['1577234340805476364', '1577234338926436472', '1577234330516987934', '1577234326268022915'],
     ],
     'staff_roles' => [
         'finance' => ['1577234340805476364', '1577234338926436472', '1577234324443504815'],
+        'administration' => ['1577234340805476364', '1577234338926436472'],
         'licenses' => ['1577234340805476364', '1577234338926436472', '1577234330516987934', '1577234326268022915', '1577234336883671185'],
     ],
     'public_key' => env('DISCORD_INTERACTIONS_PUBLIC_KEY'),

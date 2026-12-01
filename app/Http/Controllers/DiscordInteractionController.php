@@ -61,6 +61,16 @@ class DiscordInteractionController extends Controller
                     data_get($interaction, 'data.values.0'), DiscordSettings::snowflake($id) ? $id : null)));
             }
             abort_unless(is_string($action) && $tickets->accepts($action) && DiscordSettings::snowflake($interaction['id'] ?? null), 403);
+            if ($action === 'kz:ticket:open') {
+                return $this->safely(fn () => response()->json($tickets->intakeModal(data_get($interaction, 'data.values.0'))
+                    ?? ['type' => 4, 'data' => ['flags' => 64, 'content' => 'Kategori tiket tidak tersedia.']]));
+            }
+            if ($action === 'kz:ticket:state') {
+                $roles = data_get($interaction, 'member.roles');
+
+                return $this->safely(fn () => response()->json($tickets->workflowPanel($user, $interaction['channel_id'] ?? null, is_array($roles) ? $roles : [])
+                    ?? ['type' => 4, 'data' => ['flags' => 64, 'content' => 'Akses tiket ditolak.']]));
+            }
             app()->terminating(fn () => $tickets->perform($interaction, $action));
 
             return response()->json(['type' => 5, 'data' => ['flags' => 64]]);
@@ -68,6 +78,17 @@ class DiscordInteractionController extends Controller
 
         if ($interaction['type'] === 5) {
             $components = data_get($interaction, 'data.components');
+            $modal = data_get($interaction, 'data.custom_id');
+            if (is_string($modal) && str_starts_with($modal, 'kz:ticket:intake:')) {
+                abort_unless(DiscordSettings::snowflake($interaction['id'] ?? null), 403);
+                $intake = $tickets->intake($modal, $components);
+                if ($intake === null) {
+                    return $this->reply('Isian tiket tidak valid atau mengandung credential. Buka /ticket dan coba lagi tanpa data rahasia.');
+                }
+                app()->terminating(fn () => $tickets->perform($interaction, 'kz:ticket:open', $intake));
+
+                return response()->json(['type' => 5, 'data' => ['flags' => 64]]);
+            }
             if (data_get($interaction, 'data.custom_id') === 'kz:member:login:v1') {
                 return response()->json($dashboard->respond('kz:member:login', $user));
             }

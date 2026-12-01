@@ -58,9 +58,13 @@ class DiscordBotService
 
     public function verifyDestination(string $channel, string $environment, string $botId): void
     {
+        $this->verifyPrivateDestination($channel, $environment === 'sandbox' ? 'sandbox-payments' : 'payment-events', $botId);
+    }
+
+    public function verifyPrivateDestination(string $channel, string $expectedName, string $botId, ?array $roleIds = null): void
+    {
         $guild = (string) config('discord.guild_id');
         $response = $this->request('GET', '/channels/'.$channel);
-        $expectedName = $environment === 'sandbox' ? 'sandbox-payments' : 'payment-events';
         $name = $response->json('name');
         $overwrites = $response->json('permission_overwrites');
 
@@ -75,7 +79,9 @@ class DiscordBotService
             throw new RuntimeException('Role Discord tidak dapat diverifikasi.');
         }
 
-        $allowedRoles = array_column(array_filter($rolesResponse->json(), fn (array $role): bool => in_array($role['name'] ?? '', ['Founder', 'Management', 'Finance Team'], true)
+        $allowedRoles = array_column(array_filter($rolesResponse->json(), fn (array $role): bool => ($roleIds === null
+            ? in_array($role['name'] ?? '', ['Founder', 'Management', 'Finance Team'], true)
+            : in_array($role['id'] ?? '', $roleIds, true))
             && ($role['permissions'] ?? null) === '0' && ($role['managed'] ?? true) === false
         ), 'id');
         $everyoneDenied = false;
@@ -88,7 +94,7 @@ class DiscordBotService
                 $everyoneDenied = ((int) ($overwrite['deny'] ?? 0) & 1024) !== 0 && ! $viewAllowed;
             }
             if ($viewAllowed && ! ($type === 1 && $id === $botId) && ! ($type === 0 && in_array($id, $allowedRoles, true))) {
-                throw new RuntimeException('Channel memiliki akses di luar role finance yang disetujui.');
+                throw new RuntimeException('Channel memiliki akses di luar role yang disetujui.');
             }
         }
 

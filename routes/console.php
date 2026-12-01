@@ -4,6 +4,7 @@ use App\Services\DiscordBotService;
 use App\Services\DiscordCustomerRoleSync;
 use App\Services\DiscordJoinService;
 use App\Services\DiscordMemberDashboard;
+use App\Services\DiscordOperationsDelivery;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -57,3 +58,17 @@ Artisan::command('discord:reconcile-customers', function (DiscordCustomerRoleSyn
 })->purpose('Reconcile only the Discord customer role owned by the integration');
 
 Schedule::command('discord:reconcile-customers')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('discord:deliver-operations', function (DiscordOperationsDelivery $delivery): int {
+    try {
+        $this->info('Event operasional terkirim: '.$delivery->run());
+    } catch (RuntimeException $error) {
+        $this->error($error->getMessage());
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Deliver allowlisted committed events to verified private Discord destinations');
+
+Schedule::command('discord:deliver-operations')->everyMinute()->withoutOverlapping();
