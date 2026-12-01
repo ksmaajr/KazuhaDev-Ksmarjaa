@@ -141,7 +141,7 @@ class PurchaseService
             if ($locked->status !== 'pending') {
                 throw ValidationException::withMessages(['order' => 'Pesanan lunas tidak dapat dibatalkan melalui menu ini.']);
             }
-            if ($locked->gateway_payment_id || in_array($locked->gateway_status, ['creating', 'uncertain'])) {
+            if (! $locked->canBeCancelled()) {
                 throw ValidationException::withMessages(['order' => 'Invoice gateway masih harus direkonsiliasi. Tunggu status pembayaran atau kedaluwarsa dari gateway.']);
             }
             $locked->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => $actor, 'cancellation_reason' => $reason]);

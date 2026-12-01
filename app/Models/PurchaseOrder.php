@@ -30,6 +30,13 @@ class PurchaseOrder extends Model
             && $this->payment_reference === null;
     }
 
+    public function canBeCancelled(): bool
+    {
+        return $this->status === 'pending'
+            && (in_array($this->gateway_status, ['failed', 'expired'], true)
+                || ($this->gateway_payment_id === null && $this->gateway_payment_url === null && $this->gateway_status === null));
+    }
+
     public function scopeDeletable(Builder $query): Builder
     {
         return $query->where('status', 'pending')

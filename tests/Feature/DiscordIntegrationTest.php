@@ -214,13 +214,25 @@ class DiscordIntegrationTest extends TestCase
         $this->assertDatabaseCount('purchase_orders', 2);
         $this->assertDatabaseHas('purchase_orders', ['owner_license_id' => $license->id, 'purpose' => 'renewal', 'status' => 'pending']);
         $this->assertDatabaseHas('purchase_orders', ['owner_license_id' => $license->id, 'purpose' => 'purchase', 'amount' => $product->price]);
-        $invoice = PurchaseOrder::where('purpose', 'purchase')->firstOrFail();
-        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:cancel:'.$invoice->id]], $secret)
-            ->assertSee('Konfirmasi pembatalan');
-        $this->assertSame('pending', $invoice->fresh()->status);
-        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:cancel-confirm:'.$invoice->id]], $secret)
-            ->assertSee('cancelled');
-        $this->assertSame('cancelled', $invoice->fresh()->status);
+        $purchaseInvoice = PurchaseOrder::where('purpose', 'purchase')->firstOrFail();
+        $renewalInvoice = PurchaseOrder::where('purpose', 'renewal')->firstOrFail();
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:orders']], $secret)
+            ->assertSee($renewalInvoice->number)->assertDontSee($purchaseInvoice->number)->assertDontSee('kz:member:buy');
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:purchase-orders']], $secret)
+            ->assertSee($purchaseInvoice->number)->assertDontSee($renewalInvoice->number);
+        $purchaseInvoice->update(['gateway_payment_id' => 'pay_test', 'gateway_status' => 'pending']);
+        $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:cancel-confirm:'.$purchaseInvoice->id]], $secret)
+            ->assertSee('Invoice tidak tersedia untuk pembatalan');
+        $this->assertSame('pending', $purchaseInvoice->fresh()->status);
+        $purchaseInvoice->update(['gateway_status' => 'expired']);
+        foreach ([$purchaseInvoice, $renewalInvoice] as $invoice) {
+            $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:cancel:'.$invoice->id]], $secret)
+                ->assertSee('Konfirmasi pembatalan');
+            $this->assertSame('pending', $invoice->fresh()->status);
+            $this->signed($interaction + ['data' => ['custom_id' => 'kz:member:cancel-confirm:'.$invoice->id]], $secret)
+                ->assertSee('cancelled');
+            $this->assertSame('cancelled', $invoice->fresh()->status);
+        }
     }
 
     public function test_member_dashboard_only_returns_private_payment_link_to_invoice_owner(): void

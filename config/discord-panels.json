@@ -138,7 +138,7 @@
     "message": "1577235029132578848",
     "buttons": [
       {
-        "label": "Buka Customer Dashboard",
+        "label": "Buka dashboard / Open dashboard",
         "id": "kz:member:open"
       },
       {
@@ -150,16 +150,12 @@
         "id": "kz:member:license"
       },
       {
-        "label": "Invoice saya",
+        "label": "Invoice perpanjangan",
         "id": "kz:member:orders"
       },
       {
-        "label": "Pilih paket renewal",
+        "label": "Perpanjang lisensi / Renew",
         "id": "kz:member:renew"
-      },
-      {
-        "label": "Beli lisensi",
-        "id": "kz:member:buy"
       },
       {
         "label": "Hubungi support",
