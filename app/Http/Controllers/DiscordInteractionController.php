@@ -6,6 +6,7 @@ use App\Services\DiscordAccountCommands;
 use App\Services\DiscordBotService;
 use App\Services\DiscordJoinService;
 use App\Services\DiscordMemberDashboard;
+use App\Services\DiscordPanelActions;
 use App\Services\DiscordTicketService;
 use App\Support\DiscordSettings;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 class DiscordInteractionController extends Controller
 {
-    public function __invoke(Request $request, DiscordJoinService $join, DiscordAccountCommands $accounts, DiscordTicketService $tickets, DiscordMemberDashboard $dashboard): JsonResponse
+    public function __invoke(Request $request, DiscordJoinService $join, DiscordAccountCommands $accounts, DiscordTicketService $tickets, DiscordMemberDashboard $dashboard, DiscordPanelActions $panels): JsonResponse
     {
         $body = $request->getContent();
         abort_if(strlen($body) > 65536, 413);
@@ -44,7 +45,17 @@ class DiscordInteractionController extends Controller
 
         if ($interaction['type'] === 3) {
             $action = data_get($interaction, 'data.custom_id');
-            if (in_array($action, ['kz:staff:finance', 'kz:staff:orders', 'kz:staff:licenses', 'kz:staff:support'], true)) {
+            if ($action === 'kz:support' || $action === 'kz:join' || $action === 'kz:join-status') {
+                return $this->safely(fn () => response()->json(match ($action) {
+                    'kz:support' => $tickets->panel(),
+                    'kz:join' => $join->modal($user),
+                    'kz:join-status' => $this->reply($join->status($user))->getData(true),
+                }));
+            }
+            if (is_string($action) && str_starts_with($action, 'kz:') && $panels->handles(substr($action, 3))) {
+                return $this->safely(fn () => response()->json($panels->respond(substr($action, 3), data_get($interaction, 'data.values.0'))));
+            }
+            if (in_array($action, ['kz:staff:home', 'kz:staff:finance', 'kz:staff:orders', 'kz:staff:licenses', 'kz:staff:support', 'kz:staff:delivery', 'kz:staff:publication'], true)) {
                 $roles = data_get($interaction, 'member.roles');
 
                 return $this->safely(fn () => response()->json($accounts->staffPanel(substr($action, 9), $user, is_array($roles) ? $roles : [])));

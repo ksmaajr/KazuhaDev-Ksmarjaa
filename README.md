@@ -249,6 +249,6 @@ Gunakan **Publikasi Discord** dari menu bot untuk mengirim pengumuman, perubahan
 
 ### Customer Dashboard langsung di Discord
 
-Scheduler memperbarui panel terkelola setelah endpoint dan token bot terverifikasi. `php artisan discord:publish-member-dashboard` dapat dijalankan untuk publikasi yang telah disetujui. Member menautkan akun satu kali melalui portal dan OAuth Discord. Panel Discord tidak meminta license key.
+Pratinjau daftar panel dengan `php artisan discord:publish-panels`. Setelah deployment disetujui dan endpoint siap, tambahkan `--apply` untuk memasang tombol pada pesan bot yang sudah ada atau gunakan `--channel=member-dashboard` untuk memilih satu kanal. Member menautkan akun satu kali melalui portal dan OAuth Discord. Panel Discord tidak meminta license key.
 
 Pilih **Beli lisensi** atau **Perpanjang**, pilih paket, konfirmasi invoice, lalu pilih **Bayar atau lanjutkan QRIS**. Status invoice di-refresh dari Laravel dan link pembayaran membuka SumoPod. /admin dan /support-queue menyediakan agregat privat sesuai akses akun tertaut dan role guild.

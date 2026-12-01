@@ -1,9 +1,8 @@
 <?php
 
-use App\Services\DiscordBotService;
+use App\Services\DiscordChannelPanels;
 use App\Services\DiscordCustomerRoleSync;
 use App\Services\DiscordJoinService;
-use App\Services\DiscordMemberDashboard;
 use App\Services\DiscordOperationsDelivery;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -31,9 +30,24 @@ Artisan::command('discord:sync-join-roles', function (DiscordJoinService $join):
 
 Schedule::command('discord:sync-join-roles')->everyMinute()->withoutOverlapping();
 
-Artisan::command('discord:publish-member-dashboard', function (DiscordMemberDashboard $dashboard, DiscordBotService $bot): int {
+Artisan::command('discord:publish-panels {--channel=} {--apply}', function (DiscordChannelPanels $panels): int {
+    $channel = $this->option('channel');
+    if (! $this->option('apply')) {
+        $definitions = $panels->definitions();
+        if ($channel !== null && ! isset($definitions[$channel])) {
+            $this->error('Nama panel tidak terdaftar.');
+
+            return 1;
+        }
+        $this->table(['Kanal', 'Pesan', 'Jumlah tombol'], collect($definitions)
+            ->filter(fn (array $panel, string $name): bool => $channel === null || $channel === $name)
+            ->map(fn (array $panel, string $name): array => [$name, $panel['message'], count($panel['buttons'])])->values()->all());
+
+        return 0;
+    }
     try {
-        $dashboard->publish($bot);
+        $updated = $panels->publish($channel);
+        $this->info('Panel diperbarui: '.count($updated));
     } catch (RuntimeException $error) {
         $this->error($error->getMessage());
 
@@ -41,10 +55,7 @@ Artisan::command('discord:publish-member-dashboard', function (DiscordMemberDash
     }
 
     return 0;
-})->purpose('Update the managed Discord member dashboard after deployment');
-
-Schedule::command('discord:publish-member-dashboard')->everyFiveMinutes()->withoutOverlapping();
-
+})->purpose('Preview and explicitly publish buttons to existing Discord panels');
 Artisan::command('discord:reconcile-customers', function (DiscordCustomerRoleSync $sync): int {
     try {
         $this->info('Roles pelanggan berubah: '.$sync->run());

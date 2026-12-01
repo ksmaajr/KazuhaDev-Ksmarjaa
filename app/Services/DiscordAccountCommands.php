@@ -74,6 +74,7 @@ class DiscordAccountCommands
         $finance = $this->staffAuthorized('finance', $discordId, $roles);
         $licenses = $this->staffAuthorized('licenses', $discordId, $roles);
         $support = $this->staffAuthorized('support', $discordId, $roles);
+        $publication = $this->staffAuthorized('administration', $discordId, $roles);
         $description = 'Akses staf ditolak. Tautkan administrator website dan gunakan role yang sesuai.';
         $buttons = [['type' => 2, 'style' => 5, 'label' => 'Tautkan akun admin', 'url' => route('discord.account.admin')]];
         if ($finance || $licenses || $support) {
@@ -84,6 +85,13 @@ class DiscordAccountCommands
                 $description = 'Lisensi belum dicabut · '.LicenseKey::whereNull('revoked_at')->count();
             } elseif ($screen === 'orders' && $finance) {
                 $description = 'Order production tertunda · '.PurchaseOrder::where('gateway_mode', 'production')->where('status', 'pending')->count();
+            } elseif ($screen === 'delivery' && $finance) {
+                $counts = DB::table('discord_deliveries')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+                $description = 'Terkirim · '.($counts['sent'] ?? 0).' · Menunggu retry · '.($counts['retry'] ?? 0)
+                    .' · Perlu review · '.(($counts['failed'] ?? 0) + ($counts['uncertain'] ?? 0) + ($counts['sending'] ?? 0));
+            } elseif ($screen === 'publication' && $publication) {
+                $description = 'Siapkan, tinjau, dan konfirmasi publikasi bilingual di dashboard admin resmi.';
+                $buttons[0] = ['type' => 2, 'style' => 5, 'label' => 'Buka editor publikasi', 'url' => route('discord.publications.create')];
             } elseif ($screen === 'support' && $support) {
                 $tickets = DB::table('discord_support_tickets');
                 $open = (clone $tickets)->where('status', 'open');

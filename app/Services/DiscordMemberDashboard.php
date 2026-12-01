@@ -4,15 +4,12 @@ namespace App\Services;
 
 use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
-use App\Models\Setting;
-use App\Support\DiscordSettings;
 use App\Support\LicenseDuration;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Ramsey\Uuid\Uuid;
-use RuntimeException;
 
 class DiscordMemberDashboard
 {
@@ -21,60 +18,6 @@ class DiscordMemberDashboard
         private readonly PurchaseService $purchases,
         private readonly SumoPodService $payments,
     ) {}
-
-    public function publish(DiscordBotService $bot): bool
-    {
-        if (Setting::valueFor('discord_member_panel_version') === '2' || DiscordSettings::token() === ''
-            || DiscordSettings::publicKey() === '' || app()->environment('local', 'testing')) {
-            return false;
-        }
-        $application = $bot->request('GET', '/applications/@me');
-        $applicationId = config('discord.application_id');
-        if (! $application->successful() || $application->json('id') !== $applicationId
-            || $application->json('interactions_endpoint_url') !== route('discord.interactions')) {
-            return false;
-        }
-
-        $guild = config('discord.guild_id');
-        $channelId = config('discord.member_panel.channel_id');
-        $messageId = config('discord.member_panel.message_id');
-        abort_unless(DiscordSettings::snowflake($channelId) && DiscordSettings::snowflake($messageId), 500);
-        $channel = $bot->request('GET', '/channels/'.$channelId);
-        $messagePath = '/channels/'.$channelId.'/messages/'.$messageId;
-        $message = $bot->request('GET', $messagePath);
-        if (! $channel->successful() || $channel->json('guild_id') !== $guild || $channel->json('type') !== 0
-            || ! str_ends_with((string) $channel->json('name'), '・member-dashboard') || ! $message->successful()
-            || $message->json('author.id') !== $applicationId || ! is_array($message->json('embeds.0'))) {
-            throw new RuntimeException('Panel terkelola member-dashboard tidak dapat diverifikasi.');
-        }
-
-        $embed = collect($message->json('embeds.0'))->only(['title', 'color', 'author', 'footer', 'fields'])->all();
-        $image = $message->json('embeds.0.image.url');
-        if (is_string($image) && str_starts_with($image, 'https://')) {
-            $embed['image'] = ['url' => $image];
-        }
-        $embed['description'] = '**Tautkan akun melalui portal resmi.** Setelah tertaut, lihat lisensi, pilih paket pembelian atau perpanjangan, dan kelola invoice di Discord.';
-        foreach ($embed['fields'] ?? [] as $index => $field) {
-            if (($field['name'] ?? null) === 'English') {
-                $embed['fields'][$index]['value'] = 'Link your account through the official portal. Then check licenses, select plans and manage invoices in Discord.';
-            }
-        }
-        if (! $bot->request('PATCH', $messagePath, [
-            'embeds' => [$embed], 'allowed_mentions' => ['parse' => []],
-            'components' => [['type' => 1, 'components' => [
-                ['type' => 2, 'style' => 1, 'label' => 'Buka Customer Dashboard', 'custom_id' => 'kz:member:open'],
-                $this->button('Tautkan akun', 'login'),
-                $this->button('Pilih paket renewal', 'renew'),
-                $this->button('Beli lisensi', 'buy'),
-            ]]],
-        ])->successful()) {
-            throw new RuntimeException('Discord menolak pembaruan panel member.');
-        }
-        $bot->syncCommands();
-        Setting::updateOrCreate(['name' => 'discord_member_panel_version'], ['value' => '2']);
-
-        return true;
-    }
 
     public function handles(string $action): bool
     {

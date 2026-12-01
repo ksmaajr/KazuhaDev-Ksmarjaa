@@ -1,0 +1,482 @@
+{
+  "welcome": {
+    "channel": "1577234829668253817",
+    "message": "1577234988255154268",
+    "buttons": [
+      {
+        "label": "Mulai di sini",
+        "id": "kz:guide"
+      },
+      {
+        "label": "Baca aturan",
+        "id": "kz:rules"
+      },
+      {
+        "label": "Ajukan keanggotaan",
+        "id": "kz:join"
+      },
+      {
+        "label": "Tautkan akun",
+        "id": "kz:member:login"
+      },
+      {
+        "label": "Bantuan",
+        "id": "kz:support"
+      }
+    ]
+  },
+  "rules": {
+    "channel": "1577234832004612199",
+    "message": "1577234997050343484",
+    "buttons": [
+      {
+        "label": "Baca aturan",
+        "id": "kz:rules"
+      },
+      {
+        "label": "Ajukan keanggotaan",
+        "id": "kz:join"
+      },
+      {
+        "label": "Status pengajuan",
+        "id": "kz:join-status"
+      }
+    ]
+  },
+  "getting-started": {
+    "channel": "1577234835829686368",
+    "message": "1577235007368466443",
+    "buttons": [
+      {
+        "label": "Panduan server",
+        "id": "kz:guide"
+      },
+      {
+        "label": "Katalog paket",
+        "id": "kz:member:buy"
+      },
+      {
+        "label": "Dashboard pribadi",
+        "id": "kz:member:open"
+      },
+      {
+        "label": "Buka tiket",
+        "id": "kz:support"
+      }
+    ]
+  },
+  "announcements": {
+    "channel": "1577234834189717594",
+    "message": "1577235002616315995",
+    "buttons": [
+      {
+        "label": "Kelola publikasi",
+        "id": "kz:staff:publication"
+      },
+      {
+        "label": "Rilis terkini",
+        "id": "kz:releases"
+      }
+    ]
+  },
+  "official-store": {
+    "channel": "1577234840858791996",
+    "message": "1577235013634891777",
+    "buttons": [
+      {
+        "label": "Lihat paket aktif",
+        "id": "kz:member:buy"
+      },
+      {
+        "label": "Invoice saya",
+        "id": "kz:member:orders"
+      },
+      {
+        "label": "Bantuan pembayaran",
+        "id": "kz:support"
+      }
+    ]
+  },
+  "purchase-guide": {
+    "channel": "1577234842800627875",
+    "message": "1577235020433727509",
+    "buttons": [
+      {
+        "label": "Pilih paket",
+        "id": "kz:member:buy"
+      },
+      {
+        "label": "Cek atau lanjutkan invoice",
+        "id": "kz:member:orders"
+      },
+      {
+        "label": "FAQ pembelian",
+        "id": "kz:faq"
+      },
+      {
+        "label": "Buka tiket",
+        "id": "kz:support"
+      }
+    ]
+  },
+  "product-updates": {
+    "channel": "1577234845338308699",
+    "message": "1577235024523038731",
+    "buttons": [
+      {
+        "label": "Lihat katalog aktif",
+        "id": "kz:member:buy"
+      },
+      {
+        "label": "Kelola publikasi",
+        "id": "kz:staff:publication"
+      }
+    ]
+  },
+  "member-dashboard": {
+    "channel": "1577234850438447207",
+    "message": "1577235029132578848",
+    "buttons": [
+      {
+        "label": "Buka Customer Dashboard",
+        "id": "kz:member:open"
+      },
+      {
+        "label": "Tautkan akun",
+        "id": "kz:member:login"
+      },
+      {
+        "label": "Lisensi saya",
+        "id": "kz:member:license"
+      },
+      {
+        "label": "Invoice saya",
+        "id": "kz:member:orders"
+      },
+      {
+        "label": "Pilih paket renewal",
+        "id": "kz:member:renew"
+      },
+      {
+        "label": "Beli lisensi",
+        "id": "kz:member:buy"
+      },
+      {
+        "label": "Hubungi support",
+        "id": "kz:support"
+      }
+    ]
+  },
+  "verify-account": {
+    "channel": "1577234853198430268",
+    "message": "1577235034103091201",
+    "buttons": [
+      {
+        "label": "Tautkan akun",
+        "id": "kz:member:login"
+      },
+      {
+        "label": "Cek akun tertaut",
+        "id": "kz:member:open"
+      }
+    ]
+  },
+  "renew-license": {
+    "channel": "1577234855064764491",
+    "message": "1577235038653649053",
+    "buttons": [
+      {
+        "label": "Pilih paket renewal",
+        "id": "kz:member:renew"
+      },
+      {
+        "label": "Lihat masa berlaku",
+        "id": "kz:member:license"
+      },
+      {
+        "label": "Lanjutkan pembayaran",
+        "id": "kz:member:orders"
+      }
+    ]
+  },
+  "latest-releases": {
+    "channel": "1577234862237024306",
+    "message": "1577235042663399558",
+    "buttons": [
+      {
+        "label": "Lihat versi rilis",
+        "id": "kz:releases"
+      },
+      {
+        "label": "Kelola publikasi",
+        "id": "kz:staff:publication"
+      }
+    ]
+  },
+  "service-status": {
+    "channel": "1577234864212676609",
+    "message": "1577235049173225592",
+    "buttons": [
+      {
+        "label": "Cek status sekarang",
+        "id": "kz:health"
+      },
+      {
+        "label": "Ajukan laporan gangguan",
+        "id": "kz:support"
+      }
+    ]
+  },
+  "roadmap": {
+    "channel": "1577234866662146091",
+    "message": "1577235054642331649",
+    "buttons": [
+      {
+        "label": "Lihat rilis terbaru",
+        "id": "kz:releases"
+      }
+    ]
+  },
+  "create-ticket": {
+    "channel": "1577234887038206043",
+    "message": "1577235059272847381",
+    "buttons": [
+      {
+        "label": "Buka tiket privat",
+        "id": "kz:support"
+      },
+      {
+        "label": "Baca FAQ",
+        "id": "kz:faq"
+      }
+    ]
+  },
+  "knowledge-base": {
+    "channel": "1577234889043083344",
+    "message": "1577235063920140329",
+    "buttons": [
+      {
+        "label": "Pilih topik FAQ",
+        "id": "kz:faq"
+      },
+      {
+        "label": "Buka tiket",
+        "id": "kz:support"
+      }
+    ]
+  },
+  "troubleshooting": {
+    "channel": "1577234891412734032",
+    "message": "1577235067997126759",
+    "buttons": [
+      {
+        "label": "Pilih topik bantuan",
+        "id": "kz:faq"
+      },
+      {
+        "label": "Cek koneksi",
+        "id": "kz:health"
+      },
+      {
+        "label": "Laporkan masalah",
+        "id": "kz:support"
+      }
+    ]
+  },
+  "business-overview": {
+    "channel": "1577234909792309268",
+    "message": "1577235071574867982",
+    "buttons": [
+      {
+        "label": "Ringkasan finance",
+        "id": "kz:staff:finance"
+      },
+      {
+        "label": "Ringkasan order",
+        "id": "kz:staff:orders"
+      }
+    ]
+  },
+  "payment-events": {
+    "channel": "1577234913168461825",
+    "message": "1577235075773505690",
+    "buttons": [
+      {
+        "label": "Ringkasan order",
+        "id": "kz:staff:orders"
+      },
+      {
+        "label": "Status pengiriman",
+        "id": "kz:staff:delivery"
+      }
+    ]
+  },
+  "order-events": {
+    "channel": "1577234915353956444",
+    "message": "1577235079749443617",
+    "buttons": [
+      {
+        "label": "Ringkasan order",
+        "id": "kz:staff:orders"
+      },
+      {
+        "label": "Status pengiriman",
+        "id": "kz:staff:delivery"
+      }
+    ]
+  },
+  "finance-reports": {
+    "channel": "1577234918436769853",
+    "message": "1577235083708866621",
+    "buttons": [
+      {
+        "label": "Ringkasan finance",
+        "id": "kz:staff:finance"
+      }
+    ]
+  },
+  "product-events": {
+    "channel": "1577234920508620800",
+    "message": "1577235089287553056",
+    "buttons": [
+      {
+        "label": "Lihat katalog aktif",
+        "id": "kz:member:buy"
+      },
+      {
+        "label": "Status pengiriman",
+        "id": "kz:staff:delivery"
+      }
+    ]
+  },
+  "sandbox-payments": {
+    "channel": "1577234922681139272",
+    "message": "1577235094580494367",
+    "buttons": [
+      {
+        "label": "Status pengiriman",
+        "id": "kz:staff:delivery"
+      }
+    ]
+  },
+  "license-events": {
+    "channel": "1577234927349538886",
+    "message": "1577235098401505287",
+    "buttons": [
+      {
+        "label": "Ringkasan lisensi",
+        "id": "kz:staff:licenses"
+      }
+    ]
+  },
+  "activation-events": {
+    "channel": "1577234929635303546",
+    "message": "1577235102843281510",
+    "buttons": [
+      {
+        "label": "Ringkasan lisensi",
+        "id": "kz:staff:licenses"
+      }
+    ]
+  },
+  "renewal-events": {
+    "channel": "1577234931640176731",
+    "message": "1577235106668478586",
+    "buttons": [
+      {
+        "label": "Ringkasan lisensi",
+        "id": "kz:staff:licenses"
+      }
+    ]
+  },
+  "hwid-events": {
+    "channel": "1577234934165143612",
+    "message": "1577235110409932883",
+    "buttons": [
+      {
+        "label": "Ringkasan lisensi",
+        "id": "kz:staff:licenses"
+      }
+    ]
+  },
+  "license-alerts": {
+    "channel": "1577234936354705469",
+    "message": "1577235114415357953",
+    "buttons": [
+      {
+        "label": "Ringkasan lisensi",
+        "id": "kz:staff:licenses"
+      }
+    ]
+  },
+  "system-overview": {
+    "channel": "1577234941001990255",
+    "message": "1577235118307807244",
+    "buttons": [
+      {
+        "label": "Cek aplikasi dan database",
+        "id": "kz:health"
+      }
+    ]
+  },
+  "staff-chat": {
+    "channel": "1577234968843911188",
+    "message": "1577235148041101343",
+    "buttons": [
+      {
+        "label": "Buka panel staf",
+        "id": "kz:staff:home"
+      }
+    ]
+  },
+  "staff-announcements": {
+    "channel": "1577234971129683968",
+    "message": "1577235151845462121",
+    "buttons": [
+      {
+        "label": "Buka panel staf",
+        "id": "kz:staff:home"
+      }
+    ]
+  },
+  "support-operations": {
+    "channel": "1577234973612712087",
+    "message": "1577235155259625556",
+    "buttons": [
+      {
+        "label": "Lihat antrean tiket",
+        "id": "kz:staff:support"
+      }
+    ]
+  },
+  "ticket-logs": {
+    "channel": "1577234975915511848",
+    "message": "1577235159655129191",
+    "buttons": [
+      {
+        "label": "Lihat antrean tiket",
+        "id": "kz:staff:support"
+      }
+    ]
+  },
+  "admin-activity": {
+    "channel": "1577234980533178408",
+    "message": "1577235167393620070",
+    "buttons": [
+      {
+        "label": "Buka panel staf",
+        "id": "kz:staff:home"
+      }
+    ]
+  },
+  "audit-logs": {
+    "channel": "1577234982718414869",
+    "message": "1577235174494572586",
+    "buttons": [
+      {
+        "label": "Buka panel staf",
+        "id": "kz:staff:home"
+      }
+    ]
+  }
+}

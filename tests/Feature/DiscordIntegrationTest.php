@@ -9,6 +9,7 @@ use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\DiscordChannelPanels;
 use App\Services\DiscordCustomerRoleSync;
 use App\Services\DiscordMemberDashboard;
 use App\Services\DiscordOperationsDelivery;
@@ -26,6 +27,66 @@ use Tests\TestCase;
 class DiscordIntegrationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_every_published_channel_button_has_a_signed_interaction_handler(): void
+    {
+        $keys = sodium_crypto_sign_keypair();
+        config(['discord.public_key' => bin2hex(sodium_crypto_sign_publickey($keys))]);
+        $secret = sodium_crypto_sign_secretkey($keys);
+        $definitions = app(DiscordChannelPanels::class)->definitions();
+        $this->assertCount(34, $definitions);
+        Setting::create(['name' => 'discord_join_enabled', 'value' => '1']);
+        Setting::create(['name' => 'discord_tickets_enabled', 'value' => '1']);
+        foreach ($definitions as $panel) {
+            $this->assertNotEmpty($panel['buttons']);
+            $this->assertCount(count($panel['buttons']), array_unique(array_column($panel['buttons'], 'id')));
+        }
+        $ids = array_unique(array_merge(...array_map(fn (array $panel): array => array_column($panel['buttons'], 'id'), array_values($definitions))));
+        foreach (array_values($ids) as $index => $id) {
+            $this->signed(['type' => 3, 'id' => (string) (1577230000000000100 + $index), 'guild_id' => config('discord.guild_id'),
+                'application_id' => config('discord.application_id'), 'member' => ['user' => ['id' => '1577230000000000200']],
+                'data' => ['custom_id' => $id]], $secret)->assertOk()->assertDontSee('Layanan belum bisa diakses');
+        }
+        $this->signed(['type' => 3, 'guild_id' => config('discord.guild_id'), 'application_id' => config('discord.application_id'),
+            'member' => ['user' => ['id' => '1577230000000000200']],
+            'data' => ['custom_id' => 'kz:faq:topic', 'values' => ['payment']]], $secret)
+            ->assertOk()->assertJsonPath('data.flags', 64)->assertSee('verifikasi gateway');
+    }
+
+    public function test_panel_publisher_updates_only_existing_bot_message_and_is_idempotent(): void
+    {
+        Http::preventStrayRequests();
+        config(['discord.token' => 'TEST-placeholder-token', 'discord.public_key' => str_repeat('a', 64)]);
+        $panels = app(DiscordChannelPanels::class);
+        $definition = $panels->definitions()['member-dashboard'];
+        $components = $panels->components($definition['buttons']);
+        $app = config('discord.application_id');
+        $base = 'https://discord.com/api/v10';
+        $path = $base.'/channels/'.$definition['channel'];
+        $message = $path.'/messages/'.$definition['message'];
+        $updated = false;
+        Http::fake(function (Request $request) use ($base, $path, $message, $definition, $components, $app, &$updated) {
+            if ($request->url() === $base.'/applications/@me') {
+                return Http::response(['id' => $app, 'verify_key' => config('discord.public_key'), 'interactions_endpoint_url' => route('discord.interactions')]);
+            }
+            if ($request->url() === $path) {
+                return Http::response(['guild_id' => config('discord.guild_id'), 'type' => 0, 'name' => '👤・member-dashboard']);
+            }
+            if ($request->url() === $message && $request->method() === 'GET') {
+                return Http::response(['channel_id' => $definition['channel'], 'author' => ['id' => $app], 'components' => $updated ? $components : []]);
+            }
+            if ($request->url() === $message && $request->method() === 'PATCH') {
+                $this->assertEquals(['components' => $components, 'allowed_mentions' => ['parse' => []]], $request->data());
+                $updated = true;
+
+                return Http::response(['id' => $definition['message']]);
+            }
+        });
+
+        $this->assertSame(['member-dashboard'], $panels->publish('member-dashboard'));
+        $this->assertSame([], $panels->publish('member-dashboard'));
+        $this->assertCount(1, Http::recorded(fn (Request $request): bool => $request->method() === 'PATCH'));
+    }
 
     public function test_operations_delivery_retries_rate_limit_and_excludes_sandbox_and_sensitive_metadata(): void
     {
