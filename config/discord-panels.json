@@ -106,8 +106,8 @@
         "id": "kz:member:buy"
       },
       {
-        "label": "Cek atau lanjutkan invoice",
-        "id": "kz:member:orders"
+        "label": "Invoice pembelian / Purchase invoices",
+        "id": "kz:member:purchase-orders"
       },
       {
         "label": "FAQ pembelian",
@@ -175,12 +175,15 @@
     "message": "1577235034103091201",
     "buttons": [
       {
-        "label": "Tautkan akun",
-        "id": "kz:member:login"
+        "label": "Verifikasi license key / Verify key",
+        "id": "kz:member:login",
+        "style": 1,
+        "emoji": "🔑"
       },
       {
-        "label": "Cek akun tertaut",
-        "id": "kz:member:open"
+        "label": "Cek akun tertaut / Check link",
+        "id": "kz:member:open",
+        "emoji": "🔗"
       }
     ]
   },
