@@ -58,7 +58,15 @@ class DiscordInteractionController extends Controller
             if (in_array($action, ['kz:staff:home', 'kz:staff:finance', 'kz:staff:orders', 'kz:staff:licenses', 'kz:staff:support', 'kz:staff:delivery', 'kz:staff:publication'], true)) {
                 $roles = data_get($interaction, 'member.roles');
 
-                return $this->safely(fn () => response()->json($accounts->staffPanel(substr($action, 9), $user, is_array($roles) ? $roles : [])));
+                return $this->safely(function () use ($accounts, $action, $user, $roles, $interaction): JsonResponse {
+                    $payload = $accounts->staffPanel(substr($action, 9), $user, is_array($roles) ? $roles : []);
+                    if ((((int) data_get($interaction, 'message.flags', 0)) & 64) !== 0) {
+                        $payload['type'] = 7;
+                        unset($payload['data']['flags']);
+                    }
+
+                    return response()->json($payload);
+                });
             }
             if (is_string($action) && $dashboard->handles($action)) {
                 $id = $interaction['id'] ?? null;

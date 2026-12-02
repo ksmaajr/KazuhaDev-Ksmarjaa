@@ -71,13 +71,14 @@ class DiscordAccountCommands
 
     public function staffPanel(string $screen, string $discordId, array $roles): array
     {
-        $finance = $this->staffAuthorized('finance', $discordId, $roles);
-        $licenses = $this->staffAuthorized('licenses', $discordId, $roles);
-        $support = $this->staffAuthorized('support', $discordId, $roles);
-        $publication = $this->staffAuthorized('administration', $discordId, $roles);
+        $admin = $this->linkedAdmin($discordId);
+        $finance = $admin && $this->hasStaffRole('finance', $roles);
+        $licenses = $admin && $this->hasStaffRole('licenses', $roles);
+        $support = $admin && $this->hasStaffRole('support', $roles);
+        $publication = $admin && $this->hasStaffRole('administration', $roles);
         $description = 'Akses staf ditolak. Tautkan administrator website dan gunakan role yang sesuai.';
         $buttons = [['type' => 2, 'style' => 5, 'label' => 'Tautkan akun admin', 'url' => route('discord.account.admin')]];
-        if ($finance || $licenses || $support) {
+        if ($finance || $licenses || $support || $publication) {
             $description = 'Pilih area kerja sesuai akses Anda.';
             if ($screen === 'finance' && $finance) {
                 $description = $this->finance('finance-report');
@@ -143,12 +144,23 @@ class DiscordAccountCommands
 
     public function staffAuthorized(string $scope, string $discordId, array $roles): bool
     {
+        return $this->hasStaffRole($scope, $roles) && $this->linkedAdmin($discordId);
+    }
+
+    private function hasStaffRole(string $scope, array $roles): bool
+    {
         $permitted = (array) config($scope === 'support' ? 'discord.tickets.staff_roles' : 'discord.staff_roles.'.$scope);
         $staffRoles = array_filter($roles, static fn (mixed $role): bool => is_string($role));
+
+        return (bool) array_intersect($permitted, $staffRoles);
+    }
+
+    private function linkedAdmin(string $discordId): bool
+    {
         $id = $this->linked('admin', $discordId);
         $admin = $id ? User::find($id) : null;
 
-        return $admin?->isAdmin() === true && (bool) array_intersect($permitted, $staffRoles);
+        return $admin?->isAdmin() === true;
     }
 
     private function finance(string $name): string

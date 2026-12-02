@@ -88,8 +88,8 @@
         "id": "kz:member:buy"
       },
       {
-        "label": "Invoice saya",
-        "id": "kz:member:orders"
+        "label": "Invoice pembelian / Purchase invoices",
+        "id": "kz:member:purchase-orders"
       },
       {
         "label": "Bantuan pembayaran",
