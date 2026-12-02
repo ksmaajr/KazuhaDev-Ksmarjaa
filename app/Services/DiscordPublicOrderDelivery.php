@@ -22,7 +22,7 @@ class DiscordPublicOrderDelivery
         }
 
         $events = LicenseEvent::query()->leftJoin('discord_public_order_deliveries as delivery', 'delivery.event_id', '=', 'license_events.id')
-            ->whereIn('license_events.action', ['order_created', 'order_paid'])->where('license_events.created_at', '>=', $since)
+            ->whereIn('license_events.action', ['order_created', 'order_paid', 'payment_test_completed'])->where('license_events.created_at', '>=', $since)
             ->where(fn ($query) => $query->whereNull('delivery.event_id')->orWhere(fn ($retry) => $retry->where('delivery.status', 'retry')->where('delivery.retry_at', '<=', now())))
             ->orderBy('license_events.id')->limit(12)->get(['license_events.*']);
         if ($events->isEmpty()) {
@@ -48,20 +48,23 @@ class DiscordPublicOrderDelivery
             $order = is_string($number) ? PurchaseOrder::where('number', $number)->first([
                 'purpose', 'status', 'gateway_mode', 'gateway_status', 'verified_at', 'verified_by', 'paid_at', 'issued_license_id',
             ]) : null;
-            if (! $order || ! in_array($order->purpose, ['purchase', 'renewal'], true) || ! $this->eligible($order, $event, $pending)) {
+            $mode = $order?->gateway_mode ?? ($event->metadata['mode'] ?? null);
+            if (! $order || ! in_array($order->purpose, ['purchase', 'renewal'], true) || ! $this->eligible($order, $event, $mode)) {
                 DB::table('discord_public_order_deliveries')->insertOrIgnore(['event_id' => $event->id, 'status' => 'skipped', 'created_at' => now(), 'updated_at' => now()]);
 
                 continue;
             }
 
+            $sandbox = $mode === 'sandbox';
             $status = $this->transport->send($event->id, $channel, [
                 'nonce' => 'kz-public-'.substr(hash('sha256', (string) $event->id), 0, 15),
                 'enforce_nonce' => true,
                 'allowed_mentions' => ['parse' => []],
                 'embeds' => [[
-                    'title' => $pending ? 'Awaiting Payment' : 'Payment Verified',
+                    'title' => $sandbox ? ($pending ? 'SANDBOX · Awaiting Payment' : 'SANDBOX · Simulation Complete')
+                        : ($pending ? 'Awaiting Payment' : 'Payment Verified'),
                     'description' => $order->purpose === 'renewal' ? 'License Renewal' : 'New License Purchase',
-                    'color' => $pending ? 0xF59E0B : 0x22C55E,
+                    'color' => $sandbox ? 0xA855F7 : ($pending ? 0xF59E0B : 0x22C55E),
                     'footer' => ['text' => 'KazuhaDev · Order Activity'],
                 ]],
             ], publicOrder: true);
@@ -74,17 +77,22 @@ class DiscordPublicOrderDelivery
         return $sent;
     }
 
-    private function eligible(PurchaseOrder $order, LicenseEvent $event, bool $pending): bool
+    private function eligible(PurchaseOrder $order, LicenseEvent $event, mixed $mode): bool
     {
-        $mode = $order->gateway_mode ?? ($event->metadata['mode'] ?? null);
-        if ($mode !== 'production') {
+        if (! in_array($mode, ['production', 'sandbox'], true)) {
             return false;
         }
-        if ($pending) {
+        if ($event->action === 'order_created') {
             return $order->status === 'pending' && in_array($order->gateway_status, [null, 'creating', 'pending'], true);
         }
 
-        return $order->status === 'paid' && $order->verified_at && $order->paid_at && $order->issued_license_id
+        if ($mode === 'sandbox') {
+            return $event->action === 'payment_test_completed' && $order->gateway_mode === 'sandbox'
+                && $order->gateway_status === 'completed' && $order->status === 'paid'
+                && $order->verified_at && $order->paid_at && $order->issued_license_id;
+        }
+
+        return $event->action === 'order_paid' && $order->status === 'paid' && $order->verified_at && $order->paid_at && $order->issued_license_id
             && ($order->gateway_status === 'completed' || ($order->gateway_mode === null && $order->verified_by));
     }
 }

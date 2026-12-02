@@ -127,7 +127,7 @@ class DiscordIntegrationTest extends TestCase
         $this->assertSame(4, app(DiscordJoinService::class)->modal($ready)['type']);
     }
 
-    public function test_public_orders_publish_only_anonymous_verified_production_activity_once(): void
+    public function test_public_orders_publish_anonymous_production_and_labeled_sandbox_activity_once(): void
     {
         $channel = '1577230000000000271';
         $guild = config('discord.guild_id');
@@ -148,7 +148,7 @@ class DiscordIntegrationTest extends TestCase
                 'purpose' => 'purchase', 'status' => 'paid', 'gateway_mode' => $mode, 'gateway_status' => 'completed',
                 'verified_at' => now(), 'paid_at' => now(), 'issued_license_id' => $license->id, 'member_name' => 'PRIVATE-BUYER',
             ]);
-            LicenseEvent::create(['action' => 'order_paid', 'metadata' => ['order_number' => $order->number]]);
+            LicenseEvent::create(['action' => $mode === 'production' ? 'order_paid' : 'payment_test_completed', 'metadata' => ['order_number' => $order->number]]);
             $open = PurchaseOrder::factory()->create([
                 'purpose' => 'purchase', 'status' => 'pending', 'gateway_mode' => null, 'gateway_status' => null,
                 'member_name' => 'PRIVATE-BUYER',
@@ -157,7 +157,7 @@ class DiscordIntegrationTest extends TestCase
         }
 
         $delivery = app(DiscordPublicOrderDelivery::class);
-        $this->assertSame(2, $delivery->run());
+        $this->assertSame(4, $delivery->run());
         $this->assertSame(0, $delivery->run());
         $this->assertDatabaseCount('discord_public_order_deliveries', 4);
         $this->assertDatabaseCount('discord_deliveries', 0);
@@ -166,6 +166,8 @@ class DiscordIntegrationTest extends TestCase
             && ! preg_match('/KZ-[0-9]{6}-[A-Z0-9]{8}/', $request->body()));
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && $request['embeds'][0]['title'] === 'Awaiting Payment');
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && $request['embeds'][0]['title'] === 'Payment Verified');
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && $request['embeds'][0]['title'] === 'SANDBOX · Awaiting Payment');
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && $request['embeds'][0]['title'] === 'SANDBOX · Simulation Complete');
         $this->artisan('discord:deliver-public-orders', ['--diagnose' => true])
             ->expectsOutput('Public order feed configuration: enabled')->expectsOutput('order_created: 2')->assertSuccessful();
     }
