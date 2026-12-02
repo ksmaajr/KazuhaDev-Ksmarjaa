@@ -49,35 +49,26 @@ class DiscordToolUpdateDelivery
                 $verified[$channel] = true;
             }
 
-            $fields = [
-                ['name' => 'Game', 'value' => mb_substr($data['game'], 0, 100), 'inline' => true],
-                ['name' => 'Tools Version', 'value' => $data['version'], 'inline' => true],
-            ];
+            $sections = ['**Game** · '.mb_substr($data['game'], 0, 100)."\n**Tools Version** · ".$data['version'], $data['details']];
+            $window = [];
             if (! empty($data['impact'])) {
-                $fields[] = ['name' => 'Expected Impact', 'value' => $data['impact']];
+                $sections[] = "**Expected Impact**\n".$data['impact'];
             }
             foreach (['starts_at' => 'Starts', 'ends_at' => 'Ends'] as $key => $heading) {
                 if (! empty($data[$key])) {
                     $timestamp = Carbon::createFromFormat('Y-m-d\TH:i', $data[$key], 'Asia/Jakarta')->timestamp;
-                    $fields[] = ['name' => $heading, 'value' => '<t:'.$timestamp.':F>', 'inline' => true];
+                    $window[] = '**'.$heading.'** · <t:'.$timestamp.':F>';
                 }
             }
-            $status = $this->transport->send($event->id, $channel, [
+            if ($window !== []) {
+                $sections[] = implode("\n", $window);
+            }
+            $card = DiscordAnnouncementCard::make($label, $data['title'], $color, $sections, '<t:'.$event->created_at->timestamp.':f>', [
+                ['type' => 2, 'style' => 5, 'label' => 'Member Portal', 'url' => route('member.login')],
+            ]);
+            $status = $this->transport->send($event->id, $channel, $card + [
                 'nonce' => 'kz-tools-'.substr(hash('sha256', (string) $event->id), 0, 16),
                 'enforce_nonce' => true,
-                'allowed_mentions' => ['parse' => []],
-                'embeds' => [[
-                    'author' => ['name' => $label],
-                    'title' => $data['title'],
-                    'description' => $data['details'],
-                    'fields' => $fields,
-                    'color' => $color,
-                    'timestamp' => $event->created_at->toIso8601String(),
-                    'footer' => ['text' => 'KazuhaDev · Tools Operations'],
-                ]],
-                'components' => [['type' => 1, 'components' => [
-                    ['type' => 2, 'style' => 5, 'label' => 'Member Portal', 'url' => route('member.login')],
-                ]]],
             ]);
             if (! in_array($status, ['sent', 'already-claimed'], true)) {
                 break;

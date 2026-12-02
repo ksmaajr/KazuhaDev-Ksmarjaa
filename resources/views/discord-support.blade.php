@@ -1,8 +1,7 @@
 <x-layout title="Support Tickets" section="Discord Operations">
-    <div class="page-heading">
-        <div><span class="eyebrow">DISCORD OPERATIONS</span><h1>Support Tickets</h1><p>Monitor customer requests and open the private Discord channel to take action.</p></div>
-        <a class="btn secondary" href="https://discord.com/channels/{{ config('discord.guild_id') }}/{{ config('discord.tickets.operations_channel_id') }}">Open staff queue</a>
-    </div>
+    <x-discord-ops-heading title="Support Tickets" description="Monitor customer requests and open the private Discord channel to take action." icon="ticket">
+        <a class="btn secondary" href="https://discord.com/channels/{{ config('discord.guild_id') }}/{{ config('discord.tickets.operations_channel_id') }}"><x-icon name="arrow" size="16"/> Open staff queue</a>
+    </x-discord-ops-heading>
     <div class="discord-ops-metrics">
         @foreach(['Open' => $metrics->open_count, 'Unassigned' => $metrics->unassigned_count, 'High Priority' => $metrics->high_count] as $label => $total)
             <section class="panel discord-ops-metric"><span>{{ $label }}</span><strong>{{ number_format($total) }}</strong></section>

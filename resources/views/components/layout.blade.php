@@ -15,23 +15,32 @@
 <div class="workspace"><span class="workspace-avatar"><x-icon name="shield" size="18"/></span><div><strong>License workspace</strong><small>{{ app()->environment('local') ? 'Local environment' : 'Server environment' }}</small></div><span class="admin-workspace-tag">ADMIN</span></div>
 <button type="button" class="icon-btn sidebar-close" data-sidebar-close aria-label="Tutup sidebar"><x-icon name="close" size="17"/></button>
 <nav aria-label="Menu utama"><div class="nav-caption">WORKSPACE</div><a href="{{ route('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard')?'selected':'' }}"><x-icon name="grid" size="18"/><span>Overview</span></a>
-<x-sidebar-group id="licenses" title="Lisensi" icon="key" :items="[['licenses','key','License keys'],['activity','activity','Riwayat aktivitas']]"/>
-<x-sidebar-group id="sales" title="Penjualan & pembayaran" icon="shopping" :items="[['orders.index','receipt','Pesanan lisensi'],['products.index','package','Paket lisensi'],['finance.index','wallet','Keuangan & laporan']]"/>
-<x-sidebar-group id="integration" title="Integrasi & game" icon="code" :items="[['games.index','gamepad','Konfigurasi game'],['api.console','code','API console']]"/>
-<x-sidebar-group id="discord-operations" title="Discord Operations" icon="bell" :items="[['tools.updates.index','gamepad','Tools Updates'],['discord.support.index','users','Support Tickets'],['discord.publications.create','bell','Publications'],['discord.join.index','users','Join Applications'],['discord.settings','settings','Bot Settings'],['discord.account.admin','link','Admin Account Link']]"/>
+<x-sidebar-group id="licenses" title="Licensing" icon="key" :items="[['licenses','key','License Keys']]"/>
+<x-sidebar-group id="sales" title="Sales & Payments" icon="shopping" :items="[['orders.index','receipt','License Orders'],['products.index','package','Product Packages'],['finance.index','wallet','Finance & Reports'],['payments.settings','settings','Payment Gateway']]"/>
+<x-sidebar-group id="integration" title="Games & API" icon="code" :items="[['games.index','gamepad','Game Configuration'],['api.console','code','API Console'],['settings','settings','API Settings']]"/>
+<x-sidebar-group id="discord-operations" title="Discord Operations" icon="message" :items="[['tools.updates.index','gamepad','Tools Updates'],['discord.support.index','ticket','Support Tickets'],['discord.publications.create','megaphone','Publications'],['discord.join.index','users','Join Applications'],['discord.settings','settings','Bot Settings'],['discord.account.admin','link','Admin Account Link']]"/>
 <div class="nav-caption">SYSTEM</div>
-<x-sidebar-group id="settings" title="Pengaturan" icon="settings" :items="[['settings','settings','Pengaturan API'],['payments.settings','wallet','Payment gateway']]"/>
-<x-sidebar-group id="administration" title="Administrasi" icon="shield" :items="[['admins.index','users','Kelola administrator']]"/>
+<x-sidebar-group id="administration" title="Administration" icon="shield" :items="[['admins.index','users','Administrators'],['activity','activity','Activity History']]"/>
 <div class="nav-caption">PORTAL</div><a href="{{ route('member.login') }}" class="nav-item"><x-icon name="device" size="18"/><span>Portal member</span><x-icon name="arrow" size="13"/></a><a href="{{ route('shop') }}" class="nav-item"><x-icon name="shopping" size="18"/><span>Toko publik</span><x-icon name="arrow" size="13"/></a></nav>
 <div class="sidebar-bottom">
 <div class="profile"><div class="avatar">{{ strtoupper(substr(auth()->user()->name,0,1)) }}</div><div><strong>{{ auth()->user()->name }}</strong><small>Administrator</small></div><form action="{{ route('logout') }}" method="post">@csrf<button class="icon-btn" title="Keluar dari workspace" aria-label="Keluar dari workspace"><x-icon name="logout" size="18"/></button></form></div>
 </div>
 </aside>
 <div class="app-shell">
-<header class="topbar"><button class="icon-btn sidebar-toggle" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false" id="menu-toggle"><x-icon name="menu"/></button><div class="breadcrumbs">{{ $section }} <x-icon name="chevron" size="13"/> <strong>{{ $title }}</strong></div><div class="topbar-right"><x-notification-bell/><x-theme-toggle/><span class="environment">{{ app()->environment('local') ? 'LOCAL' : 'SERVER' }}</span><span class="topbar-date">{{ now()->timezone('Asia/Jakarta')->translatedFormat('d M Y') }} <span>WIB</span></span><div class="avatar small">{{ strtoupper(substr(auth()->user()->name,0,1)) }}</div></div></header>
+<header class="topbar admin-topbar">
+    <div class="admin-topbar-context">
+        <button class="icon-btn sidebar-toggle" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false" id="menu-toggle"><x-icon name="menu" size="19"/></button>
+        <div class="admin-topbar-title"><span>{{ $section }}</span><strong>{{ $title }}</strong></div>
+    </div>
+    <div class="topbar-right admin-topbar-actions">
+        <span class="admin-topbar-date"><x-icon name="calendar" size="15"/> <time datetime="{{ now()->timezone('Asia/Jakarta')->toDateString() }}">{{ now()->timezone('Asia/Jakarta')->translatedFormat('d M Y') }}</time></span>
+        <div class="admin-topbar-controls"><x-notification-bell/><x-theme-toggle/></div>
+        <div class="admin-topbar-account"><div class="avatar small">{{ strtoupper(substr(auth()->user()->name,0,1)) }}</div><span><strong>{{ auth()->user()->name }}</strong><small>Administrator</small></span></div>
+    </div>
+</header>
 <main id="main">
 <x-flash-messages/>
-<div data-live-content>{{ $slot }}</div>
+<div data-live-content @class(['discord-ops-workspace' => $section === 'Discord Operations'])>{{ $slot }}</div>
 <footer class="footer"><span>© {{ now()->year }} KazuhaDev. Built for your infrastructure.</span><span><span class="status-dot"></span> Laravel {{ Illuminate\Foundation\Application::VERSION }} <span class="footer-separator">/</span> Server time: <time id="server-clock" data-time="{{ now()->toIso8601String() }}">{{ now()->timezone('Asia/Jakarta')->format('H:i:s') }}</time> WIB</span></footer>
 </main>
 </div>

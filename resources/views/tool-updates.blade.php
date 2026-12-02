@@ -1,8 +1,7 @@
 <x-layout title="Tools Updates" section="Discord Operations">
-    <div class="page-heading">
-        <div><span class="eyebrow">DISCORD OPERATIONS</span><h1>Tools Updates</h1><p>Publish a release or maintenance notice for a specific game and tools version.</p></div>
-        <a class="btn secondary" href="{{ route('games.index') }}">Game configuration</a>
-    </div>
+    <x-discord-ops-heading title="Tools Updates" description="Publish a release or maintenance notice for a specific game and tools version." icon="gamepad">
+        <a class="btn secondary" href="{{ route('games.index') }}"><x-icon name="settings" size="16"/> Game configuration</a>
+    </x-discord-ops-heading>
 
     @if($games->isEmpty())
         <section class="panel"><div class="panel-heading"><div><h2>No games configured</h2><p>Add a game in Game Configuration before creating an update.</p></div></div></section>

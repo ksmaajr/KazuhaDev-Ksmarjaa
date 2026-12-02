@@ -15,6 +15,9 @@ $paths = [
 'image'=>'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m21 15-5-5L5 21"/>',
 'gamepad'=>'<path d="M7 6h10c3 0 5 10 4 12s-5-2-6-2H9c-1 0-5 4-6 2S4 6 7 6Z"/><path d="M6 10v4m-2-2h4m8-1h.1M18 14h.1"/>',
 'bell'=>'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+'ticket'=>'<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Z"/><path d="M14 7v2m0 2v2m0 2v2"/>',
+'megaphone'=>'<path d="M4 10v4h4l10 5V5L8 10H4Zm4 4 2 5H7l-2-5m16-5v6"/>',
+'link'=>'<path d="M10 13a3 3 0 0 0 4 0l4-4a3 3 0 0 0-4-4l-2 2m2 4a3 3 0 0 0-4 0l-4 4a3 3 0 0 0 4 4l2-2"/>',
 'wallet'=>'<path d="M20 8V4H4v16h16v-4M4 8h18v8h-7V8"/><path d="M18 12h.1"/>',
 'shopping'=>'<path d="M3 3h2l3 12h11l3-9H6M9 21h.1M18 21h.1"/>',
 

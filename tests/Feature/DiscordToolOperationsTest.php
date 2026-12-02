@@ -18,6 +18,22 @@ class DiscordToolOperationsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_discord_admin_pages_render_the_shared_workspace_navigation(): void
+    {
+        $this->actingAs(User::factory()->create())->withoutVite();
+        foreach ([
+            'tools.updates.index' => 'Tools Updates',
+            'discord.support.index' => 'Support Tickets',
+            'discord.publications.create' => 'Publications',
+            'discord.join.index' => 'Join Applications',
+            'discord.settings' => 'Bot Settings',
+            'discord.account.admin' => 'Admin Account Link',
+        ] as $route => $title) {
+            $this->get(route($route))->assertOk()->assertSee('admin-topbar')->assertSee('discord-ops-heading')
+                ->assertSee('nav-group-discord-operations')->assertSee($title);
+        }
+    }
+
     public function test_admin_can_publish_versioned_maintenance_and_release_updates_once(): void
     {
         $game = Game::factory()->create(['release_version' => '2.2.0']);
@@ -55,9 +71,10 @@ class DiscordToolOperationsTest extends TestCase
         $this->artisan('discord:deliver-tool-updates')->expectsOutput('Discord tool updates delivered: 2')->assertSuccessful();
         $this->artisan('discord:deliver-tool-updates')->expectsOutput('Discord tool updates delivered: 0')->assertSuccessful();
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && $request->url() === $api.'/channels/'.$maintenance.'/messages'
-            && $request['embeds'][0]['title'] === 'Version 2.2.1 maintenance' && $request['allowed_mentions'] === ['parse' => []]);
+            && $request['flags'] === 32768 && str_contains($request['components'][0]['components'][0]['content'], 'Version 2.2.1 maintenance')
+            && $request['allowed_mentions'] === ['parse' => []]);
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && $request->url() === $api.'/channels/'.$releases.'/messages'
-            && $request['embeds'][0]['title'] === 'Version 2.2.1 released');
+            && $request['flags'] === 32768 && str_contains($request['components'][0]['components'][0]['content'], 'Version 2.2.1 released'));
         $this->get(route('tools.updates.index'))->assertOk()->assertSee('View on Discord')->assertSee('Sent');
     }
 

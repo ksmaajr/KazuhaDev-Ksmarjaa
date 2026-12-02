@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LicenseEvent;
+use App\Services\DiscordAnnouncementCard;
 use App\Services\DiscordBotService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,8 @@ class DiscordPublicationController extends Controller
     ];
 
     private const COLORS = ['information' => 0x3B82F6, 'release' => 0x7C3AED, 'maintenance' => 0xA855F7, 'incident' => 0xEF4444, 'recovery' => 0x22C55E];
+
+    private const LABELS = ['information' => '📣 Announcement', 'release' => '🚀 Release', 'maintenance' => '🛠 Maintenance', 'incident' => '⚠️ Incident', 'recovery' => '✅ Service Restored'];
 
     public function create(): View
     {
@@ -48,17 +51,13 @@ class DiscordPublicationController extends Controller
                 throw new RuntimeException('Kanal publikasi berbeda dari konfigurasi.');
             }
 
-            $notification = $bot->request('POST', '/channels/'.$channel.'/messages', [
+            $card = DiscordAnnouncementCard::make(self::LABELS[$data['type']], $data['title'], self::COLORS[$data['type']], [
+                "**English**\n".$data['english'],
+                "**Indonesian**\n".$data['indonesian'],
+            ], '<t:'.now()->timestamp.':f>');
+            $notification = $bot->request('POST', '/channels/'.$channel.'/messages', $card + [
                 'nonce' => 'kz-pub-'.substr(hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)), 0, 18),
                 'enforce_nonce' => true,
-                'allowed_mentions' => ['parse' => []],
-                'embeds' => [[
-                    'title' => $data['title'],
-                    'description' => "**Indonesia**\n".$data['indonesian']."\n\n**English**\n".$data['english'],
-                    'color' => self::COLORS[$data['type']],
-                    'timestamp' => now()->toIso8601String(),
-                    'footer' => ['text' => 'KazuhaDev · Official publication'],
-                ]],
             ]);
             if (! $notification->successful()) {
                 throw new RuntimeException('Discord menolak publikasi (HTTP '.$notification->status().').');

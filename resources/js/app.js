@@ -464,3 +464,19 @@ document.querySelectorAll('[data-tools-update]').forEach(form => {
     updateToolsVersions(form);
     updateToolsPreview(form);
 });
+
+function updatePublicationPreview(form) {
+    const fields = form.elements;
+    form.querySelector('[data-publication-target]').textContent = '#' + fields.channel.value;
+    form.querySelector('[data-publication-card]').dataset.kind = fields.type.value;
+    form.querySelector('[data-publication-type]').textContent = fields.type.selectedOptions[0].text;
+    form.querySelector('[data-publication-title]').textContent = fields.title.value.trim() || 'Publication title';
+    form.querySelector('[data-publication-english]').textContent = fields.english.value.trim() || 'Your English message appears here.';
+    form.querySelector('[data-publication-indonesian]').textContent = fields.indonesian.value.trim() || 'Your Indonesian message appears here.';
+}
+
+document.addEventListener('input', event => {
+    const form = event.target.closest('[data-discord-publication]');
+    if (form) updatePublicationPreview(form);
+});
+document.querySelectorAll('[data-discord-publication]').forEach(updatePublicationPreview);

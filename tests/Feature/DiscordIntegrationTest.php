@@ -397,7 +397,7 @@ class DiscordIntegrationTest extends TestCase
         $this->assertNotSame($token, Setting::valueFor('discord_bot_token'));
         $this->assertSame($token, DiscordSettings::token());
         $this->put('/discord-settings', [])->assertRedirect('/discord-settings');
-        $this->get('/discord-settings')->assertOk()->assertSee('Bot Discord')->assertSee('data-native-submit')->assertDontSee($token);
+        $this->get('/discord-settings')->assertOk()->assertSee('Bot Settings')->assertSee('data-native-submit')->assertDontSee($token);
     }
 
     public function test_signed_ping_and_read_only_command_reject_invalid_scope(): void
@@ -642,7 +642,9 @@ class DiscordIntegrationTest extends TestCase
         Http::assertNothingSent();
         $this->post('/discord-publications', $payload + ['confirm' => 1])->assertSessionHasNoErrors();
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
-            && $request['allowed_mentions'] === ['parse' => []] && $request['enforce_nonce'] === true);
+            && $request['allowed_mentions'] === ['parse' => []] && $request['enforce_nonce'] === true
+            && $request['flags'] === 32768 && $request['components'][0]['type'] === 17
+            && str_contains($request['components'][0]['components'][2]['content'], 'Announcement @everyone'));
         $this->assertDatabaseHas('license_events', ['action' => 'discord_publication_sent']);
     }
 

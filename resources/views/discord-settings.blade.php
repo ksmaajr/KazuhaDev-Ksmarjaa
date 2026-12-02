@@ -1,16 +1,15 @@
-<x-layout title="Pengaturan Discord" section="Pengaturan">
-    <div class="page-heading">
-        <div><span class="eyebrow">INTEGRATIONS / DISCORD</span><h1>Bot Discord</h1><p>Kelola command guild dan notifikasi pembayaran KazuhaDev.</p></div>
-        <span class="subtle-chip">{{ $enabled ? 'Notifikasi aktif' : 'Notifikasi nonaktif' }}</span>
-    </div>
+<x-layout title="Bot Settings" section="Discord Operations">
+    <x-discord-ops-heading title="Bot Settings" description="Manage Discord credentials, payment destinations, command sync, and support settings." icon="settings">
+        <span class="discord-ops-status" data-status="{{ $enabled ? 'sent' : 'queued' }}">{{ $enabled ? 'Payment notifications enabled' : 'Payment notifications disabled' }}</span>
+    </x-discord-ops-heading>
 
     <form method="post" data-native-submit action="{{ route('discord.settings.update') }}" class="payment-settings-form">
         @csrf
         @method('PUT')
-        <div class="payment-environments">
+        <div class="discord-ops-settings-grid">
             <section class="panel settings-payment">
                 <div class="panel-heading"><div><h2>Koneksi bot</h2><p>Gunakan aplikasi Discord KazuhaDev yang sudah ada.</p></div><x-icon name="settings"/></div>
-                <div class="form-content">
+                <div class="form-content discord-ops-fields">
                     <label for="discord-token">Token bot</label>
                     <input id="discord-token" name="discord_bot_token" type="password" maxlength="256" autocomplete="new-password" placeholder="{{ $tokenConfigured ? 'Dikonfigurasi · kosongkan untuk mempertahankan' : 'Belum dikonfigurasi' }}">
                     <label for="discord-public-key">Public key aplikasi</label>
@@ -28,7 +27,7 @@
 
             <section class="panel settings-payment">
                 <div class="panel-heading"><div><h2>Notifikasi pembayaran</h2><p>Gunakan ID kanal privat di Business Intelligence.</p></div><x-icon name="wallet"/></div>
-                <div class="form-content">
+                <div class="form-content discord-ops-fields">
                     <label for="discord-production">ID 💳 payment-events</label>
                     <input id="discord-production" name="production" inputmode="numeric" maxlength="20" value="{{ old('production', $production) }}">
                     <label for="discord-sandbox">ID 🧪 sandbox-payments</label>
@@ -55,11 +54,13 @@
     </form>
 
     <section class="panel settings-payment">
-        <div class="panel-heading"><div><h2>Operasi bot</h2><a href="{{ route('discord.publications.create') }}">Publikasi Discord</a><a href="{{ route('discord.account.admin') }}">Tautkan identitas admin</a><p>Uji koneksi, sinkronkan command, dan lihat status pengiriman.</p></div></div>
-        <div class="form-content">
+        <div class="panel-heading"><div><h2>Bot operations</h2><p>Verify delivery and synchronize slash commands.</p></div><x-icon name="activity"/></div>
+        <div class="form-content discord-ops-fields">
             <span class="muted">Terkirim {{ $results['sent'] ?? 0 }} · Retry {{ $results['retry'] ?? 0 }} · Perlu ditinjau {{ ($results['failed'] ?? 0) + ($results['uncertain'] ?? 0) + ($results['sending'] ?? 0) }}</span>
-            <form method="post" data-native-submit action="{{ route('discord.settings.test') }}">@csrf<button class="btn" type="submit">Verifikasi kanal dan kirim TEST</button></form>
-            <form method="post" data-native-submit action="{{ route('discord.settings.commands') }}">@csrf<button class="btn" type="submit">Sinkronkan slash command</button></form>
+            <div class="discord-ops-toolbar">
+                <form method="post" data-native-submit action="{{ route('discord.settings.test') }}">@csrf<button class="btn secondary" type="submit">Send connection test</button></form>
+                <form method="post" data-native-submit action="{{ route('discord.settings.commands') }}">@csrf<button class="btn secondary" type="submit">Sync slash commands</button></form>
+            </div>
         </div>
     </section>
 </x-layout>
