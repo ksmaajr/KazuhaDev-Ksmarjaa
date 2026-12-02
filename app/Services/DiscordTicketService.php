@@ -45,7 +45,7 @@ class DiscordTicketService
     public function panel(): array
     {
         if (! $this->enabled()) {
-            return ['type' => 4, 'data' => ['flags' => 64, 'content' => 'Tiket sedang ditutup / Tickets are disabled.']];
+            return ['type' => 4, 'data' => ['flags' => 64, 'content' => 'Tickets are currently closed.']];
         }
         $options = [];
         foreach (self::CATEGORIES as $value => $label) {
@@ -53,15 +53,36 @@ class DiscordTicketService
         }
 
         return ['type' => 4, 'data' => ['flags' => 64, 'allowed_mentions' => ['parse' => []],
-            'embeds' => [['title' => '🎫 Private Support', 'description' => 'Pilih kategori bantuan. Rahasiakan license key, HWID dan kredensial. / Choose a category. Keep license keys, hardware identifiers, and credentials private.', 'color' => 0x7C3AED]],
-            'components' => [['type' => 1, 'components' => [['type' => 3, 'custom_id' => 'kz:ticket:open', 'placeholder' => 'Pilih kategori / Choose a category', 'options' => $options]]]],
+            'embeds' => [['title' => '🎫 Private Support', 'description' => 'Choose a department. Keep license keys, device IDs, and credentials private.', 'color' => 0x7C3AED]],
+            'components' => [
+                ['type' => 1, 'components' => [['type' => 3, 'custom_id' => 'kz:ticket:open', 'placeholder' => 'Choose a department', 'options' => $options]]],
+                ['type' => 1, 'components' => [['type' => 2, 'style' => 2, 'label' => 'My Tickets', 'custom_id' => 'kz:ticket:mine']]],
+            ],
+        ]];
+    }
+
+    public function myTickets(string $user): array
+    {
+        $tickets = DB::table('discord_support_tickets')->where('owner_id', $user)->whereNotNull('channel_id')
+            ->latest('id')->limit(5)->get(['id', 'category', 'status', 'channel_id']);
+        $description = $tickets->isEmpty()
+            ? 'No tickets yet.'
+            : $tickets->map(fn (object $ticket): string => '**#'.$ticket->id.'** · '.(self::CATEGORIES[$ticket->category] ?? 'Support')
+                .' · '.$ticket->status.' · <#'.$ticket->channel_id.'>')->join("\n");
+
+        return ['type' => 4, 'data' => ['flags' => 64, 'allowed_mentions' => ['parse' => []],
+            'embeds' => [['title' => '🎫 My Tickets', 'description' => $description, 'color' => 0x7C3AED]],
+            'components' => [['type' => 1, 'components' => [
+                ['type' => 2, 'style' => 1, 'label' => 'Support Center', 'custom_id' => 'kz:support'],
+            ]]],
         ]];
     }
 
     public function accepts(string $action): bool
     {
         return str_starts_with($action, 'kz:ticket:')
-            && in_array(substr($action, strlen('kz:ticket:')), ['open', 'state', ...self::ACTIONS], true);
+            && (in_array(substr($action, strlen('kz:ticket:')), ['open', 'state', ...self::ACTIONS], true)
+                || preg_match('/\Akz:ticket:queue:(claim|priority):[1-9][0-9]{0,17}\z/', $action) === 1);
     }
 
     public function intakeModal(mixed $category): ?array
@@ -72,10 +93,10 @@ class DiscordTicketService
 
         return ['type' => 9, 'data' => ['custom_id' => 'kz:ticket:intake:'.$category, 'title' => 'Support · '.self::CATEGORIES[$category],
             'components' => [
-                ['type' => 18, 'label' => 'Subjek / Subject', 'component' => ['type' => 4, 'custom_id' => 'subject', 'style' => 1, 'min_length' => 5, 'max_length' => 100]],
-                ['type' => 18, 'label' => 'Uraian / Description', 'description' => 'Jangan masukkan password, license key, token, atau HWID.',
+                ['type' => 18, 'label' => 'Subject', 'component' => ['type' => 4, 'custom_id' => 'subject', 'style' => 1, 'min_length' => 5, 'max_length' => 100]],
+                ['type' => 18, 'label' => 'Description', 'description' => 'Keep passwords, license keys, tokens and device IDs out of the form.',
                     'component' => ['type' => 4, 'custom_id' => 'description', 'style' => 2, 'min_length' => 20, 'max_length' => 1000]],
-                ['type' => 18, 'label' => 'Nomor invoice (opsional)', 'component' => ['type' => 4, 'custom_id' => 'invoice', 'style' => 1, 'max_length' => 40, 'required' => false]],
+                ['type' => 18, 'label' => 'Invoice Reference (Optional)', 'component' => ['type' => 4, 'custom_id' => 'invoice', 'style' => 1, 'max_length' => 40, 'required' => false]],
             ],
         ]];
     }
@@ -118,7 +139,7 @@ class DiscordTicketService
             $options[] = compact('value', 'label');
         }
 
-        return ['type' => 4, 'data' => ['flags' => 64, 'content' => 'Pilih status penanganan tiket.',
+        return ['type' => 4, 'data' => ['flags' => 64, 'content' => 'Choose a ticket status.',
             'components' => [['type' => 1, 'components' => [['type' => 3, 'custom_id' => 'kz:ticket:transition', 'options' => $options]]]],
         ]];
     }
@@ -134,17 +155,26 @@ class DiscordTicketService
 
         try {
             if (! $this->enabled()) {
-                $message = 'Tiket sedang ditutup / Tickets are disabled.';
+                $message = 'Tickets are currently closed.';
             } elseif ($action === 'kz:ticket:open' && $intake !== null) {
                 $message = $this->open($user, $reference, $intake);
             } elseif ($action === 'kz:ticket:open') {
-                $message = 'Buka /ticket dan isi formulir tiket.';
+                $message = 'Open /ticket and complete the support form.';
             } else {
                 $roles = data_get($interaction, 'member.roles');
-                $message = $this->action($user, $reference, $interaction['channel_id'] ?? '', is_array($roles) ? $roles : [], substr($action, 10), data_get($interaction, 'data.values.0'));
+                $roles = is_array($roles) ? $roles : [];
+                $channel = $interaction['channel_id'] ?? '';
+                $verb = substr($action, 10);
+                if (str_starts_with($verb, 'queue:')) {
+                    [, $verb, $id] = explode(':', $verb, 3);
+                    $channel = $channel === config('discord.tickets.operations_channel_id') && $this->accounts->staffAuthorized('support', $user, $roles)
+                        ? (string) DB::table('discord_support_tickets')->where('id', $id)->value('channel_id') : '';
+                }
+                $message = $channel === '' ? 'Ticket access denied.'
+                    : $this->action($user, $reference, $channel, $roles, $verb, data_get($interaction, 'data.values.0'));
             }
         } catch (\Throwable) {
-            $message = 'Gagal memproses tiket. Hubungi Support Team. / Ticket request failed. Contact Support Team.';
+            $message = 'The ticket request failed. Contact the Support Team.';
         }
 
         try {
@@ -165,15 +195,15 @@ class DiscordTicketService
             $owner = $this->accounts->memberLicense($user);
             $related = $owner ? PurchaseOrder::where('owner_license_id', $owner->id)->where('number', $intake['invoice'])->value('id') : null;
             if (! $related) {
-                return 'Gunakan nomor invoice milik akun tertaut atau kosongkan kolom invoice.';
+                return 'Enter an invoice reference owned by your linked account or leave the field blank.';
             }
         }
         $existing = DB::table('discord_support_tickets')->where('active_owner', $user)->first();
         if ($existing) {
-            return $existing->channel_id ? 'Tiket aktif / Active ticket <#'.$existing->channel_id.'>' : 'Tiket sedang dibuat / Ticket pending.';
+            return $existing->channel_id ? 'Active ticket <#'.$existing->channel_id.'>' : 'Ticket creation is pending.';
         }
         if (DB::table('discord_support_tickets')->where('owner_id', $user)->where('created_at', '>', now()->subMinute())->exists()) {
-            return 'Coba lagi dalam satu menit / Try again in one minute.';
+            return 'Try again in one minute.';
         }
 
         $bot = $this->bot->identity();
@@ -189,7 +219,7 @@ class DiscordTicketService
                 'active_owner' => $user, 'category' => $category, 'status' => 'creating', 'subject' => $intake['subject'],
                 'description' => $intake['description'], 'related_order_id' => $related, 'created_at' => now(), 'updated_at' => now()]);
         } catch (UniqueConstraintViolationException) {
-            return 'Tiket sudah ada / Ticket already exists.';
+            return 'A ticket already exists.';
         }
 
         $table = DB::table('discord_support_tickets')->where('id', $id);
@@ -224,12 +254,12 @@ class DiscordTicketService
         } catch (\Throwable) {
             logger()->warning('Discord ticket welcome not delivered.', ['ticket_id' => $id]);
         }
-        $this->notifyStaff($guild, $bot, $id, $category, $channelId);
+        $this->notifyStaff($guild, $bot, $id);
 
-        return 'Tiket dibuka / Ticket opened <#'.$channelId.'>.';
+        return 'Ticket #'.$id.' opened · <#'.$channelId.'>.';
     }
 
-    private function notifyStaff(string $guild, string $bot, int $id, string $category, string $caseChannel): void
+    private function notifyStaff(string $guild, string $bot, int $id): void
     {
         $channel = config('discord.tickets.operations_channel_id');
         if (! DiscordSettings::snowflake($channel)) {
@@ -257,12 +287,39 @@ class DiscordTicketService
                 }
             }
             if ($everyoneDenied) {
-                $result = $this->bot->request('POST', $path.'/messages', [
-                    'embeds' => [['title' => 'Tiket baru #'.$id, 'description' => self::CATEGORIES[$category]."\n<#".$caseChannel.'> · Belum diambil', 'color' => 0x7C3AED]],
+                $record = DB::table('discord_support_tickets')->where('id', $id);
+                $ticket = $record->first();
+                if (! $ticket || ! DiscordSettings::snowflake($ticket->channel_id)) {
+                    return;
+                }
+
+                $actions = [['type' => 2, 'style' => 5, 'label' => 'Open Ticket', 'url' => 'https://discord.com/channels/'.$guild.'/'.$ticket->channel_id]];
+                if ($ticket->status === 'open') {
+                    if (! $ticket->assignee_id) {
+                        $actions[] = ['type' => 2, 'style' => 1, 'label' => 'Claim', 'custom_id' => 'kz:ticket:queue:claim:'.$id];
+                    }
+                    $actions[] = ['type' => 2, 'style' => 2, 'label' => 'Toggle Priority', 'custom_id' => 'kz:ticket:queue:priority:'.$id];
+                }
+                $payload = [
+                    'embeds' => [['title' => 'Customer Request #'.$id, 'description' => self::CATEGORIES[$ticket->category] ?? 'Support',
+                        'color' => $ticket->priority === 'high' ? 0xF59E0B : 0x7C3AED,
+                        'fields' => [
+                            ['name' => 'State', 'value' => ucfirst(str_replace('_', ' ', $ticket->workflow_state ?? $ticket->status)), 'inline' => true],
+                            ['name' => 'Priority', 'value' => ucfirst($ticket->priority), 'inline' => true],
+                            ['name' => 'Assigned', 'value' => $ticket->assignee_id ? '<@'.$ticket->assignee_id.'>' : 'Unassigned', 'inline' => true],
+                        ],
+                    ]],
+                    'components' => [['type' => 1, 'components' => $actions]],
                     'allowed_mentions' => ['parse' => []],
-                ]);
+                ];
+                $existing = $ticket->staff_notification_id;
+                $result = DiscordSettings::snowflake($existing)
+                    ? $this->bot->request('PATCH', $path.'/messages/'.$existing, $payload)
+                    : $this->bot->request('POST', $path.'/messages', $payload + ['nonce' => 'kz-ticket-'.$id, 'enforce_nonce' => true]);
                 if (! $result->successful()) {
                     logger()->warning('Discord ticket alert rejected.', ['ticket_id' => $id, 'status' => $result->status()]);
+                } elseif ($existing === null && DiscordSettings::snowflake($result->json('id'))) {
+                    $record->whereNull('staff_notification_id')->update(['staff_notification_id' => $result->json('id')]);
                 }
             }
         } catch (\Throwable) {
@@ -274,13 +331,13 @@ class DiscordTicketService
     {
         $ticket = DB::table('discord_support_tickets')->where('channel_id', $channel)->first();
         if (! $ticket || (! ($action === 'close' && $user === $ticket->owner_id) && ! $this->accounts->staffAuthorized('support', $user, $roles))) {
-            return 'Akses ditolak / Access denied.';
+            return 'Access denied.';
         }
         if ($action === 'transition' && (! is_string($state) || ! isset(self::WORKFLOW[$state]))) {
-            return 'Status tidak valid / Invalid status.';
+            return 'Invalid status.';
         }
         if (! $this->record($ticket->id, $reference, $user, 'requested_'.$action)) {
-            return 'Tindakan sudah dicatat / Action already recorded.';
+            return 'This action was already recorded.';
         }
 
         $query = DB::table('discord_support_tickets')->where('id', $ticket->id);
@@ -319,12 +376,19 @@ class DiscordTicketService
             }
         }
         if (! $saved) {
-            return 'Status tiket sudah berubah / Ticket state already changed.';
+            return 'The ticket state has already changed.';
         }
 
         DB::table('discord_support_actions')->where('interaction_id', $reference)->update(['action' => $action]);
+        if (DiscordSettings::snowflake($ticket->staff_notification_id)) {
+            try {
+                $this->notifyStaff((string) config('discord.guild_id'), $this->bot->identity(), $ticket->id);
+            } catch (RuntimeException) {
+                logger()->warning('Discord ticket alert refresh failed.', ['ticket_id' => $ticket->id]);
+            }
+        }
 
-        return 'Tindakan tersimpan / Action saved · '.$action;
+        return 'Action saved · '.$action;
     }
 
     private function overwrites(string $bot, string $owner, bool $closed): array

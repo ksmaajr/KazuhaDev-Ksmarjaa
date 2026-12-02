@@ -12,6 +12,7 @@ use App\Support\DiscordSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 class DiscordInteractionController extends Controller
 {
@@ -45,28 +46,24 @@ class DiscordInteractionController extends Controller
 
         if ($interaction['type'] === 3) {
             $action = data_get($interaction, 'data.custom_id');
-            if ($action === 'kz:support' || $action === 'kz:join' || $action === 'kz:join-status') {
+            if ($action === 'kz:ticket:mine' || $action === 'kz:support') {
+                return $this->safely(fn () => response()->json($this->updatePrivateCard(
+                    $action === 'kz:ticket:mine' ? $tickets->myTickets($user) : $tickets->panel(), $interaction
+                )));
+            }
+            if ($action === 'kz:join' || $action === 'kz:join-status') {
                 return $this->safely(fn () => response()->json(match ($action) {
-                    'kz:support' => $tickets->panel(),
                     'kz:join' => $join->modal($user),
                     'kz:join-status' => $this->reply($join->status($user))->getData(true),
                 }));
             }
             if (is_string($action) && str_starts_with($action, 'kz:') && $panels->handles(substr($action, 3))) {
-                return $this->safely(fn () => response()->json($panels->respond(substr($action, 3), data_get($interaction, 'data.values.0'))));
+                return $this->safely(fn () => response()->json($this->updatePrivateCard(
+                    $panels->respond(substr($action, 3), data_get($interaction, 'data.values.0')), $interaction
+                )));
             }
-            if (in_array($action, ['kz:staff:home', 'kz:staff:finance', 'kz:staff:orders', 'kz:staff:licenses', 'kz:staff:support', 'kz:staff:delivery', 'kz:staff:publication'], true)) {
-                $roles = data_get($interaction, 'member.roles');
-
-                return $this->safely(function () use ($accounts, $action, $user, $roles, $interaction): JsonResponse {
-                    $payload = $accounts->staffPanel(substr($action, 9), $user, is_array($roles) ? $roles : []);
-                    if ((((int) data_get($interaction, 'message.flags', 0)) & 64) !== 0) {
-                        $payload['type'] = 7;
-                        unset($payload['data']['flags']);
-                    }
-
-                    return response()->json($payload);
-                });
+            if (is_string($action) && preg_match('/\Akz:staff:(home|finance|finance-today|finance-yesterday|finance-week|finance-last-month|orders|licenses|support|support-mine|support-unassigned|delivery|publication)\z/', $action)) {
+                return $this->staffResponse($accounts, substr($action, 9), $user, $interaction);
             }
             if (is_string($action) && $dashboard->handles($action)) {
                 $id = $interaction['id'] ?? null;
@@ -85,8 +82,7 @@ class DiscordInteractionController extends Controller
                         data_get($interaction, 'data.values.0'), DiscordSettings::snowflake($id) ? $id : null);
                     if ($payload['type'] === 4) {
                         if ($update) {
-                            $payload['type'] = 7;
-                            unset($payload['data']['flags']);
+                            $payload = $this->updatePrivateCard($payload, $interaction);
                         } else {
                             $dashboard->retainLatestCard($user, $interaction);
                         }
@@ -98,13 +94,13 @@ class DiscordInteractionController extends Controller
             abort_unless(is_string($action) && $tickets->accepts($action) && DiscordSettings::snowflake($interaction['id'] ?? null), 403);
             if ($action === 'kz:ticket:open') {
                 return $this->safely(fn () => response()->json($tickets->intakeModal(data_get($interaction, 'data.values.0'))
-                    ?? ['type' => 4, 'data' => ['flags' => 64, 'content' => 'Kategori tiket tidak tersedia.']]));
+                    ?? ['type' => 4, 'data' => ['flags' => 64, 'content' => 'The ticket department is unavailable.']]));
             }
             if ($action === 'kz:ticket:state') {
                 $roles = data_get($interaction, 'member.roles');
 
                 return $this->safely(fn () => response()->json($tickets->workflowPanel($user, $interaction['channel_id'] ?? null, is_array($roles) ? $roles : [])
-                    ?? ['type' => 4, 'data' => ['flags' => 64, 'content' => 'Akses tiket ditolak.']]));
+                    ?? ['type' => 4, 'data' => ['flags' => 64, 'content' => 'Ticket access denied.']]));
             }
             app()->terminating(fn () => $tickets->perform($interaction, $action));
 
@@ -118,7 +114,7 @@ class DiscordInteractionController extends Controller
                 abort_unless(DiscordSettings::snowflake($interaction['id'] ?? null), 403);
                 $intake = $tickets->intake($modal, $components);
                 if ($intake === null) {
-                    return $this->reply('Isian tiket tidak valid atau mengandung credential. Buka /ticket dan coba lagi tanpa data rahasia.');
+                    return $this->reply('The ticket is incomplete or contains credentials. Open /ticket and try again.');
                 }
                 app()->terminating(fn () => $tickets->perform($interaction, 'kz:ticket:open', $intake));
 
@@ -160,9 +156,7 @@ class DiscordInteractionController extends Controller
 
         $roles = data_get($interaction, 'member.roles');
         if (in_array($command, ['admin', 'support-queue'], true)) {
-            return $this->safely(fn () => response()->json($accounts->staffPanel(
-                $command === 'admin' ? 'home' : 'support', $user, is_array($roles) ? $roles : []
-            )));
+            return $this->staffResponse($accounts, $command === 'admin' ? 'home' : 'support', $user, $interaction);
         }
         if (array_key_exists($command, DiscordAccountCommands::DESCRIPTIONS)) {
             return $this->safely(fn () => $this->reply($accounts->response($command, $user, is_array($roles) ? $roles : [])));
@@ -172,8 +166,8 @@ class DiscordInteractionController extends Controller
             'join-status' => $join->status($user),
             'website' => route('home'),
             'games' => route('shop'),
-            'status' => DB::selectOne('select 1') !== null ? 'Portal KazuhaDev online · database reachable.' : 'Status database tidak tersedia.',
-            'support' => "Gunakan Support Center di Discord. Jaga kerahasiaan license key dan kredensial.\nUse Discord Support Center and keep your license key and credentials private.",
+            'status' => DB::selectOne('select 1') !== null ? 'Portal KazuhaDev online · database reachable.' : 'Database status is unavailable.',
+            'support' => 'Use Discord Support Center and keep your license key and credentials private.',
             'help' => '/website · /shop · /packages · /games · /status · /support · /join · /join-status',
         };
 
@@ -187,8 +181,52 @@ class DiscordInteractionController extends Controller
         } catch (\Throwable $error) {
             logger()->warning('Discord interaction failed', ['type' => $error::class]);
 
-            return $this->reply('Layanan belum bisa diakses. Buka portal resmi atau coba lagi. / Service unavailable. Try again or open the official portal.');
+            return $this->reply('Service unavailable. Try again or open the official portal.');
         }
+    }
+
+    private function updatePrivateCard(array $payload, array $interaction): array
+    {
+        if ($payload['type'] !== 4 || (($payload['data']['flags'] ?? 0) & (1 << 15)) !== 0
+            || ((((int) data_get($interaction, 'message.flags', 0)) & 64) === 0)) {
+            return $payload;
+        }
+
+        $payload['type'] = 7;
+        unset($payload['data']['flags']);
+        $payload['data'] += ['content' => null, 'embeds' => [], 'components' => []];
+
+        return $payload;
+    }
+
+    private function staffResponse(DiscordAccountCommands $accounts, string $screen, string $user, array $interaction): JsonResponse
+    {
+        $roles = data_get($interaction, 'member.roles');
+        $render = fn (): array => $accounts->staffPanel($screen, $user, is_array($roles) ? $roles : []);
+        $token = $interaction['token'] ?? null;
+        if (! is_string($token) || ! preg_match('/\A[A-Za-z0-9._-]{10,512}\z/', $token)) {
+            return $this->safely(fn () => response()->json($this->updatePrivateCard($render(), $interaction)));
+        }
+
+        $update = (((int) data_get($interaction, 'message.flags', 0)) & 64) !== 0;
+        app()->terminating(function () use ($render, $token): void {
+            $payload = $this->safely(fn () => response()->json($render()))->getData(true);
+            $data = $payload['data'] + ['content' => null, 'embeds' => [], 'components' => []];
+            unset($data['flags']);
+            try {
+                $response = Http::asJson()->withoutRedirecting()->connectTimeout(3)->timeout(5)->patch(
+                    'https://discord.com/api/v10/webhooks/'.config('discord.application_id').'/'.$token.'/messages/@original',
+                    $data
+                );
+                if (! $response->successful()) {
+                    logger()->warning('Discord staff response rejected.', ['status' => $response->status()]);
+                }
+            } catch (\Throwable $error) {
+                logger()->warning('Discord staff response failed.', ['type' => $error::class]);
+            }
+        });
+
+        return response()->json($update ? ['type' => 6] : ['type' => 5, 'data' => ['flags' => 64]]);
     }
 
     private function reply(string $text): JsonResponse

@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'public_orders' => [
+        'channel_id' => env('DISCORD_PUBLIC_ORDER_CHANNEL_ID'),
+        'since' => env('DISCORD_PUBLIC_ORDER_SINCE'),
+    ],
     'operations_since' => env('DISCORD_OPERATIONS_SINCE'),
     'operations_channels' => [
         'license-events' => ['1577234927349538886', 'licenses'],

@@ -10,20 +10,21 @@ class DiscordDeliveryTransport
 {
     public function __construct(private readonly DiscordBotService $bot) {}
 
-    public function send(int $eventId, string $channel, array $payload): string
+    public function send(int $eventId, string $channel, array $payload, bool $publicOrder = false): string
     {
-        $reserved = DB::table('discord_deliveries')->insertOrIgnore([
+        $deliveries = DB::table($publicOrder ? 'discord_public_order_deliveries' : 'discord_deliveries');
+        $reserved = (clone $deliveries)->insertOrIgnore([
             'event_id' => $eventId, 'status' => 'sending', 'attempts' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);
         if (! $reserved) {
-            $reserved = DB::table('discord_deliveries')->where('event_id', $eventId)->where('status', 'retry')->where('retry_at', '<=', now())
+            $reserved = (clone $deliveries)->where('event_id', $eventId)->where('status', 'retry')->where('retry_at', '<=', now())
                 ->update(['status' => 'sending', 'attempts' => DB::raw('attempts + 1'), 'updated_at' => now()]);
         }
         if (! $reserved) {
             return 'already-claimed';
         }
 
-        $claim = DB::table('discord_deliveries')->where('event_id', $eventId);
+        $claim = $deliveries->where('event_id', $eventId);
         try {
             $response = $this->bot->request('POST', '/channels/'.$channel.'/messages', $payload);
         } catch (RuntimeException) {

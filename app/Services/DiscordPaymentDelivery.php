@@ -12,11 +12,11 @@ use RuntimeException;
 class DiscordPaymentDelivery
 {
     private const TITLES = [
-        'order_paid' => 'Pembayaran terverifikasi / Payment verified',
-        'payment_test_completed' => 'Simulasi selesai / Simulation complete',
-        'payment_link_created' => 'Menunggu pembayaran / Payment pending',
-        'payment_failed' => 'Pembayaran gagal / Payment failed',
-        'payment_expired' => 'Pembayaran kedaluwarsa / Payment expired',
+        'order_paid' => 'Payment Verified',
+        'payment_test_completed' => 'Simulation Complete',
+        'payment_link_created' => 'Awaiting Payment',
+        'payment_failed' => 'Payment Failed',
+        'payment_expired' => 'Payment Expired',
     ];
 
     public function __construct(private readonly DiscordBotService $bot, private readonly DiscordDeliveryTransport $transport) {}
@@ -90,20 +90,30 @@ class DiscordPaymentDelivery
     {
         $fields = [
             ['name' => 'Order', 'value' => substr(preg_replace('/[^A-Za-z0-9_-]/', '', $order->number), 0, 40) ?: '—', 'inline' => true],
-            ['name' => 'Jenis / Purpose', 'value' => $order->purpose === 'renewal' ? 'Renewal' : 'Purchase', 'inline' => true],
+            ['name' => 'Purpose', 'value' => $order->purpose === 'renewal' ? 'Renewal' : 'Purchase', 'inline' => true],
             ['name' => 'Gross', 'value' => $this->rupiah($order->amount), 'inline' => true],
         ];
 
         if ($event->action === 'order_paid') {
             $fee = (int) $order->gateway_fee;
             $package = preg_replace('/[^\p{L}\p{N} .()+_-]/u', '', (string) $order->product_name);
-            $fields[] = ['name' => 'Paket / Package', 'value' => mb_substr($package ?? '', 0, 80) ?: '—', 'inline' => true];
+            $fields[] = ['name' => 'Package', 'value' => mb_substr($package ?? '', 0, 80) ?: '—', 'inline' => true];
             $fields[] = ['name' => 'Gateway fee', 'value' => $this->rupiah($fee), 'inline' => true];
             $fields[] = ['name' => 'Net revenue', 'value' => $this->rupiah($order->amount - $fee), 'inline' => true];
-            $fields[] = ['name' => 'Metode / Method', 'value' => $order->payment_method === 'qris' ? 'QRIS' : 'Manual', 'inline' => true];
-            $fields[] = ['name' => 'Lisensi / License', 'value' => $order->purpose === 'renewal' ? 'Extended' : 'Issued', 'inline' => true];
-            $fields[] = ['name' => 'Waktu / Time', 'value' => $order->paid_at?->setTimezone('Asia/Jakarta')->format('d M Y H:i').' WIB', 'inline' => true];
+            $fields[] = ['name' => 'Method', 'value' => $order->payment_method === 'qris' ? 'QRIS' : 'Manual', 'inline' => true];
+            $fields[] = ['name' => 'License', 'value' => $order->purpose === 'renewal' ? 'Extended' : 'Issued', 'inline' => true];
+            $fields[] = ['name' => 'Settled At', 'value' => $order->paid_at?->setTimezone('Asia/Jakarta')->format('d M Y H:i').' WIB', 'inline' => true];
         }
+        if ($event->action === 'payment_link_created' && $order->gateway_expires_at) {
+            $fields[] = ['name' => 'Payment Deadline', 'value' => $order->gateway_expires_at->setTimezone('Asia/Jakarta')->format('d M Y H:i').' WIB', 'inline' => true];
+        }
+
+        $color = $environment === 'sandbox' ? 0xF59E0B : match ($event->action) {
+            'order_paid' => 0x22C55E,
+            'payment_failed' => 0xEF4444,
+            'payment_expired' => 0x64748B,
+            default => 0x3B82F6,
+        };
 
         return [
             'nonce' => 'kz-pay-'.substr(hash('sha256', (string) $event->id), 0, 18),
@@ -112,7 +122,7 @@ class DiscordPaymentDelivery
             'embeds' => [[
                 'title' => self::TITLES[$event->action],
                 'description' => $environment === 'sandbox' ? 'SANDBOX — SIMULATION ONLY' : 'Environment · Production',
-                'color' => $environment === 'sandbox' ? 0xF59E0B : ($event->action === 'order_paid' ? 0x22C55E : 0x7C3AED),
+                'color' => $color,
                 'fields' => $fields,
                 'footer' => ['text' => 'KazuhaDev · Payment Operations'],
             ]],

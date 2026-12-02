@@ -13,18 +13,18 @@ class DiscordBotService
     private const API = 'https://discord.com/api/v10';
 
     public const COMMANDS = [
-        'member-dashboard' => 'Buka dashboard member privat / Open private member dashboard',
-        'buy' => 'Pilih paket aktif dan buat invoice / Choose a plan',
-        'join' => 'Ajukan Community Member / Apply to join',
-        'join-status' => 'Cek status pendaftaran / Check application status',
-        'help' => 'Panduan KazuhaDev / KazuhaDev help',
-        'website' => 'Buka website / Open website',
-        'shop' => 'Buka toko / Open store',
-        'packages' => 'Lihat paket aktif / View active packages',
-        'games' => 'Lihat katalog game / View game catalog',
-        'status' => 'Cek koneksi portal / Check portal connectivity',
-        'ticket' => 'Buka tiket privat / Open a private ticket',
-        'support' => 'Panduan bantuan / Support guide',
+        'member-dashboard' => 'Open private member dashboard',
+        'buy' => 'Choose a plan',
+        'join' => 'Apply to join',
+        'join-status' => 'Check application status',
+        'help' => 'KazuhaDev help',
+        'website' => 'Open website',
+        'shop' => 'Open store',
+        'packages' => 'View active packages',
+        'games' => 'View game catalog',
+        'status' => 'Check portal connectivity',
+        'ticket' => 'Open a private ticket',
+        'support' => 'Support guide',
     ];
 
     public function request(string $method, string $path, array $data = []): Response

@@ -10,20 +10,20 @@ use Illuminate\Support\Facades\DB;
 class DiscordAccountCommands
 {
     public const DESCRIPTIONS = [
-        'verify' => 'Tautkan akun member / Link member account',
-        'profile' => 'Lihat status member / View member status',
-        'mylicense' => 'Lihat status lisensi / View license status',
-        'myorders' => 'Lihat invoice sendiri / View your invoices',
-        'invoice' => 'Lihat invoice terakhir / View latest invoice',
-        'renew' => 'Buka renewal resmi / Open official renewal',
-        'unlink' => 'Kelola tautan member / Manage member link',
-        'admin' => 'Buka workspace admin / Open admin workspace',
-        'sales' => 'Ringkasan penjualan hari ini / Today sales summary',
-        'revenue' => 'Pendapatan tujuh hari / Seven-day revenue',
-        'finance-report' => 'Ringkasan keuangan bulan ini / Monthly finance',
-        'orders' => 'Ringkasan order / Order overview',
-        'licenses' => 'Ringkasan lisensi / License overview',
-        'support-queue' => 'Antrean tiket privat staf / Private support queue',
+        'verify' => 'Link member account',
+        'profile' => 'View member status',
+        'mylicense' => 'View license status',
+        'myorders' => 'View your invoices',
+        'invoice' => 'View latest invoice',
+        'renew' => 'Open official renewal',
+        'unlink' => 'Manage member link',
+        'admin' => 'Open admin workspace',
+        'sales' => 'Today sales summary',
+        'revenue' => 'Seven-day revenue',
+        'finance-report' => 'Monthly finance',
+        'orders' => 'Order overview',
+        'licenses' => 'License overview',
+        'support-queue' => 'Private support queue',
     ];
 
     public function response(string $name, string $discordId, array $roles): string
@@ -76,41 +76,99 @@ class DiscordAccountCommands
         $licenses = $admin && $this->hasStaffRole('licenses', $roles);
         $support = $admin && $this->hasStaffRole('support', $roles);
         $publication = $admin && $this->hasStaffRole('administration', $roles);
-        $description = 'Akses staf ditolak. Tautkan administrator website dan gunakan role yang sesuai.';
-        $buttons = [['type' => 2, 'style' => 5, 'label' => 'Tautkan akun admin', 'url' => route('discord.account.admin')]];
+        $description = 'Staff access denied. Link a website administrator account and use the required Discord role.';
+        $buttons = [['type' => 2, 'style' => 5, 'label' => 'Link Admin Account', 'url' => route('discord.account.admin')]];
+        $links = [];
         if ($finance || $licenses || $support || $publication) {
-            $description = 'Pilih area kerja sesuai akses Anda.';
-            if ($screen === 'finance' && $finance) {
-                $description = $this->finance('finance-report');
+            $description = '**Choose a Workspace**';
+            if ($screen === 'home') {
+                if ($licenses) {
+                    $description .= "\nNon-revoked licenses · ".LicenseKey::whereNull('revoked_at')->count();
+                }
+                if ($finance) {
+                    $orders = PurchaseOrder::where('gateway_mode', 'production');
+                    $description .= "\nPaid orders · ".(clone $orders)->where('status', 'paid')->count()
+                        .' · Pending · '.(clone $orders)->where('status', 'pending')->count();
+                }
+                if ($support) {
+                    $description .= "\nOpen tickets · ".DB::table('discord_support_tickets')->where('status', 'open')->count();
+                }
+            }
+            if (str_starts_with($screen, 'finance') && $finance) {
+                $description = $this->finance(match ($screen) {
+                    'finance-today' => 'sales',
+                    'finance-yesterday' => 'yesterday',
+                    'finance-week' => 'revenue',
+                    'finance-last-month' => 'last-month',
+                    default => 'finance-report',
+                });
             } elseif ($screen === 'licenses' && $licenses) {
-                $description = 'Lisensi belum dicabut · '.LicenseKey::whereNull('revoked_at')->count();
+                $description = 'Non-revoked licenses · '.LicenseKey::whereNull('revoked_at')->count();
             } elseif ($screen === 'orders' && $finance) {
-                $description = 'Order production tertunda · '.PurchaseOrder::where('gateway_mode', 'production')->where('status', 'pending')->count();
+                $description = 'Pending production orders · '.PurchaseOrder::where('gateway_mode', 'production')->where('status', 'pending')->count();
             } elseif ($screen === 'delivery' && $finance) {
                 $counts = DB::table('discord_deliveries')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
-                $description = 'Terkirim · '.($counts['sent'] ?? 0).' · Menunggu retry · '.($counts['retry'] ?? 0)
-                    .' · Perlu review · '.(($counts['failed'] ?? 0) + ($counts['uncertain'] ?? 0) + ($counts['sending'] ?? 0));
+                $description = 'Delivered · '.($counts['sent'] ?? 0).' · Retry scheduled · '.($counts['retry'] ?? 0)
+                    .' · Needs review · '.(($counts['failed'] ?? 0) + ($counts['uncertain'] ?? 0) + ($counts['sending'] ?? 0));
             } elseif ($screen === 'publication' && $publication) {
-                $description = 'Siapkan, tinjau, dan konfirmasi publikasi bilingual di dashboard admin resmi.';
-                $buttons[0] = ['type' => 2, 'style' => 5, 'label' => 'Buka editor publikasi', 'url' => route('discord.publications.create')];
-            } elseif ($screen === 'support' && $support) {
+                $description = 'Draft, review, and publish updates in the official admin dashboard.';
+                $buttons[0] = ['type' => 2, 'style' => 5, 'label' => 'Open Publication Editor', 'url' => route('discord.publications.create')];
+            } elseif (str_starts_with($screen, 'support') && $support) {
                 $tickets = DB::table('discord_support_tickets');
                 $open = (clone $tickets)->where('status', 'open');
-                $description = 'Terbuka · '.(clone $open)->count().' · Belum diambil · '.(clone $open)->whereNull('assignee_id')->count()
-                    .' · Prioritas tinggi · '.(clone $open)->where('priority', 'high')->count()
-                    ."\nMenunggu pelanggan · ".(clone $open)->where('workflow_state', 'waiting_customer')->count()
-                    .' · Selesai hari ini · '.(clone $tickets)->whereDate('resolved_at', now('Asia/Jakarta')->toDateString())->count();
-                foreach ((clone $open)->whereNotNull('channel_id')->orderByRaw("CASE WHEN priority = 'high' THEN 0 ELSE 1 END")
+                $description = 'Open · '.(clone $open)->count().' · Unassigned · '.(clone $open)->whereNull('assignee_id')->count()
+                    .' · High priority · '.(clone $open)->where('priority', 'high')->count()
+                    ."\nWaiting for customer · ".(clone $open)->where('workflow_state', 'waiting_customer')->count()
+                    .' · Resolved today · '.(clone $tickets)->whereDate('resolved_at', now('Asia/Jakarta')->toDateString())->count();
+                $queue = match ($screen) {
+                    'support-mine' => (clone $open)->where('assignee_id', $discordId),
+                    'support-unassigned' => (clone $open)->whereNull('assignee_id'),
+                    default => $open,
+                };
+                $description .= match ($screen) {
+                    'support-mine' => "\n\n**My Tickets**",
+                    'support-unassigned' => "\n\n**Unassigned Tickets**",
+                    default => "\n\n**Open Queue**",
+                };
+                foreach ($queue->whereNotNull('channel_id')->orderByRaw("CASE WHEN priority = 'high' THEN 0 ELSE 1 END")
                     ->orderBy('id')->limit(5)->get(['channel_id', 'category', 'workflow_state']) as $ticket) {
                     $description .= "\n<#".$ticket->channel_id.'> · '.$ticket->category.' · '.$ticket->workflow_state;
                 }
             } elseif ($screen !== 'home') {
-                $description = 'Akses untuk area ini ditolak.';
+                $description = 'You do not have access to this workspace.';
             }
 
-            foreach (['finance' => ['Finance', $finance], 'orders' => ['Order', $finance], 'licenses' => ['Lisensi', $licenses], 'support' => ['Antrean tiket', $support]] as $key => [$label, $allowed]) {
-                if ($allowed) {
+            foreach (['finance' => ['Finance', $finance], 'orders' => ['Order', $finance], 'licenses' => ['Licenses', $licenses], 'support' => ['Ticket Queue', $support]] as $key => [$label, $allowed]) {
+                if ($allowed && (! in_array($key, ['finance', 'support'], true) || ! str_starts_with($screen, $key))) {
                     $buttons[] = ['type' => 2, 'style' => 2, 'label' => $label, 'custom_id' => 'kz:staff:'.$key];
+                }
+            }
+            $filters = match (true) {
+                str_starts_with($screen, 'finance') && $finance => [
+                    'finance-today' => 'Today', 'finance-yesterday' => 'Yesterday', 'finance-week' => 'Last 7 Days',
+                    'finance' => 'This Month', 'finance-last-month' => 'Last Month',
+                ],
+                str_starts_with($screen, 'support') && $support => [
+                    'support' => 'Open Queue', 'support-mine' => 'My Tickets', 'support-unassigned' => 'Unassigned',
+                ],
+                default => [],
+            };
+            foreach ($filters as $key => $label) {
+                $links[] = ['type' => 2, 'style' => $screen === $key ? 1 : 2, 'label' => $label, 'custom_id' => 'kz:staff:'.$key];
+            }
+            $modules = [
+                ['Licenses', 'licenses', $licenses],
+                ['Orders', 'orders.index', $finance],
+                ['Finance', 'finance.index', $finance],
+                ['Products', 'products.index', $publication],
+                ['Payments', 'payments.settings', $publication],
+                ['Releases', 'games.index', $publication],
+                ['Operations', 'discord.settings', $publication],
+                ['Activity', 'notifications.admin', $publication],
+            ];
+            foreach ($modules as [$label, $routeName, $allowed]) {
+                if ($allowed) {
+                    $links[] = ['type' => 2, 'style' => 5, 'label' => $label, 'url' => route($routeName)];
                 }
             }
         }
@@ -118,7 +176,7 @@ class DiscordAccountCommands
         return ['type' => 4, 'data' => [
             'flags' => 64, 'allowed_mentions' => ['parse' => []],
             'embeds' => [['title' => 'KazuhaDev Staff Workspace', 'description' => $description, 'color' => 0x7C3AED]],
-            'components' => $buttons ? [['type' => 1, 'components' => $buttons]] : [],
+            'components' => array_map(fn (array $row): array => ['type' => 1, 'components' => $row], array_chunk([...$buttons, ...$links], 5)),
         ]];
     }
 
@@ -166,18 +224,20 @@ class DiscordAccountCommands
     private function finance(string $name): string
     {
         $today = now('Asia/Jakarta')->toImmutable();
-        $from = match ($name) {
-            'revenue' => $today->subDays(6),
-            'finance-report' => $today->startOfMonth(),
-            default => $today,
+        [$from, $to] = match ($name) {
+            'revenue' => [$today->subDays(6), $today],
+            'finance-report' => [$today->startOfMonth(), $today],
+            'yesterday' => [$today->subDay(), $today->subDay()],
+            'last-month' => [$today->startOfMonth()->subMonth(), $today->startOfMonth()->subDay()],
+            default => [$today, $today],
         };
-        $report = app(FinanceReportService::class)->report($from->toDateString(), $today->toDateString());
+        $report = app(FinanceReportService::class)->report($from->toDateString(), $to->toDateString());
 
         return 'Gross · Rp'.number_format($report['income'], 0, ',', '.')
             .' · Fees · Rp'.number_format($report['fees'], 0, ',', '.')
             .' · Expenses · Rp'.number_format($report['expenses'], 0, ',', '.')
             .' · Net · Rp'.number_format($report['net'], 0, ',', '.')
-            .' · '.$from->toDateString().' – '.$today->toDateString().' WIB';
+            .' · '.$from->toDateString().' – '.$to->toDateString().' WIB';
     }
 
     private function linked(string $scope, string $discord): ?int

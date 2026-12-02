@@ -4,24 +4,34 @@
     "message": "1577234988255154268",
     "buttons": [
       {
-        "label": "Mulai di sini",
-        "id": "kz:guide"
+        "label": "Get Started",
+        "id": "kz:guide",
+        "style": 1,
+        "emoji": "🧭"
       },
       {
-        "label": "Baca aturan",
-        "id": "kz:rules"
+        "label": "Read the Rules",
+        "id": "kz:rules",
+        "style": 2,
+        "emoji": "📖"
       },
       {
-        "label": "Ajukan keanggotaan",
-        "id": "kz:join"
+        "label": "Apply for Membership",
+        "id": "kz:join",
+        "style": 2,
+        "emoji": "👋"
       },
       {
-        "label": "Tautkan akun",
-        "id": "kz:member:login"
+        "label": "Manage Account Link",
+        "id": "kz:member:login",
+        "style": 2,
+        "emoji": "🔗"
       },
       {
-        "label": "Bantuan",
-        "id": "kz:support"
+        "label": "Open Support",
+        "id": "kz:support",
+        "style": 2,
+        "emoji": "🎫"
       }
     ]
   },
@@ -30,16 +40,22 @@
     "message": "1577234997050343484",
     "buttons": [
       {
-        "label": "Baca aturan",
-        "id": "kz:rules"
+        "label": "Read the Rules",
+        "id": "kz:rules",
+        "style": 1,
+        "emoji": "📖"
       },
       {
-        "label": "Ajukan keanggotaan",
-        "id": "kz:join"
+        "label": "Apply for Membership",
+        "id": "kz:join",
+        "style": 2,
+        "emoji": "👋"
       },
       {
-        "label": "Status pengajuan",
-        "id": "kz:join-status"
+        "label": "Application Status",
+        "id": "kz:join-status",
+        "style": 2,
+        "emoji": "📋"
       }
     ]
   },
@@ -48,20 +64,28 @@
     "message": "1577235007368466443",
     "buttons": [
       {
-        "label": "Panduan server",
-        "id": "kz:guide"
+        "label": "Get Started",
+        "id": "kz:guide",
+        "style": 1,
+        "emoji": "🧭"
       },
       {
-        "label": "Katalog paket",
-        "id": "kz:member:buy"
+        "label": "Browse Packages",
+        "id": "kz:member:buy",
+        "style": 2,
+        "emoji": "🛒"
       },
       {
-        "label": "Dashboard pribadi",
-        "id": "kz:member:open"
+        "label": "Open Dashboard",
+        "id": "kz:member:open",
+        "style": 2,
+        "emoji": "👤"
       },
       {
-        "label": "Buka tiket",
-        "id": "kz:support"
+        "label": "Open Support",
+        "id": "kz:support",
+        "style": 2,
+        "emoji": "🎫"
       }
     ]
   },
@@ -70,12 +94,16 @@
     "message": "1577235002616315995",
     "buttons": [
       {
-        "label": "Kelola publikasi",
-        "id": "kz:staff:publication"
+        "label": "Manage Publications",
+        "id": "kz:staff:publication",
+        "style": 1,
+        "emoji": "📣"
       },
       {
-        "label": "Rilis terkini",
-        "id": "kz:releases"
+        "label": "View Releases",
+        "id": "kz:releases",
+        "style": 2,
+        "emoji": "🚀"
       }
     ]
   },
@@ -84,16 +112,22 @@
     "message": "1577235013634891777",
     "buttons": [
       {
-        "label": "Lihat paket aktif",
-        "id": "kz:member:buy"
+        "label": "Browse Packages",
+        "id": "kz:member:buy",
+        "style": 1,
+        "emoji": "🛒"
       },
       {
-        "label": "Invoice pembelian / Purchase invoices",
-        "id": "kz:member:purchase-orders"
+        "label": "Purchase Invoices",
+        "id": "kz:member:purchase-orders",
+        "style": 2,
+        "emoji": "🧾"
       },
       {
-        "label": "Bantuan pembayaran",
-        "id": "kz:support"
+        "label": "Open Support",
+        "id": "kz:support",
+        "style": 2,
+        "emoji": "🎫"
       }
     ]
   },
@@ -102,20 +136,28 @@
     "message": "1577235020433727509",
     "buttons": [
       {
-        "label": "Pilih paket",
-        "id": "kz:member:buy"
+        "label": "Browse Packages",
+        "id": "kz:member:buy",
+        "style": 1,
+        "emoji": "🛒"
       },
       {
-        "label": "Invoice pembelian / Purchase invoices",
-        "id": "kz:member:purchase-orders"
+        "label": "Purchase Invoices",
+        "id": "kz:member:purchase-orders",
+        "style": 2,
+        "emoji": "🧾"
       },
       {
-        "label": "FAQ pembelian",
-        "id": "kz:faq"
+        "label": "Help Center",
+        "id": "kz:faq",
+        "style": 2,
+        "emoji": "📚"
       },
       {
-        "label": "Buka tiket",
-        "id": "kz:support"
+        "label": "Open Support",
+        "id": "kz:support",
+        "style": 2,
+        "emoji": "🎫"
       }
     ]
   },
@@ -124,12 +166,16 @@
     "message": "1577235024523038731",
     "buttons": [
       {
-        "label": "Lihat katalog aktif",
-        "id": "kz:member:buy"
+        "label": "Browse Packages",
+        "id": "kz:member:buy",
+        "style": 1,
+        "emoji": "🛒"
       },
       {
-        "label": "Kelola publikasi",
-        "id": "kz:staff:publication"
+        "label": "Manage Publications",
+        "id": "kz:staff:publication",
+        "style": 2,
+        "emoji": "📣"
       }
     ]
   },
@@ -138,35 +184,40 @@
     "message": "1577235029132578848",
     "buttons": [
       {
-        "label": "Buka dashboard / Open dashboard",
+        "label": "Open Dashboard",
         "id": "kz:member:open",
         "style": 1,
         "emoji": "👤"
       },
       {
-        "label": "Kelola tautan / Manage link",
+        "label": "Manage Account Link",
         "id": "kz:member:login",
-        "emoji": "🔗"
+        "emoji": "🔗",
+        "style": 2
       },
       {
-        "label": "Lisensi saya",
+        "label": "My License",
         "id": "kz:member:license",
-        "emoji": "🔑"
+        "emoji": "🔑",
+        "style": 2
       },
       {
-        "label": "Invoice perpanjangan",
+        "label": "Renewal Invoices",
         "id": "kz:member:orders",
-        "emoji": "🧾"
+        "emoji": "🧾",
+        "style": 2
       },
       {
-        "label": "Perpanjang lisensi / Renew",
+        "label": "Renew License",
         "id": "kz:member:renew",
         "style": 3,
         "emoji": "🔄"
       },
       {
-        "label": "Hubungi support",
-        "id": "kz:support"
+        "label": "Open Support",
+        "id": "kz:support",
+        "style": 2,
+        "emoji": "🎫"
       }
     ]
   },
@@ -175,15 +226,16 @@
     "message": "1577235034103091201",
     "buttons": [
       {
-        "label": "Verifikasi license key / Verify key",
+        "label": "Verify License Key",
         "id": "kz:member:login",
         "style": 1,
         "emoji": "🔑"
       },
       {
-        "label": "Cek akun tertaut / Check link",
+        "label": "Check Account Link",
         "id": "kz:member:open",
-        "emoji": "🔗"
+        "emoji": "🔗",
+        "style": 2
       }
     ]
   },
@@ -192,15 +244,16 @@
     "message": "1577281987872555040",
     "buttons": [
       {
-        "label": "Pilih paket / Browse plans",
+        "label": "Browse Packages",
         "id": "kz:member:buy",
         "style": 1,
         "emoji": "🛒"
       },
       {
-        "label": "Invoice pembelian / Purchase invoices",
+        "label": "Purchase Invoices",
         "id": "kz:member:purchase-orders",
-        "emoji": "🧾"
+        "emoji": "🧾",
+        "style": 2
       }
     ]
   },
@@ -209,12 +262,16 @@
     "message": "1577235042663399558",
     "buttons": [
       {
-        "label": "Lihat versi rilis",
-        "id": "kz:releases"
+        "label": "View Releases",
+        "id": "kz:releases",
+        "style": 1,
+        "emoji": "🚀"
       },
       {
-        "label": "Kelola publikasi",
-        "id": "kz:staff:publication"
+        "label": "Manage Publications",
+        "id": "kz:staff:publication",
+        "style": 2,
+        "emoji": "📣"
       }
     ]
   },
@@ -223,12 +280,16 @@
     "message": "1577235049173225592",
     "buttons": [
       {
-        "label": "Cek status sekarang",
-        "id": "kz:health"
+        "label": "Check Service Health",
+        "id": "kz:health",
+        "style": 1,
+        "emoji": "📡"
       },
       {
-        "label": "Ajukan laporan gangguan",
-        "id": "kz:support"
+        "label": "Open Support",
+        "id": "kz:support",
+        "style": 2,
+        "emoji": "🎫"
       }
     ]
   },
@@ -237,8 +298,10 @@
     "message": "1577235054642331649",
     "buttons": [
       {
-        "label": "Lihat rilis terbaru",
-        "id": "kz:releases"
+        "label": "View Releases",
+        "id": "kz:releases",
+        "style": 1,
+        "emoji": "🚀"
       }
     ]
   },
@@ -247,12 +310,16 @@
     "message": "1577235059272847381",
     "buttons": [
       {
-        "label": "Buka tiket privat",
-        "id": "kz:support"
+        "label": "Open Support",
+        "id": "kz:support",
+        "style": 1,
+        "emoji": "🎫"
       },
       {
-        "label": "Baca FAQ",
-        "id": "kz:faq"
+        "label": "Help Center",
+        "id": "kz:faq",
+        "style": 2,
+        "emoji": "📚"
       }
     ]
   },
@@ -261,12 +328,16 @@
     "message": "1577235063920140329",
     "buttons": [
       {
-        "label": "Pilih topik FAQ",
-        "id": "kz:faq"
+        "label": "Help Center",
+        "id": "kz:faq",
+        "style": 1,
+        "emoji": "📚"
       },
       {
-        "label": "Buka tiket",
-        "id": "kz:support"
+        "label": "Open Support",
+        "id": "kz:support",
+        "style": 2,
+        "emoji": "🎫"
       }
     ]
   },
@@ -275,16 +346,22 @@
     "message": "1577235067997126759",
     "buttons": [
       {
-        "label": "Pilih topik bantuan",
-        "id": "kz:faq"
+        "label": "Help Center",
+        "id": "kz:faq",
+        "style": 1,
+        "emoji": "📚"
       },
       {
-        "label": "Cek koneksi",
-        "id": "kz:health"
+        "label": "Check Service Health",
+        "id": "kz:health",
+        "style": 2,
+        "emoji": "📡"
       },
       {
-        "label": "Laporkan masalah",
-        "id": "kz:support"
+        "label": "Open Support",
+        "id": "kz:support",
+        "style": 2,
+        "emoji": "🎫"
       }
     ]
   },
@@ -293,12 +370,16 @@
     "message": "1577235071574867982",
     "buttons": [
       {
-        "label": "Ringkasan finance",
-        "id": "kz:staff:finance"
+        "label": "Finance Overview",
+        "id": "kz:staff:finance",
+        "style": 1,
+        "emoji": "📈"
       },
       {
-        "label": "Ringkasan order",
-        "id": "kz:staff:orders"
+        "label": "Order Management",
+        "id": "kz:staff:orders",
+        "style": 2,
+        "emoji": "📦"
       }
     ]
   },
@@ -307,12 +388,16 @@
     "message": "1577235075773505690",
     "buttons": [
       {
-        "label": "Ringkasan order",
-        "id": "kz:staff:orders"
+        "label": "Order Management",
+        "id": "kz:staff:orders",
+        "style": 1,
+        "emoji": "📦"
       },
       {
-        "label": "Status pengiriman",
-        "id": "kz:staff:delivery"
+        "label": "Delivery Status",
+        "id": "kz:staff:delivery",
+        "style": 2,
+        "emoji": "📬"
       }
     ]
   },
@@ -321,12 +406,16 @@
     "message": "1577235079749443617",
     "buttons": [
       {
-        "label": "Ringkasan order",
-        "id": "kz:staff:orders"
+        "label": "Order Management",
+        "id": "kz:staff:orders",
+        "style": 1,
+        "emoji": "📦"
       },
       {
-        "label": "Status pengiriman",
-        "id": "kz:staff:delivery"
+        "label": "Delivery Status",
+        "id": "kz:staff:delivery",
+        "style": 2,
+        "emoji": "📬"
       }
     ]
   },
@@ -335,8 +424,10 @@
     "message": "1577235083708866621",
     "buttons": [
       {
-        "label": "Ringkasan finance",
-        "id": "kz:staff:finance"
+        "label": "Finance Overview",
+        "id": "kz:staff:finance",
+        "style": 1,
+        "emoji": "📈"
       }
     ]
   },
@@ -345,12 +436,16 @@
     "message": "1577235089287553056",
     "buttons": [
       {
-        "label": "Lihat katalog aktif",
-        "id": "kz:member:buy"
+        "label": "Browse Packages",
+        "id": "kz:member:buy",
+        "style": 1,
+        "emoji": "🛒"
       },
       {
-        "label": "Status pengiriman",
-        "id": "kz:staff:delivery"
+        "label": "Delivery Status",
+        "id": "kz:staff:delivery",
+        "style": 2,
+        "emoji": "📬"
       }
     ]
   },
@@ -359,8 +454,10 @@
     "message": "1577235094580494367",
     "buttons": [
       {
-        "label": "Status pengiriman",
-        "id": "kz:staff:delivery"
+        "label": "Delivery Status",
+        "id": "kz:staff:delivery",
+        "style": 1,
+        "emoji": "📬"
       }
     ]
   },
@@ -369,8 +466,10 @@
     "message": "1577235098401505287",
     "buttons": [
       {
-        "label": "Ringkasan lisensi",
-        "id": "kz:staff:licenses"
+        "label": "License Management",
+        "id": "kz:staff:licenses",
+        "style": 1,
+        "emoji": "🔐"
       }
     ]
   },
@@ -379,8 +478,10 @@
     "message": "1577235102843281510",
     "buttons": [
       {
-        "label": "Ringkasan lisensi",
-        "id": "kz:staff:licenses"
+        "label": "License Management",
+        "id": "kz:staff:licenses",
+        "style": 1,
+        "emoji": "🔐"
       }
     ]
   },
@@ -389,8 +490,10 @@
     "message": "1577235106668478586",
     "buttons": [
       {
-        "label": "Ringkasan lisensi",
-        "id": "kz:staff:licenses"
+        "label": "License Management",
+        "id": "kz:staff:licenses",
+        "style": 1,
+        "emoji": "🔐"
       }
     ]
   },
@@ -399,8 +502,10 @@
     "message": "1577235110409932883",
     "buttons": [
       {
-        "label": "Ringkasan lisensi",
-        "id": "kz:staff:licenses"
+        "label": "License Management",
+        "id": "kz:staff:licenses",
+        "style": 1,
+        "emoji": "🔐"
       }
     ]
   },
@@ -409,8 +514,10 @@
     "message": "1577235114415357953",
     "buttons": [
       {
-        "label": "Ringkasan lisensi",
-        "id": "kz:staff:licenses"
+        "label": "License Management",
+        "id": "kz:staff:licenses",
+        "style": 1,
+        "emoji": "🔐"
       }
     ]
   },
@@ -419,8 +526,10 @@
     "message": "1577235118307807244",
     "buttons": [
       {
-        "label": "Cek aplikasi dan database",
-        "id": "kz:health"
+        "label": "Check Service Health",
+        "id": "kz:health",
+        "style": 1,
+        "emoji": "📡"
       }
     ]
   },
@@ -429,8 +538,10 @@
     "message": "1577235148041101343",
     "buttons": [
       {
-        "label": "Buka panel staf",
-        "id": "kz:staff:home"
+        "label": "Open Staff Console",
+        "id": "kz:staff:home",
+        "style": 1,
+        "emoji": "🛡️"
       }
     ]
   },
@@ -439,8 +550,10 @@
     "message": "1577235151845462121",
     "buttons": [
       {
-        "label": "Buka panel staf",
-        "id": "kz:staff:home"
+        "label": "Open Staff Console",
+        "id": "kz:staff:home",
+        "style": 1,
+        "emoji": "🛡️"
       }
     ]
   },
@@ -449,8 +562,10 @@
     "message": "1577235155259625556",
     "buttons": [
       {
-        "label": "Lihat antrean tiket",
-        "id": "kz:staff:support"
+        "label": "Open Support Queue",
+        "id": "kz:staff:support",
+        "style": 1,
+        "emoji": "🎧"
       }
     ]
   },
@@ -459,8 +574,10 @@
     "message": "1577235159655129191",
     "buttons": [
       {
-        "label": "Lihat antrean tiket",
-        "id": "kz:staff:support"
+        "label": "Open Support Queue",
+        "id": "kz:staff:support",
+        "style": 1,
+        "emoji": "🎧"
       }
     ]
   },
@@ -469,8 +586,10 @@
     "message": "1577235167393620070",
     "buttons": [
       {
-        "label": "Buka panel staf",
-        "id": "kz:staff:home"
+        "label": "Open Staff Console",
+        "id": "kz:staff:home",
+        "style": 1,
+        "emoji": "🛡️"
       }
     ]
   },
@@ -479,8 +598,10 @@
     "message": "1577235174494572586",
     "buttons": [
       {
-        "label": "Buka panel staf",
-        "id": "kz:staff:home"
+        "label": "Open Staff Console",
+        "id": "kz:staff:home",
+        "style": 1,
+        "emoji": "🛡️"
       }
     ]
   }

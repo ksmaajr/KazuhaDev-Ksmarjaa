@@ -4,6 +4,7 @@ use App\Services\DiscordChannelPanels;
 use App\Services\DiscordCustomerRoleSync;
 use App\Services\DiscordJoinService;
 use App\Services\DiscordOperationsDelivery;
+use App\Services\DiscordPublicOrderDelivery;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,6 +16,20 @@ Artisan::command('inspire', function () {
 Schedule::command('invoices:prune')->everyMinute()->withoutOverlapping();
 
 Schedule::command('discord:deliver-payments')->everyMinute()->withoutOverlapping();
+
+Artisan::command('discord:deliver-public-orders', function (DiscordPublicOrderDelivery $delivery): int {
+    try {
+        $this->info('Public order notices delivered: '.$delivery->run());
+    } catch (RuntimeException $error) {
+        $this->error($error->getMessage());
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Publish anonymous verified production order notices');
+
+Schedule::command('discord:deliver-public-orders')->everyMinute()->withoutOverlapping();
 
 Artisan::command('discord:sync-join-roles', function (DiscordJoinService $join): int {
     try {
@@ -42,7 +57,7 @@ Artisan::command('discord:auto-approve-members', function (DiscordJoinService $j
     return 0;
 })->purpose('Grant Community Member to members who have passed screening');
 
-Schedule::command('discord:auto-approve-members')->everyMinute()->withoutOverlapping();
+Schedule::command('discord:auto-approve-members')->everyTenSeconds()->withoutOverlapping();
 
 Artisan::command('discord:publish-panels {--channel=} {--apply}', function (DiscordChannelPanels $panels): int {
     $channel = $this->option('channel');

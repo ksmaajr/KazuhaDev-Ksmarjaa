@@ -12,17 +12,17 @@ use RuntimeException;
 class DiscordJoinService
 {
     public const STATUSES = [
-        'pending' => 'Menunggu review / Pending review',
-        'revision' => 'Revisi diminta / Revision requested',
-        'approved' => 'Disetujui / Approved',
-        'rejected' => 'Ditolak / Rejected',
+        'pending' => 'Pending review',
+        'revision' => 'Revision requested',
+        'approved' => 'Approved',
+        'rejected' => 'Rejected',
     ];
 
     private const QUESTIONS = [
-        'language' => ['Bahasa / Language (ID or EN)', 2, 2, 1],
-        'motivation' => ['Tujuan bergabung / Why join?', 20, 500, 2],
-        'contribution' => ['Minat dan kontribusi / Interests', 10, 400, 2],
-        'rules' => ['Sudah membaca aturan? / Read rules?', 3, 6, 1],
+        'language' => ['Language (ID or EN)', 2, 2, 1],
+        'motivation' => ['Why would you like to join?', 20, 500, 2],
+        'contribution' => ['Interests and contributions', 10, 400, 2],
+        'rules' => ['Have you read the rules?', 3, 6, 1],
     ];
 
     public function __construct(private readonly DiscordBotService $bot) {}
@@ -36,14 +36,18 @@ class DiscordJoinService
     {
         $application = DB::table('discord_join_applications')->where('discord_user_id', $user)->first();
         if (! $application) {
-            return 'Belum ada aplikasi / No application. Gunakan /join.';
+            if (config('discord.auto_approve_members')) {
+                return 'Complete Discord screening if prompted. The Community Member role is assigned automatically.';
+            }
+
+            return 'No application found. Use /join to get started.';
         }
 
         $status = self::STATUSES[$application->status];
         if ($application->status === 'approved') {
             $status .= $application->role_sync === 'granted'
-                ? ' · Community Member aktif / active.'
-                : ' · Role menunggu sinkronisasi / Role sync pending.';
+                ? ' · Community Member active.'
+                : ' · Role assignment pending.';
         }
 
         return $status;
@@ -51,8 +55,12 @@ class DiscordJoinService
 
     public function modal(string $user): array
     {
+        if (config('discord.auto_approve_members')) {
+            return $this->reply('Welcome! Complete Discord screening if prompted. Community Member is assigned automatically once screening is complete.');
+        }
+
         if (! $this->enabled()) {
-            return $this->reply('Pendaftaran sedang ditutup / Applications are closed.');
+            return $this->reply('Applications are closed.');
         }
 
         $existing = DB::table('discord_join_applications')->where('discord_user_id', $user)->first();
@@ -66,9 +74,9 @@ class DiscordJoinService
                 'type' => 4, 'custom_id' => $id, 'style' => $style, 'min_length' => $min,
                 'max_length' => $max, 'required' => true,
                 'placeholder' => match ($id) {
-                    'rules' => 'YES / SETUJU',
+                    'rules' => 'YES',
                     'language' => 'ID / EN',
-                    default => 'Tanpa data pribadi / No personal data',
+                    default => 'Do not include personal information',
                 },
             ]];
         }
@@ -79,7 +87,7 @@ class DiscordJoinService
     public function submit(string $user, string $interaction, array $components): array
     {
         if (! $this->enabled() || ! DiscordSettings::snowflake($interaction)) {
-            return $this->reply('Pendaftaran sedang ditutup / Applications are closed.');
+            return $this->reply('Applications are closed.');
         }
 
         $answers = [];
@@ -97,7 +105,7 @@ class DiscordJoinService
         $contribution = $answers['contribution'] ?? '';
         if (! in_array($language, ['id', 'en'], true) || ! in_array(strtolower($answers['rules'] ?? ''), ['yes', 'setuju'], true)
             || mb_strlen($motivation) < 20 || mb_strlen($motivation) > 500 || mb_strlen($contribution) < 10 || mb_strlen($contribution) > 400) {
-            return $this->reply('Periksa jawaban dan persetujuan aturan, lalu jalankan /join lagi. / Check answers and rule acceptance, then run /join again.');
+            return $this->reply('Check your answers and confirm the rules, then run /join again.');
         }
 
         try {
@@ -129,7 +137,7 @@ class DiscordJoinService
         }
 
         return $this->reply($saved
-            ? 'Aplikasi diterima. Cek /join-status. / Application received. Check /join-status.'
+            ? 'Application received. Check /join-status.'
             : $this->status($user));
     }
 
