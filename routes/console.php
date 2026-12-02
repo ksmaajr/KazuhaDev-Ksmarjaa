@@ -1,10 +1,12 @@
 <?php
 
+use App\Models\LicenseEvent;
 use App\Services\DiscordChannelPanels;
 use App\Services\DiscordCustomerRoleSync;
 use App\Services\DiscordJoinService;
 use App\Services\DiscordOperationsDelivery;
 use App\Services\DiscordPublicOrderDelivery;
+use App\Services\DiscordToolUpdateDelivery;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -30,6 +32,33 @@ Artisan::command('discord:deliver-public-orders', function (DiscordPublicOrderDe
 })->purpose('Publish anonymous verified production order notices');
 
 Schedule::command('discord:deliver-public-orders')->everyMinute()->withoutOverlapping();
+
+Artisan::command('discord:deliver-tool-updates', function (DiscordToolUpdateDelivery $delivery): int {
+    try {
+        $this->info('Discord tool updates delivered: '.$delivery->run());
+    } catch (RuntimeException $error) {
+        $this->error($error->getMessage());
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Deliver committed tool releases and maintenance announcements');
+
+Schedule::command('discord:deliver-tool-updates')->everyMinute()->withoutOverlapping();
+
+Artisan::command('discord:record-deployment {commit}', function (): int {
+    $commit = $this->argument('commit');
+    if (! is_string($commit) || ! preg_match('/\A[a-f0-9]{7,40}\z/i', $commit)) {
+        $this->error('Use a valid Git commit identifier.');
+
+        return 1;
+    }
+    LicenseEvent::create(['action' => 'deployment_completed', 'metadata' => ['commit' => strtolower($commit)]]);
+    $this->info('Deployment recorded.');
+
+    return 0;
+})->purpose('Record a successful deployment from a trusted VPS deployment script');
 
 Artisan::command('discord:sync-join-roles', function (DiscordJoinService $join): int {
     try {

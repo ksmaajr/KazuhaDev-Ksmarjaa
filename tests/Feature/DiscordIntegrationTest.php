@@ -180,7 +180,7 @@ class DiscordIntegrationTest extends TestCase
         config(['discord.public_key' => bin2hex(sodium_crypto_sign_publickey($keys))]);
         $secret = sodium_crypto_sign_secretkey($keys);
         $definitions = app(DiscordChannelPanels::class)->definitions();
-        $this->assertCount(34, $definitions);
+        $this->assertCount(41, $definitions);
         Setting::create(['name' => 'discord_join_enabled', 'value' => '1']);
         Setting::create(['name' => 'discord_tickets_enabled', 'value' => '1']);
         foreach ($definitions as $panel) {

@@ -7,6 +7,7 @@ use App\Services\DiscordBotService;
 use App\Services\DiscordJoinService;
 use App\Services\DiscordMemberDashboard;
 use App\Services\DiscordPanelActions;
+use App\Services\DiscordSystemPanels;
 use App\Services\DiscordTicketService;
 use App\Support\DiscordSettings;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\Http;
 
 class DiscordInteractionController extends Controller
 {
-    public function __invoke(Request $request, DiscordJoinService $join, DiscordAccountCommands $accounts, DiscordTicketService $tickets, DiscordMemberDashboard $dashboard, DiscordPanelActions $panels): JsonResponse
+    public function __invoke(Request $request, DiscordJoinService $join, DiscordAccountCommands $accounts, DiscordTicketService $tickets, DiscordMemberDashboard $dashboard, DiscordPanelActions $panels, DiscordSystemPanels $system): JsonResponse
     {
         $body = $request->getContent();
         abort_if(strlen($body) > 65536, 413);
@@ -46,6 +47,11 @@ class DiscordInteractionController extends Controller
 
         if ($interaction['type'] === 3) {
             $action = data_get($interaction, 'data.custom_id');
+            if (is_string($action) && str_starts_with($action, 'kz:ops:') && isset(DiscordSystemPanels::SCREENS[$screen = substr($action, 7)])) {
+                $roles = data_get($interaction, 'member.roles');
+
+                return $this->staffCard(fn (): array => $system->respond($screen, $user, is_array($roles) ? $roles : []), $interaction);
+            }
             if ($action === 'kz:ticket:mine' || $action === 'kz:support') {
                 return $this->safely(fn () => response()->json($this->updatePrivateCard(
                     $action === 'kz:ticket:mine' ? $tickets->myTickets($user) : $tickets->panel(), $interaction
@@ -202,7 +208,12 @@ class DiscordInteractionController extends Controller
     private function staffResponse(DiscordAccountCommands $accounts, string $screen, string $user, array $interaction): JsonResponse
     {
         $roles = data_get($interaction, 'member.roles');
-        $render = fn (): array => $accounts->staffPanel($screen, $user, is_array($roles) ? $roles : []);
+
+        return $this->staffCard(fn (): array => $accounts->staffPanel($screen, $user, is_array($roles) ? $roles : []), $interaction);
+    }
+
+    private function staffCard(\Closure $render, array $interaction): JsonResponse
+    {
         $token = $interaction['token'] ?? null;
         if (! is_string($token) || ! preg_match('/\A[A-Za-z0-9._-]{10,512}\z/', $token)) {
             return $this->safely(fn () => response()->json($this->updatePrivateCard($render(), $interaction)));

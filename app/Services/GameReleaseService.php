@@ -19,6 +19,7 @@ class GameReleaseService
             $result = DB::transaction(function () use ($game, $data, $actorId, $ip, &$newPaths, &$oldPaths): Game {
                 $locked = $game ? Game::whereKey($game->id)->lockForUpdate()->firstOrFail() : new Game;
                 $locked->fill(collect($data)->only(['name', 'release_version'])->all());
+                $announceRelease = filled($locked->release_version) && $locked->isDirty('release_version');
                 if (! $game) {
                     $locked->code = $data['code'];
                 }
@@ -98,6 +99,12 @@ class GameReleaseService
                 $locked->dll_variants = $variants;
                 $locked->save();
                 LicenseEvent::create(['user_id' => $actorId, 'action' => $game ? 'game_updated' : 'game_created', 'ip_address' => $ip, 'metadata' => ['game_id' => $locked->id, 'game_name' => $locked->name, 'game_code' => $locked->code, 'release_version' => $locked->release_version, 'injector_sha256' => $locked->injector_sha256, 'dll_sha256' => $locked->dll_sha256, 'dll_variants' => collect($variants)->map(fn (array $variant): array => ['code' => $variant['code'], 'name' => $variant['name'], 'sha256' => $variant['sha256'], 'size' => $variant['size']])->values()->all()]]);
+                if ($announceRelease) {
+                    LicenseEvent::create(['user_id' => $actorId, 'action' => 'discord_tool_update', 'metadata' => [
+                        'type' => 'release', 'game_id' => $locked->id, 'game' => $locked->name, 'version' => $locked->release_version,
+                        'title' => 'New version available', 'details' => 'Check the member portal for the latest version and availability.',
+                    ]]);
+                }
 
                 return $locked;
             });

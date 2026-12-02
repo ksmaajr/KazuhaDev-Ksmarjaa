@@ -422,3 +422,45 @@ window.addEventListener('resize', () => {
     const dialog = document.querySelector('#member-renew-dialog[open]');
     if (dialog) updateRenewalControls(dialog);
 });
+
+function updateToolsPreview(form) {
+    const game = form.elements.game_id.selectedOptions[0];
+    const version = form.elements.version.value.trim();
+    const type = form.elements.type.value;
+    const types = {maintenance: 'Maintenance', release: 'New Release', restored: 'Service Restored'};
+    const panel = form.querySelector('.discord-ops-card');
+    panel.dataset.kind = type;
+    form.querySelector('[data-tools-kind]').textContent = types[type];
+    form.querySelector('[data-tools-destination]').textContent = type === 'release' ? '#latest-releases' : '#service-status';
+    form.querySelector('[data-tools-title]').textContent = form.elements.title.value.trim() || 'Update title';
+    form.querySelector('[data-tools-identity]').textContent = game.text + ' · ' + (version || 'Version pending');
+    const details = form.elements.details.value.trim() || 'Your update details appear here.';
+    const impact = form.elements.impact.value.trim();
+    form.querySelector('[data-tools-details]').textContent = impact ? details + '\n\nExpected impact: ' + impact : details;
+    const window = [form.elements.starts_at.value, form.elements.ends_at.value].filter(Boolean);
+    form.querySelector('[data-tools-window]').textContent = window.length ? window.join(' → ').replaceAll('T', ' ') + ' WIB' : '';
+}
+
+function updateToolsVersions(form) {
+    const game = form.elements.game_id.selectedOptions[0];
+    const versions = new Set([game.dataset.version, ...JSON.parse(game.dataset.versions)]);
+    form.querySelector('#tools-versions').replaceChildren(...[...versions].filter(Boolean).map(version => {
+        const option = document.createElement('option');
+        option.value = version;
+        return option;
+    }));
+}
+
+document.addEventListener('input', event => {
+    const form = event.target.closest('[data-tools-update]');
+    if (!form) return;
+    if (event.target === form.elements.game_id) {
+        form.elements.version.value = event.target.selectedOptions[0].dataset.version || '';
+        updateToolsVersions(form);
+    }
+    updateToolsPreview(form);
+});
+document.querySelectorAll('[data-tools-update]').forEach(form => {
+    updateToolsVersions(form);
+    updateToolsPreview(form);
+});

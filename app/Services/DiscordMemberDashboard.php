@@ -282,6 +282,9 @@ class DiscordMemberDashboard
             $actions[] = $this->button('Cancel Invoice', 'cancel:'.$order->id, 4);
         }
         $rows[] = ['type' => 1, 'components' => $actions];
+        if ($order->purpose === 'purchase' && $order->status === 'paid' && $order->gateway_mode !== 'sandbox') {
+            $rows[] = $this->link('Leave a Review (Optional)', 'https://discord.com/channels/'.config('discord.guild_id').'/'.config('discord.review_channel_id'));
+        }
         $expires = $order->gateway_expires_at?->setTimezone('Asia/Jakarta')->format('d M Y H:i');
 
         return $this->panel('Invoice **'.$order->number.'** · Rp '.number_format($order->amount, 0, ',', '.')

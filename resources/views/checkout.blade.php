@@ -58,6 +58,12 @@
             <section class="invoice-payment" aria-label="Pembayaran invoice"><h2 class="invoice-section-title"><span><x-icon name="wallet" size="18"/></span>{{ $isPaid?'Hasil pembayaran':'Metode & pembayaran' }}</h2>
                 <div class="invoice-total-card"><div class="studio-total-kicker">KAZUHADEV <span> / </span> INVOICE</div><span><x-icon name="wallet" size="14"/> {{ $isPaid?'Total pembayaran':'Total invoice' }}</span><strong><small>Rp</small> {{ number_format($order->amount,0,',','.') }}</strong><div><x-icon :name="$isPaid ? 'check' : 'clock'" size="13"/><span>{{ $isPaid ? ($order->gateway_mode==='sandbox'?'Terkonfirmasi · simulasi':'Lunas · terverifikasi') : ($isCancelled?'Pesanan dibatalkan':'Belum dibayar') }}</span></div></div>
                 @if($isPaid && $order->issuedLicense)
+                    @if($order->purpose === 'purchase' && $order->gateway_mode !== 'sandbox')
+                        <div class="invoice-notice">
+                            <div><strong>How was your purchase?</strong><p>Leaving a review is optional and does not affect your license or account linking.</p>
+                            <a class="btn secondary compact" href="https://discord.com/channels/{{ config('discord.guild_id') }}/{{ config('discord.review_channel_id') }}">Leave a Review</a></div>
+                        </div>
+                    @endif
                     @if($order->purpose === 'purchase' && $order->guest_token_hash && !$order->issuedLicense->revoked_at)
                         <form method="post" action="{{ route('checkout.discord', $order->number) }}">
                             @csrf

@@ -530,6 +530,12 @@
         "id": "kz:health",
         "style": 1,
         "emoji": "📡"
+      },
+      {
+        "label": "Check System Status",
+        "id": "kz:ops:system",
+        "style": 2,
+        "emoji": "🖥️"
       }
     ]
   },
@@ -578,6 +584,12 @@
         "id": "kz:staff:support",
         "style": 1,
         "emoji": "🎧"
+      },
+      {
+        "label": "View Ticket Activity",
+        "id": "kz:ops:ticket-log",
+        "style": 2,
+        "emoji": "🎫"
       }
     ]
   },
@@ -600,6 +612,96 @@
       {
         "label": "Open Staff Console",
         "id": "kz:staff:home",
+        "style": 1,
+        "emoji": "🛡️"
+      },
+      {
+        "label": "View Administration Audit",
+        "id": "kz:ops:audit",
+        "style": 2,
+        "emoji": "📋"
+      }
+    ]
+  },
+  "api-monitoring": {
+    "channel": "1577234943312920696",
+    "message": "1577235121956851804",
+    "buttons": [
+      {
+        "label": "Check Application Health",
+        "id": "kz:ops:api",
+        "style": 1,
+        "emoji": "🔌"
+      }
+    ]
+  },
+  "server-health": {
+    "channel": "1577234945498284172",
+    "message": "1577235125794508947",
+    "buttons": [
+      {
+        "label": "Check Server Health",
+        "id": "kz:ops:health",
+        "style": 1,
+        "emoji": "📡"
+      }
+    ]
+  },
+  "deployment-logs": {
+    "channel": "1577234947830452255",
+    "message": "1577235130299449406",
+    "buttons": [
+      {
+        "label": "View Deployments",
+        "id": "kz:ops:deployments",
+        "style": 1,
+        "emoji": "🚀"
+      }
+    ]
+  },
+  "security-alerts": {
+    "channel": "1577234959545143388",
+    "message": "1577235134267007047",
+    "buttons": [
+      {
+        "label": "View Security Activity",
+        "id": "kz:ops:security",
+        "style": 1,
+        "emoji": "🛡️"
+      }
+    ]
+  },
+  "error-monitoring": {
+    "channel": "1577234961776386192",
+    "message": "1577235140630024223",
+    "buttons": [
+      {
+        "label": "View Delivery Errors",
+        "id": "kz:ops:errors",
+        "style": 1,
+        "emoji": "⚠️"
+      }
+    ]
+  },
+  "webhook-testing": {
+    "channel": "1577234963919540324",
+    "message": "1577235144169758721",
+    "buttons": [
+      {
+        "label": "View Webhook Diagnostics",
+        "id": "kz:ops:webhooks",
+        "style": 1,
+        "emoji": "🧪"
+      }
+    ]
+  },
+  "moderation-logs": {
+    "channel": "1577234978276901007",
+    "message": "1577235163731988512",
+    "buttons": [
+      {
+        "label": "View Moderation Activity",
+        "id": "kz:ops:moderation",
         "style": 1,
         "emoji": "🛡️"
       }

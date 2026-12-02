@@ -1,9 +1,12 @@
 <?php
 
+$publicOrderActivation = rtrim((string) env('APP_URL'), '/') === 'https://ros.kazuhadev.com';
+
 return [
+    'review_channel_id' => '1577234881304461394',
     'public_orders' => [
-        'channel_id' => env('DISCORD_PUBLIC_ORDER_CHANNEL_ID'),
-        'since' => env('DISCORD_PUBLIC_ORDER_SINCE'),
+        'channel_id' => env('DISCORD_PUBLIC_ORDER_CHANNEL_ID', $publicOrderActivation ? '1577683030338703551' : null),
+        'since' => env('DISCORD_PUBLIC_ORDER_SINCE', $publicOrderActivation ? '2026-12-02 13:49:07' : null),
     ],
     'operations_since' => env('DISCORD_OPERATIONS_SINCE'),
     'operations_channels' => [
@@ -15,7 +18,7 @@ return [
         'product-events' => ['1577234920508620800', 'finance'],
         'finance-reports' => ['1577234918436769853', 'finance'],
         'order-events' => ['1577234915353956444', 'finance'],
-        'admin-activity' => ['1577234980533178407', 'administration'],
+        'admin-activity' => ['1577234980533178408', 'administration'],
     ],
     'customer_role_sync' => env('DISCORD_CUSTOMER_ROLE_SYNC', true),
     'auto_approve_members' => env('DISCORD_AUTO_APPROVE_MEMBERS', true),
@@ -39,6 +42,8 @@ return [
         'staff_roles' => ['1577234340805476364', '1577234338926436472', '1577234330516987934', '1577234326268022915'],
     ],
     'staff_roles' => [
+        'system' => ['1577234335025602701', '1577234332614139934', '1577234336883671185'],
+        'moderation' => ['1577234328465707148', '1577234340805476364', '1577234338926436472', '1577234330516987934'],
         'finance' => ['1577234340805476364', '1577234338926436472', '1577234324443504815'],
         'administration' => ['1577234340805476364', '1577234338926436472'],
         'licenses' => ['1577234340805476364', '1577234338926436472', '1577234330516987934', '1577234326268022915', '1577234336883671185'],
