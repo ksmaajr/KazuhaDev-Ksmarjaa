@@ -149,16 +149,25 @@ class DiscordIntegrationTest extends TestCase
                 'verified_at' => now(), 'paid_at' => now(), 'issued_license_id' => $license->id, 'member_name' => 'PRIVATE-BUYER',
             ]);
             LicenseEvent::create(['action' => 'order_paid', 'metadata' => ['order_number' => $order->number]]);
+            $open = PurchaseOrder::factory()->create([
+                'purpose' => 'purchase', 'status' => 'pending', 'gateway_mode' => null, 'gateway_status' => null,
+                'member_name' => 'PRIVATE-BUYER',
+            ]);
+            LicenseEvent::create(['action' => 'order_created', 'metadata' => ['order_number' => $open->number, 'mode' => $mode]]);
         }
 
         $delivery = app(DiscordPublicOrderDelivery::class);
-        $this->assertSame(1, $delivery->run());
+        $this->assertSame(2, $delivery->run());
         $this->assertSame(0, $delivery->run());
-        $this->assertDatabaseCount('discord_public_order_deliveries', 2);
+        $this->assertDatabaseCount('discord_public_order_deliveries', 4);
         $this->assertDatabaseCount('discord_deliveries', 0);
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && $request['allowed_mentions'] === ['parse' => []] && ! str_contains($request->body(), 'PRIVATE-BUYER')
             && ! preg_match('/KZ-[0-9]{6}-[A-Z0-9]{8}/', $request->body()));
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && $request['embeds'][0]['title'] === 'Awaiting Payment');
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && $request['embeds'][0]['title'] === 'Payment Verified');
+        $this->artisan('discord:deliver-public-orders', ['--diagnose' => true])
+            ->expectsOutput('Public order feed configuration: enabled')->expectsOutput('order_created: 2')->assertSuccessful();
     }
 
     public function test_admin_can_save_an_encrypted_oauth_secret_without_exposing_it(): void

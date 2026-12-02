@@ -22,7 +22,7 @@ class DiscordPublicOrderDelivery
         }
 
         $events = LicenseEvent::query()->leftJoin('discord_public_order_deliveries as delivery', 'delivery.event_id', '=', 'license_events.id')
-            ->where('license_events.action', 'order_paid')->where('license_events.created_at', '>=', $since)
+            ->whereIn('license_events.action', ['order_created', 'order_paid'])->where('license_events.created_at', '>=', $since)
             ->where(fn ($query) => $query->whereNull('delivery.event_id')->orWhere(fn ($retry) => $retry->where('delivery.status', 'retry')->where('delivery.retry_at', '<=', now())))
             ->orderBy('license_events.id')->limit(12)->get(['license_events.*']);
         if ($events->isEmpty()) {
@@ -44,11 +44,11 @@ class DiscordPublicOrderDelivery
         $sent = 0;
         foreach ($events as $event) {
             $number = $event->metadata['order_number'] ?? null;
-            $order = is_string($number) ? PurchaseOrder::where('number', $number)
-                ->where('gateway_mode', 'production')->where('gateway_status', 'completed')
-                ->where('status', 'paid')->whereNotNull('verified_at')->whereNotNull('paid_at')
-                ->whereNotNull('issued_license_id')->first(['purpose']) : null;
-            if (! $order || ! in_array($order->purpose, ['purchase', 'renewal'], true)) {
+            $pending = $event->action === 'order_created';
+            $order = is_string($number) ? PurchaseOrder::where('number', $number)->first([
+                'purpose', 'status', 'gateway_mode', 'gateway_status', 'verified_at', 'verified_by', 'paid_at', 'issued_license_id',
+            ]) : null;
+            if (! $order || ! in_array($order->purpose, ['purchase', 'renewal'], true) || ! $this->eligible($order, $event, $pending)) {
                 DB::table('discord_public_order_deliveries')->insertOrIgnore(['event_id' => $event->id, 'status' => 'skipped', 'created_at' => now(), 'updated_at' => now()]);
 
                 continue;
@@ -59,9 +59,9 @@ class DiscordPublicOrderDelivery
                 'enforce_nonce' => true,
                 'allowed_mentions' => ['parse' => []],
                 'embeds' => [[
-                    'title' => 'Payment Verified',
+                    'title' => $pending ? 'Awaiting Payment' : 'Payment Verified',
                     'description' => $order->purpose === 'renewal' ? 'License Renewal' : 'New License Purchase',
-                    'color' => 0x22C55E,
+                    'color' => $pending ? 0xF59E0B : 0x22C55E,
                     'footer' => ['text' => 'KazuhaDev · Order Activity'],
                 ]],
             ], publicOrder: true);
@@ -72,5 +72,19 @@ class DiscordPublicOrderDelivery
         }
 
         return $sent;
+    }
+
+    private function eligible(PurchaseOrder $order, LicenseEvent $event, bool $pending): bool
+    {
+        $mode = $order->gateway_mode ?? ($event->metadata['mode'] ?? null);
+        if ($mode !== 'production') {
+            return false;
+        }
+        if ($pending) {
+            return $order->status === 'pending' && in_array($order->gateway_status, [null, 'creating', 'pending'], true);
+        }
+
+        return $order->status === 'paid' && $order->verified_at && $order->paid_at && $order->issued_license_id
+            && ($order->gateway_status === 'completed' || ($order->gateway_mode === null && $order->verified_by));
     }
 }

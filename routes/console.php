@@ -19,7 +19,21 @@ Schedule::command('invoices:prune')->everyMinute()->withoutOverlapping();
 
 Schedule::command('discord:deliver-payments')->everyMinute()->withoutOverlapping();
 
-Artisan::command('discord:deliver-public-orders', function (DiscordPublicOrderDelivery $delivery): int {
+Artisan::command('discord:deliver-public-orders {--diagnose}', function (DiscordPublicOrderDelivery $delivery): int {
+    if ($this->option('diagnose')) {
+        $since = config('discord.public_orders.since');
+        $enabled = filled(config('discord.public_orders.channel_id')) && filled($since);
+        $this->info('Public order feed configuration: '.($enabled ? 'enabled' : 'disabled'));
+        if ($enabled) {
+            $counts = LicenseEvent::query()->whereIn('action', ['order_created', 'order_paid', 'payment_test_completed'])
+                ->where('created_at', '>=', $since)->selectRaw('action, count(*) as total')->groupBy('action')->pluck('total', 'action');
+            foreach (['order_created', 'order_paid', 'payment_test_completed'] as $action) {
+                $this->line($action.': '.($counts[$action] ?? 0));
+            }
+        }
+
+        return 0;
+    }
     try {
         $this->info('Public order notices delivered: '.$delivery->run());
     } catch (RuntimeException $error) {
