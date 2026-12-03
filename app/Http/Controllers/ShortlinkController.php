@@ -34,8 +34,7 @@ class ShortlinkController extends Controller
         $origin = WorkinkService::downloadOrigin($active
             ? ($configuration['download_url'] ?? '')
             : ($packages->first()?->download_url ?? ''));
-        $available = $active ? $origin !== null : $packages->isNotEmpty()
-            && $packages->contains(fn ($package) => WorkinkService::downloadOrigin($package->download_url) !== null);
+        $available = $active ? $origin !== null : $packages->isNotEmpty();
         $request->attributes->set('shortlink_download_origin', $origin);
         $completed = $active ? $session->checkpoints()->whereNotNull('verified_at')->count() : 0;
         $ticket = $active ? $session->ticket : null;
