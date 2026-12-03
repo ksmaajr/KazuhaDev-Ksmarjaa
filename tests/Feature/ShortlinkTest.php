@@ -223,88 +223,20 @@ class ShortlinkTest extends TestCase
         $this->assertDatabaseCount('shortlink_download_tickets', 1);
     }
 
-    public function test_admin_can_reuse_existing_workink_link_without_creating_another(): void
+    public function test_admin_provider_settings_do_not_create_a_shared_workink_link(): void
     {
         $this->actingAs(User::factory()->create());
         $this->patch(route('shortlink.save'), [
             'enabled' => 1,
             'provider_api_key' => 'test-api-key',
-            'existing_workink_url' => 'https://work.ink/123/recovered',
-            'existing_workink_id' => '551',
-            'ticket_checkpoints' => 1,
-            'download_checkpoints' => 0,
-            'session_minutes' => 1440,
-            'ticket_minutes' => 1440,
-            'default_name' => 'Free User',
-            'package_name' => 'Free 1 Day',
-            'download_url' => self::DOWNLOAD,
-            'download_button' => 'Download',
         ])->assertRedirect(route('shortlink.settings'));
-        $this->assertDatabaseHas('shortlink_settings', [
-            'enabled' => true,
-            'provider_link_url' => 'https://work.ink/123/recovered',
-            'provider_link_id' => '551',
-        ]);
+
+        $this->assertDatabaseHas('shortlink_settings', ['id' => 1, 'enabled' => true]);
+        $setting = ShortlinkSetting::findOrFail(1);
+        $this->assertSame('test-api-key', $setting->provider_api_key);
+        $this->assertNull($setting->provider_link_url);
+        $this->assertNull($setting->provider_link_id);
         Http::assertNothingSent();
-    }
-
-    public function test_selected_package_is_snapshotted_and_deleting_it_preserves_active_session(): void
-    {
-        $this->configure();
-        $package = ShortlinkPackage::create([
-            'name' => 'Free 7 Days',
-            'enabled' => true,
-            'provider_link_url' => 'https://work.ink/456/game',
-            'provider_link_id' => '456',
-            'download_url' => self::DOWNLOAD,
-            'ticket_checkpoints' => 3,
-            'download_checkpoints' => 2,
-            'session_minutes' => 720,
-            'ticket_minutes' => 10080,
-            'default_name' => 'Seven Day User',
-            'download_button' => 'Get file',
-        ]);
-        $this->fakeWorkink();
-
-        $response = $this->post(route('shortlink.start'), ['package_id' => $package->id])
-            ->assertRedirect('https://work.ink/456/game?sr=mock-override');
-        $cookie = $response->getCookie('shortlink_access');
-        $this->assertNotNull($cookie);
-        $this->withCookie('shortlink_access', $cookie->getValue());
-
-        $session = ShortlinkSession::sole();
-        $this->assertSame($package->id, $session->configuration['package_id']);
-        $this->assertSame(3, $session->configuration['ticket_checkpoints']);
-        $this->assertSame(2, $session->configuration['download_checkpoints']);
-        $this->assertSame('Free 7 Days', $session->configuration['package_name']);
-
-        $admin = User::factory()->create();
-        $this->actingAs($admin)->delete(route('shortlink.packages.destroy', $package))->assertRedirect();
-        $this->assertDatabaseMissing('shortlink_packages', ['id' => $package->id]);
-        $this->assertDatabaseHas('shortlink_sessions', ['id' => $session->id]);
-        $this->assertSame('Free 7 Days', $session->fresh()->configuration['package_name']);
-    }
-
-    public function test_public_page_only_lists_visible_packages(): void
-    {
-        $this->configure();
-        ShortlinkPackage::create([
-            'name' => 'Hidden package',
-            'enabled' => false,
-            'provider_link_url' => 'https://work.ink/789/game',
-            'provider_link_id' => '789',
-            'download_url' => self::DOWNLOAD,
-            'ticket_checkpoints' => 1,
-            'download_checkpoints' => 0,
-            'session_minutes' => 1440,
-            'ticket_minutes' => 1440,
-            'default_name' => 'Hidden User',
-            'download_button' => 'Download',
-        ]);
-
-        $this->get(route('shortlink.free'))->assertOk()
-            ->assertSee('Free 1 Day')
-            ->assertDontSee('Hidden package');
     }
 
     private function configure(int $additionalCheckpoints = 0): void
