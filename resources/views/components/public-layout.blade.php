@@ -138,7 +138,12 @@
 .storefront-body .store-header-v2 .store-member-cta>svg:first-child{display:none}
 }
 @media(max-width:340px){.storefront-body .store-header-v2{grid-template-areas:"brand brand" "actions actions" "nav nav"}.storefront-body .store-header-v2 .member-header-actions{width:100%;justify-self:stretch}}
-</style></head><body class="member-body storefront-body{{ $isCheckout ? ' checkout-shell' : '' }}"><header class="{{ $isCheckout ? 'ck-page-header' : 'member-header store-header-v2' }}">
+/* Checkout root: full-viewport theme surface, fill layout, no member-body leak. */
+.checkout-shell{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:radial-gradient(1200px 640px at 50% -6%,oklch(35% 0.10 303 / .32),transparent 55%),var(--bg)}
+.checkout-shell .storefront-main{flex:1;display:flex;flex-direction:column;width:100%}
+.checkout-shell .storefront-main>[data-live-content]{flex:1;min-width:0}
+[data-theme="light"] .checkout-shell{background:radial-gradient(1200px 640px at 50% -6%,#b78ce032,transparent 55%),var(--bg)}
+</style></head><body class="{{ $isCheckout ? 'storefront-body checkout-shell' : 'member-body storefront-body' }}"><header class="{{ $isCheckout ? 'ck-page-header' : 'member-header store-header-v2' }}">
 @if($isCheckout)
     <a class="ck-brand-link" href="{{ route('home') }}"><img class="ck-brand-mark kz-brand-image" src="{{ asset('kz-brand.webp') }}" width="38" height="38" alt=""><span class="ck-brand-copy"><strong>KazuhaDev<span class="brand-dot">.</span></strong><small>LICENSE STORE</small></span></a>
     <nav class="ck-site-nav" aria-label="Navigasi toko">
