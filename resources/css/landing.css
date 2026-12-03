@@ -91,8 +91,6 @@ h1,h2,h3,h4{font-weight:var(--weight-bold);line-height:var(--leading-tight);lett
 .brand__img{display:block;height:32px;width:auto;object-fit:contain}
 .brand__word{display:inline-block;font-weight:var(--weight-bold);font-size:var(--text-lg);letter-spacing:-.01em;line-height:1;white-space:nowrap;background:linear-gradient(180deg,#e8e3ff 0%,#b8a8ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .brand__mark{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--gradient-cta);color:var(--color-text-contrast);flex-shrink:0}
-.nav-logo-form{display:inline-flex;align-items:center;flex-shrink:0}
-.nav-logo-btn{cursor:pointer;padding:7px 12px}
 .brand__name small{display:block;font-size:.625rem;font-weight:var(--weight-medium);color:var(--color-muted);letter-spacing:.18em;text-transform:uppercase;margin-top:1px}
 .nav{display:none;align-items:center;gap:var(--space-6)}
 .nav__link{position:relative;font-size:var(--text-sm);font-weight:var(--weight-medium);color:var(--color-muted);padding-block:var(--space-2);transition:color var(--duration-fast) var(--ease-out)}

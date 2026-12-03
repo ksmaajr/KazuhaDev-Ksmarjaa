@@ -16,11 +16,6 @@
       <img class="brand__img" src="{{ $logoUrl }}" alt="" width="110" height="32">
       <span class="brand__word">KazuhaDev</span>
     </a>
-    @auth
-      @if(auth()->user()->role === 'admin')
-        <a href="{{ route('settings.logo-edit') }}" class="btn secondary nav-logo-btn nav-logo-form"><x-icon name="image" size="15"/> Ganti logo</a>
-      @endif
-    @endauth
     <nav class="nav" aria-label="{{ __('Primary navigation') }}" data-nav>
       <a href="#beranda" class="nav__link" aria-current="true">{{ __('Home') }}</a>
       <a href="#katalog" class="nav__link">{{ __('Catalog') }}</a>
