@@ -32,17 +32,17 @@
             <noscript><p class="shortlink-message"><x-shortlink-text en="Enable JavaScript to continue." id="Aktifkan JavaScript untuk melanjutkan."/></p></noscript>
         @endif
         <div class="shortlink-surface" data-shortlink-ad-content @if($available) hidden @endif>
-            <header class="ov-hero shortlink-hero">
+            <header class="ov-hero shortlink-hero shortlink-access-hero">
                 <div class="ov-hero-copy">
                     <div class="ov-kicker"><span></span><div><x-shortlink-text en="FREE DOWNLOAD" id="UNDUHAN GRATIS"/></div></div>
                     <h1>{{ $configuration['application_name'] ?? 'Free Access' }}<span>.</span></h1>
                     <p><x-shortlink-text en="Complete the checkpoints to generate your download access key." id="Selesaikan checkpoint untuk membuat key akses unduhan."/></p>
                 </div>
                 @if($available)
-                    <div class="ov-hero-side">
-                        <span class="ov-muted"><x-shortlink-text en="Free package" id="Paket gratis"/></span>
-                        <strong>{{ $configuration['package_name'] ?? 'Free 1 Day' }}</strong>
-                        <span class="ov-muted">@php($validity = $configuration['ticket_minutes'] ?? 1440)<x-shortlink-text :en="intdiv($validity, 60).' h '.($validity % 60).' min from issuance'" :id="intdiv($validity, 60).' jam '.($validity % 60).' menit sejak terbit'"/></span>
+                    <div class="shortlink-package">
+                        <span class="shortlink-package-icon"><x-icon name="package" size="19"/></span>
+                        <div><strong>{{ $configuration['package_name'] ?? 'Free 1 Day' }}</strong>
+                        <span class="ov-muted">@php($validity = $configuration['ticket_minutes'] ?? 1440)<x-shortlink-text :en="intdiv($validity, 60).' h '.($validity % 60).' min from issuance'" :id="intdiv($validity, 60).' jam '.($validity % 60) .' menit sejak terbit'"/></span></div>
                     </div>
                 @endif
             </header>
@@ -60,40 +60,32 @@
                 </section>
             @else
                 <div class="shortlink-public-grid">
-                    <section class="panel shortlink-card" aria-labelledby="shortlink-progress-title">
-                        <div class="shortlink-card-title">
-                            <h2 id="shortlink-progress-title"><x-shortlink-text en="Verification" id="Verifikasi"/></h2>
-                            <strong>{{ $completed }} / {{ $total }}</strong>
+                    <section class="panel shortlink-card shortlink-verification" aria-labelledby="shortlink-progress-title">
+                        <div class="shortlink-progress-heading">
+                            <div>
+                                <h2 id="shortlink-progress-title"><x-shortlink-text en="Verification" id="Verifikasi"/></h2>
+                                <p><x-shortlink-text en="Checkpoints completed" id="Checkpoint selesai"/></p>
+                            </div>
+                            <strong class="shortlink-progress-count" style="--completion: {{ round($completed / $total * 100) }}%"><span>{{ $completed }}/{{ $total }}</span></strong>
                         </div>
-                        <progress class="shortlink-progress" max="{{ $total }}" value="{{ $completed }}" aria-labelledby="shortlink-progress-title"></progress>
+                        <progress class="sr-only" max="{{ $total }}" value="{{ $completed }}" aria-labelledby="shortlink-progress-title"></progress>
                         @if($active)
                             <p><x-shortlink-text en="Progress saved in this browser." id="Progres tersimpan di browser ini."/></p>
                         @elseif($session)
                             <p><x-shortlink-text en="Start a new session to continue." id="Mulai sesi baru untuk melanjutkan."/></p>
                         @endif
-                        <ol class="shortlink-steps">
-                            @for($position = 1; $position <= $total; $position++)
-                                <li @class(['is-complete' => $position <= $completed, 'is-current' => $position === $completed + 1]) @if($position === $completed + 1) aria-current="step" @endif>
-                                    <span class="shortlink-step-number">
-                                        @if($position <= $completed)<x-icon name="check" size="16"/>@else{{ $position }}@endif
-                                    </span>
-                                    <span>
-                                        <strong><x-shortlink-text en="Checkpoint" id="Checkpoint"/> {{ $position }}</strong>
-                                        <small>
-                                            @if($position <= $required)
-                                                <x-shortlink-text en="Access key verification" id="Verifikasi key akses"/>
-                                            @else
-                                                <x-shortlink-text en="Download verification" id="Verifikasi unduhan"/>
-                                            @endif
-                                        </small>
-                                    </span>
-                                    @if($position <= $completed)
-                                        <small><x-shortlink-text en="Complete" id="Selesai"/></small>
-                                    @endif
-                                </li>
-                            @endfor
-                        </ol>
                         @if(!$discordRequired && $completed < $total && (!$ticket || $ticketActive))
+                            <div class="shortlink-next-step">
+                                <div>
+                                    <strong><x-shortlink-text :en="'Checkpoint '.($completed + 1)" :id="'Checkpoint '.($completed + 1)"/></strong>
+                                    @if($completed < $required)
+                                        <small><x-shortlink-text en="Unlock your access key" id="Buka akses key"/></small>
+                                    @else
+                                        <small><x-shortlink-text en="Unlock your download" id="Buka akses unduhan"/></small>
+                                    @endif
+                                </div>
+                                <x-icon name="shield" size="20"/>
+                            </div>
                             <form method="post" action="{{ route('shortlink.start') }}" data-shortlink-progress-form>
                                 @csrf
                                 <button class="btn primary shortlink-action" type="submit" data-shortlink-ad-action disabled>
@@ -109,10 +101,40 @@
                                 </button>
                             </form>
                         @endif
+                        <details class="shortlink-step-details">
+                            <summary>
+                                <x-shortlink-text en="View checkpoints" id="Lihat checkpoint"/>
+                                <x-icon name="chevron" size="16"/>
+                            </summary>
+                            <ol class="shortlink-steps">
+                                @for($position = 1; $position <= $total; $position++)
+                                    <li @class(['is-complete' => $position <= $completed, 'is-current' => $position === $completed + 1]) @if($position === $completed + 1) aria-current="step" @endif>
+                                        <span class="shortlink-step-number">
+                                            @if($position <= $completed)<x-icon name="check" size="16"/>@else{{ $position }}@endif
+                                        </span>
+                                        <span>
+                                            <strong><x-shortlink-text en="Checkpoint" id="Checkpoint"/> {{ $position }}</strong>
+                                            <small>
+                                                @if($position <= $required)
+                                                    <x-shortlink-text en="Access key verification" id="Verifikasi key akses"/>
+                                                @else
+                                                    <x-shortlink-text en="Download verification" id="Verifikasi unduhan"/>
+                                                @endif
+                                            </small>
+                                        </span>
+                                        @if($position <= $completed)
+                                            <small><x-shortlink-text en="Complete" id="Selesai"/></small>
+                                        @endif
+                                    </li>
+                                @endfor
+                            </ol>
+                        </details>
                     </section>
                     <section class="panel shortlink-card shortlink-result {{ $ticketActive ? 'is-ready' : '' }}">
-                        <span class="stat-icon"><x-icon name="key" size="21"/></span>
-                        <h2><x-shortlink-text en="Download access" id="Akses unduhan"/></h2>
+                        <div class="shortlink-result-heading">
+                            <span class="shortlink-package-icon"><x-icon name="key" size="19"/></span>
+                            <h2><x-shortlink-text en="Download access" id="Akses unduhan"/></h2>
+                        </div>
                         @if($discordRequired)
                             <p><x-shortlink-text en="Join the Discord server to unlock your FREE key." id="Gabung ke server Discord untuk membuka key GRATIS."/></p>
                             <form method="post" action="{{ route('shortlink.discord.authorize') }}">
