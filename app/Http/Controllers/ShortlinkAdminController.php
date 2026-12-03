@@ -204,10 +204,15 @@ class ShortlinkAdminController extends Controller
             }
             if ($settings->enabled && (! $settings->provider_link_id || ! WorkinkService::isLink($settings->provider_link_url ?? ''))) {
                 $link = $provider->createAccessLink($apiKey);
-                if (! $link) {
-                    throw ValidationException::withMessages([
-                        'provider_api_key' => __('Work.ink could not create the Free Access link. Check the API key and try again.'),
-                    ]);
+                if (isset($link['error'])) {
+                    $message = match ($link['error']) {
+                        'authentication' => __('Work.ink rejected access. Check whether the Link API key is active and has permission to create links.'),
+                        'rate_limit' => __('Work.ink is limiting link creation requests. Wait a few minutes and try again.'),
+                        'connection' => __('The server could not connect to Work.ink. Try again later.'),
+                        'unexpected_response' => __('Work.ink responded but did not return a supported link and ID. Check your Work.ink dashboard before retrying.'),
+                        default => __('Work.ink could not create the link (:status).', ['status' => str_replace('http_', 'HTTP ', $link['error'])]),
+                    };
+                    throw ValidationException::withMessages(['provider_api_key' => $message]);
                 }
 
                 $settings->provider_link_url = $link['url'];

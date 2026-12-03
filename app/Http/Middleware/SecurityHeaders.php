@@ -29,7 +29,7 @@ class SecurityHeaders
                 ? "'self' https://discord.com"
                 : "'self'";
             if ($request->routeIs('shortlink.free')) {
-                $formAction .= ' https://work.ink';
+                $formAction .= ' https://work.ink https://workink.net';
                 if ($request->attributes->get('shortlink_discord_required')) {
                     $formAction .= ' https://discord.com';
                 }

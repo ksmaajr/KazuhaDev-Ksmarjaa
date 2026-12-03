@@ -130,7 +130,7 @@ class ShortlinkTest extends TestCase
         $this->assertNull(session()->getOldInput('provider_api_key'));
         Http::fake([WorkinkService::LINK_API_URL => Http::sequence()
             ->push(['error' => true], 401)
-            ->push(['id' => 321, 'url' => 'https://work.ink/123/game'], 201)]);
+            ->push(['id' => 321, 'url' => 'https://workink.net/123/game'], 201)]);
         $this->patch(route('shortlink.save'), $data)->assertSessionHasErrors('provider_api_key');
         $this->assertDatabaseCount('shortlink_settings', 0);
         $this->assertNull(session()->getOldInput('provider_api_key'));
@@ -144,17 +144,17 @@ class ShortlinkTest extends TestCase
         $setting = ShortlinkSetting::findOrFail(1);
         $this->assertSame('test-api-key', $setting->provider_api_key);
         $this->assertSame(90, $setting->ticket_minutes);
-        $this->assertStringContainsString("form-action 'self' https://work.ink https://files.example.test",
+        $this->assertStringContainsString("form-action 'self' https://work.ink https://workink.net https://files.example.test",
             $this->get(route('shortlink.free'))->headers->get('Content-Security-Policy'));
         $this->assertSame('321', $setting->provider_link_id);
-        $this->assertSame('https://work.ink/123/game', $setting->provider_link_url);
+        $this->assertSame('https://workink.net/123/game', $setting->provider_link_url);
         $this->assertNotSame('test-api-key', $setting->getRawOriginal('provider_api_key'));
         $this->get(route('shortlink.settings'))->assertOk()->assertDontSee('test-api-key');
         $this->get(route('shortlink.overview', ['period' => 'custom', 'from' => now()->toDateString(), 'to' => now()->toDateString()]))->assertOk();
         $this->get(route('shortlink.keys'))->assertOk();
 
         $this->fakeWorkink();
-        $this->start();
+        $this->start('https://workink.net/123/game');
         $this->get($this->returnUrl('valid'))->assertSessionHas('shortlink_status', 'saved');
         $ticket = ShortlinkDownloadTicket::sole();
         $this->get(route('shortlink.ticket', $ticket))->assertOk()->assertDontSee($ticket->encrypted_ticket);
@@ -280,9 +280,9 @@ class ShortlinkTest extends TestCase
         ]);
     }
 
-    private function start(): TestResponse
+    private function start(string $url = 'https://work.ink/123/game'): TestResponse
     {
-        $response = $this->post(route('shortlink.start'))->assertRedirect('https://work.ink/123/game?sr=mock-override');
+        $response = $this->post(route('shortlink.start'))->assertRedirect($url.'?sr=mock-override');
         $cookie = $response->getCookie('shortlink_access');
         if ($cookie) {
             $this->withCookie('shortlink_access', $cookie->getValue());

@@ -16,7 +16,7 @@ class WorkinkService
         $parts = parse_url($url);
 
         return ($parts['scheme'] ?? '') === 'https'
-            && ($parts['host'] ?? '') === 'work.ink'
+            && in_array(strtolower($parts['host'] ?? ''), ['work.ink', 'workink.net'], true)
             && ! isset($parts['user'])
             && ! isset($parts['port'])
             && ! isset($parts['query'])
@@ -47,8 +47,8 @@ class WorkinkService
         return 'https://'.$host.($port === 443 ? '' : ':'.$port);
     }
 
-    /** @return array{id: string, url: string}|null */
-    public function createAccessLink(string $apiKey): ?array
+    /** @return array{id: string, url: string}|array{error: string} */
+    public function createAccessLink(string $apiKey): array
     {
         try {
             $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(8)
@@ -58,16 +58,23 @@ class WorkinkService
                     'destination' => 'https://work.ink/token',
                 ]);
         } catch (ConnectionException) {
-            return null;
+            return ['error' => 'connection'];
+        }
+
+        if (! $response->successful()) {
+            return ['error' => match ($response->status()) {
+                401, 403 => 'authentication',
+                429 => 'rate_limit',
+                default => 'http_'.$response->status(),
+            }];
         }
 
         $id = $response->json('id');
         $url = $response->json('url');
-        if (! $response->successful()
-            || (! is_int($id) && ! is_string($id))
+        if ((! is_int($id) && ! is_string($id))
             || ! preg_match('/^[1-9][0-9]{0,19}$/D', (string) $id)
             || ! is_string($url) || strlen($url) > 255 || ! self::isLink($url)) {
-            return null;
+            return ['error' => 'unexpected_response'];
         }
 
         return ['id' => (string) $id, 'url' => $url];
