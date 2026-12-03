@@ -38,7 +38,7 @@ class ScreenshotController extends Controller
 
         Screenshot::create(array_merge($data, $file, ['sort_order' => (int) Screenshot::max('sort_order') + 1]));
 
-        return back()->with('success', 'Screenshot ditambahkan.');
+        return redirect()->route('screenshots.index')->with('success', 'Screenshot ditambahkan.');
     }
 
     public function update(Request $request, Screenshot $screenshot): RedirectResponse
@@ -52,7 +52,7 @@ class ScreenshotController extends Controller
 
         $screenshot->update($data);
 
-        return back()->with('success', 'Screenshot diperbarui.');
+        return redirect()->route('screenshots.index')->with('success', 'Screenshot diperbarui.');
     }
 
     public function toggle(Screenshot $screenshot): RedirectResponse
