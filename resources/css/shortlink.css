@@ -674,3 +674,21 @@
     width: auto;
     min-height: 44px;
 }
+
+.shortlink-ad-probe {
+    position: absolute;
+    inset: 0 auto auto -9999px;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.shortlink-ad-notice p {
+    margin: 0;
+}
+
+.shortlink-ad-notice [data-shortlink-ad-blocked]:not([hidden]) {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+}

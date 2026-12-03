@@ -18,7 +18,7 @@
             'disabled' => ['Free Access is currently unavailable.', 'Free Access sedang tidak tersedia.'],
         ];
     @endphp
-    <div class="overview-studio shortlink-surface shortlink-public" data-no-ui-icon>
+    <div class="overview-studio shortlink-surface shortlink-public" data-no-ui-icon @if($available) data-shortlink-ad-check="{{ asset('ads-check.js') }}" @endif>
         <header class="ov-hero shortlink-hero">
             <div class="ov-hero-copy">
                 <div class="ov-kicker"><span></span><div><x-shortlink-text en="FREE DOWNLOAD" id="UNDUHAN GRATIS"/></div></div>
@@ -46,6 +46,15 @@
                 <p><x-shortlink-text en="Please check back later." id="Silakan kembali lagi nanti."/></p>
             </section>
         @else
+            <section class="shortlink-message shortlink-ad-notice" data-shortlink-ad-notice role="status">
+                <p data-shortlink-ad-checking><x-shortlink-text en="Checking browser settings…" id="Memeriksa pengaturan browser…"/></p>
+                <div data-shortlink-ad-blocked hidden>
+                    <strong><x-shortlink-text en="Turn off your ad blocker for this site" id="Nonaktifkan pemblokir iklan untuk situs ini"/></strong>
+                    <p><x-shortlink-text en="The ad check did not pass. Turn off ad or content blocking and check again." id="Pemeriksaan iklan belum lolos. Nonaktifkan pemblokir iklan atau konten, lalu periksa lagi."/></p>
+                    <button type="button" class="btn secondary" data-shortlink-ad-retry><x-shortlink-text en="Check again" id="Periksa lagi"/></button>
+                </div>
+            </section>
+            <noscript><p class="shortlink-message"><x-shortlink-text en="Enable JavaScript to continue." id="Aktifkan JavaScript untuk melanjutkan."/></p></noscript>
             <div class="shortlink-public-grid">
                 <section class="panel shortlink-card" aria-labelledby="shortlink-progress-title">
                     <div class="shortlink-card-title">
@@ -83,7 +92,7 @@
                     @if(!$discordRequired && $completed < $total && (!$ticket || $ticketActive))
                         <form method="post" action="{{ route('shortlink.start') }}" data-shortlink-progress-form>
                             @csrf
-                            <button class="btn primary shortlink-action" type="submit">
+                            <button class="btn primary shortlink-action" type="submit" data-shortlink-ad-action disabled>
                                 <x-icon name="arrow" size="16"/>
                                 <span data-shortlink-ready>
                                     @if($completed > 0)
@@ -104,7 +113,7 @@
                         <p><x-shortlink-text en="Join the Discord server to unlock your FREE key." id="Gabung ke server Discord untuk membuka key GRATIS."/></p>
                         <form method="post" action="{{ route('shortlink.discord.authorize') }}">
                             @csrf
-                            <button type="submit" class="btn primary shortlink-action">
+                            <button type="submit" class="btn primary shortlink-action" data-shortlink-ad-action disabled>
                                 <x-icon name="message" size="16"/> <x-shortlink-text en="Join Discord" id="Gabung Discord"/>
                             </button>
                         </form>
@@ -128,7 +137,7 @@
                     @if($ticketActive && $completed === $total)
                         <form method="post" action="{{ route('shortlink.download') }}">
                             @csrf
-                            <button type="submit" class="btn primary shortlink-action">
+                            <button type="submit" class="btn primary shortlink-action" data-shortlink-ad-action disabled>
                                 <x-icon name="download" size="18"/>
                                 @if(($configuration['download_button'] ?? 'Download') === 'Download')
                                     <x-shortlink-text en="Download" id="Unduh"/>
