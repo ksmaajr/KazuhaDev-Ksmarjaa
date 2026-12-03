@@ -39,7 +39,7 @@
                     <h1>{{ $configuration['application_name'] ?? 'Free Access' }}<span>.</span></h1>
                     <p><x-shortlink-text en="Complete the checkpoints to generate your download access key." id="Selesaikan checkpoint untuk membuat key akses unduhan."/></p>
                 </div>
-                @if($available)
+                @if($active)
                     <div class="shortlink-package">
                         <span class="shortlink-package-icon"><x-icon name="package" size="19"/></span>
                         <div><strong>{{ $configuration['package_name'] ?? 'Free 1 Day' }}</strong>
@@ -60,6 +60,34 @@
                     <p><x-shortlink-text en="Please check back later." id="Silakan kembali lagi nanti."/></p>
                 </section>
             @else
+                @if(!$active)
+                    <section class="panel shortlink-card">
+                        <h2><x-shortlink-text en="Choose your Free Access package" id="Pilih paket Free Access"/></h2>
+                        <p><x-shortlink-text en="Select a package to view its verification progress and unlock your download." id="Pilih paket untuk memulai verifikasi dan membuka unduhan."/></p>
+                        <div class="shortlink-package-list">
+                            @foreach($packages as $package)
+                                @if(\\App\\Services\\WorkinkService::downloadOrigin($package->download_url ?? '') !== null)
+                                    <article class="shortlink-package-option">
+                                        <div class="shortlink-package">
+                                            <span class="shortlink-package-icon"><x-icon name="package" size="19"/></span>
+                                            <div>
+                                                <strong>{{ $package->name }}</strong>
+                                                <span class="ov-muted">{{ $package->ticket_checkpoints + $package->download_checkpoints }} checkpoints · {{ intdiv($package->ticket_minutes, 60) }}h {{ $package->ticket_minutes % 60 }}m key validity</span>
+                                            </div>
+                                        </div>
+                                        <form method="post" action="{{ route('shortlink.start') }}" data-shortlink-progress-form>
+                                            @csrf
+                                            <input type="hidden" name="package_id" value="{{ $package->id }}">
+                                            <button class="btn primary shortlink-action" type="submit" data-shortlink-ad-action disabled>
+                                                <x-icon name="arrow" size="16"/> <x-shortlink-text en="Choose package" id="Pilih paket"/>
+                                            </button>
+                                        </form>
+                                    </article>
+                                @endif
+                            @endforeach
+                        </div>
+                    </section>
+                @else
                 <div class="shortlink-public-grid">
                     <section class="panel shortlink-card shortlink-verification" aria-labelledby="shortlink-progress-title">
                         <div class="shortlink-progress-heading">
@@ -195,6 +223,7 @@
                         @endif
                     </section>
                 </div>
+                @endif
             @endif
         </div>
     </div>
