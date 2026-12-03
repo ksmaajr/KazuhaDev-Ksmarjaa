@@ -1,0 +1,629 @@
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
+
+// Setiap refresh/navigasi: paksa kembali ke paling atas agar reveal jalan dari awal.
+window.addEventListener('pageshow', () => window.scrollTo(0, 0));
+window.addEventListener('load', () => {
+  window.scrollTo(0, 0);
+  requestAnimationFrame(() => window.scrollTo(0, 0));
+});
+window.setTimeout(() => window.scrollTo(0, 0), 700);
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+(() => {
+  'use strict';
+
+  document.documentElement.classList.add('js');
+
+  const $ = (sel, ctx = document) => ctx.querySelector(sel);
+  const $$ = (sel, ctx = document) => Array.from(ctx.querySelectorAll(sel));
+
+  let lightboxSuppress = false;
+
+  /* Header compact on scroll */
+  function initHeader() {
+    const header = $('[data-header]');
+    if (!header) return;
+    const update = () => header.setAttribute('data-compact', String(window.scrollY > 8));
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+  }
+
+  /* Catalog filter over server-rendered cards */
+  function initCatalog() {
+    const grid = $('[data-package-grid]');
+    const countEl = $('[data-result-count]');
+    const emptyEl = $('[data-empty]');
+    const resetBtn = $('[data-reset]');
+    const searchInput = $('[data-search]');
+    const filterGroup = $('[data-filter-group]');
+    if (!grid) return;
+
+    const cards = $$('.pkg', grid);
+    const state = { q: '', game: '' };
+
+    const readStateFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      state.q = params.get('q') || '';
+      state.game = params.get('game') || '';
+    };
+    const writeStateToUrl = () => {
+      const params = new URLSearchParams();
+      if (state.q) params.set('q', state.q);
+      if (state.game) params.set('game', state.game);
+      const qs = params.toString();
+      const url = window.location.pathname + (qs ? '?' + qs : '') + '#katalog';
+      window.history.replaceState(null, '', url);
+    };
+
+    const render = () => {
+      const keyword = state.q.trim().toLowerCase();
+      let visible = 0;
+      cards.forEach((card) => {
+        const haystack = (card.dataset.haystack || '').toLowerCase();
+        const gameIds = (card.dataset.games || '').split(' ').filter(Boolean);
+        const matchQ = !keyword || haystack.includes(keyword);
+        const matchGame = !state.game || gameIds.includes(state.game);
+        const show = matchQ && matchGame;
+        card.hidden = !show;
+        if (show) visible += 1;
+      });
+
+      if (countEl) {
+        countEl.innerHTML = '';
+        const s = document.createElement('strong');
+        s.textContent = String(visible);
+        countEl.appendChild(s);
+        countEl.appendChild(document.createTextNode(document.documentElement.lang === 'id' ? ' paket ditemukan' : ' packages found'));
+      }
+      if (emptyEl) emptyEl.setAttribute('data-visible', String(visible === 0));
+      if (resetBtn) resetBtn.setAttribute('data-visible', String(Boolean(state.q.trim() || state.game)));
+    };
+
+    const syncChips = () => {
+      if (!filterGroup) return;
+      $$('[data-game-filter]', filterGroup).forEach((chip) => {
+        chip.setAttribute('aria-pressed', String(chip.dataset.gameFilter === state.game));
+      });
+    };
+
+    readStateFromUrl();
+
+    if (searchInput) {
+      searchInput.value = state.q;
+      let timer = null;
+      searchInput.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          state.q = searchInput.value;
+          writeStateToUrl();
+          render();
+        }, 200);
+      });
+    }
+
+    if (filterGroup) {
+      filterGroup.addEventListener('click', (event) => {
+        const chip = event.target.closest('[data-game-filter]');
+        if (!chip) return;
+        state.game = state.game === chip.dataset.gameFilter ? '' : chip.dataset.gameFilter;
+        syncChips();
+        writeStateToUrl();
+        render();
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        state.q = '';
+        state.game = '';
+        if (searchInput) searchInput.value = '';
+        syncChips();
+        writeStateToUrl();
+        render();
+        if (searchInput) searchInput.focus();
+      });
+    }
+
+    syncChips();
+    render();
+  }
+
+  /* FAQ accordion */
+  function initFaq() {
+    $$('[data-faq] .faq__item').forEach((item) => {
+      const btn = $('.faq__question', item);
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        const isOpen = item.getAttribute('data-open') === 'true';
+        $$('[data-faq] .faq__item[data-open="true"]').forEach((openItem) => {
+          openItem.setAttribute('data-open', 'false');
+          const openBtn = $('.faq__question', openItem);
+          if (openBtn) openBtn.setAttribute('aria-expanded', 'false');
+        });
+        if (!isOpen) {
+          item.setAttribute('data-open', 'true');
+          btn.setAttribute('aria-expanded', 'true');
+        }
+      });
+    });
+  }
+
+  /* Active nav on scroll */
+  function initActiveNav() {
+    const links = $$('.nav__link[href^="#"]');
+    const sections = links
+      .map((link) => {
+        const section = $(link.getAttribute('href'));
+        return section ? { link, section } : null;
+      })
+      .filter(Boolean);
+    if (!sections.length) return;
+    const update = () => {
+      let current = sections[0];
+      sections.forEach((entry) => {
+        if (entry.section.getBoundingClientRect().top <= window.innerHeight * 0.35) current = entry;
+      });
+      sections.forEach((entry) => {
+        entry.link.setAttribute('aria-current', entry === current ? 'true' : 'false');
+      });
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+  }
+
+  /* Native dialogs (open / close) */
+  function initDialogs() {
+    document.addEventListener('click', (event) => {
+      const openBtn = event.target.closest('[data-open-dialog]');
+      if (openBtn) {
+        const dialog = document.getElementById(openBtn.getAttribute('data-open-dialog'));
+        if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+        return;
+      }
+      const closeBtn = event.target.closest('[data-close-dialog]');
+      if (closeBtn) {
+        const dialog = closeBtn.closest('dialog');
+        if (dialog) dialog.close();
+      }
+    });
+
+    const anchor = $('#checkout-error-anchor');
+    if (anchor) {
+      const id = anchor.getAttribute('data-dialog');
+      const dialog = id ? document.getElementById(id) : null;
+      if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+    }
+  }
+
+  /* Show/hide password or license key inside the auth dialog */
+  function initToggles() {
+    $$('[data-auth-toggle]').forEach((btn) => {
+      const input = document.getElementById(btn.dataset.authToggle);
+      if (!input) return;
+      btn.addEventListener('click', () => {
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', String(show));
+        btn.setAttribute('aria-label', show ? 'Sembunyikan' : 'Tampilkan');
+      });
+    });
+  }
+
+  /* In-page authentication panels (member / admin) inside a single dialog */
+  function initAuth() {
+    const dialog = $('#auth-dialog');
+    if (!dialog) return;
+    const panels = $$('[data-auth-panel]', dialog);
+
+    const showPanel = (name) => {
+      panels.forEach((panel) => {
+        const active = panel.dataset.authPanel === name;
+        panel.hidden = !active;
+        if (active) panel.setAttribute('data-active', '');
+        else panel.removeAttribute('data-active');
+      });
+    };
+
+    const focusInitial = () => {
+      if (window.matchMedia('(pointer: fine)').matches) {
+        const input = $('[data-auth-autofocus]:not([disabled])', dialog);
+        if (input) input.focus();
+      }
+    };
+
+    const openAuth = (panel) => {
+      showPanel(panel || 'member');
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      focusInitial();
+    };
+
+    document.addEventListener('click', (event) => {
+      const openBtn = event.target.closest('[data-open-auth]');
+      if (openBtn) {
+        openAuth(openBtn.getAttribute('data-open-auth'));
+        return;
+      }
+      const switcher = event.target.closest('[data-auth-switch]');
+      if (switcher) {
+        showPanel(switcher.getAttribute('data-auth-switch'));
+        focusInitial();
+        return;
+      }
+      const goCatalog = event.target.closest('[data-auth-goto-catalog]');
+      if (goCatalog) {
+        if (dialog.open) dialog.close();
+        const section = document.getElementById('katalog');
+        if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+
+    const anchor = $('#auth-error-anchor');
+    if (anchor && anchor.getAttribute('data-open-auth')) {
+      openAuth(anchor.getAttribute('data-open-auth'));
+    }
+  }
+
+  /* Reveal-on-scroll with subtle per-element variations (up/left/right/down) */
+  /* Reveal section berbasis scroll (GSAP ScrollTrigger) — jalan saat scroll ke bawah maupun ke atas */
+  function initReveal() {
+    const items = $$('[data-reveal]');
+    if (!items.length) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    items.forEach((el) => {
+      const dir = el.getAttribute('data-reveal') || 'up';
+      let from;
+      if (reduce) {
+        // Reduced-motion: cukup fade halus & cepat, tanpa pergeseran posisi.
+        from = { opacity: 0 };
+      } else {
+        from = { opacity: 0, y: 16 };
+        if (dir === 'down') from = { opacity: 0, y: -12 };
+        if (dir === 'left') from = { opacity: 0, x: -20 };
+        if (dir === 'right') from = { opacity: 0, x: 20 };
+        if (dir === 'scale') from = { opacity: 0, scale: 0.96 };
+      }
+
+      const parent = el.parentElement;
+      let idx = 0;
+      if (parent) {
+        const sibs = Array.prototype.filter.call(parent.children, (n) => n.nodeType === 1);
+        idx = sibs.indexOf(el);
+      }
+      const delay = Math.min(idx * (reduce ? 0.05 : 0.1), reduce ? 0.25 : 0.5);
+
+      gsap.set(el, from);
+      gsap.to(el, {
+        opacity: 1,
+        x: 0,
+        y: 0,
+        scale: 1,
+        duration: reduce ? 0.5 : 1,
+        delay,
+        ease: reduce ? 'power1.out' : 'power3.out',
+        scrollTrigger: {
+          trigger: el,
+          start: 'top 90%',
+          end: 'bottom 35%',
+          // Muncul sekali saat masuk viewport lalu tetap terlihat (tidak memudar saat dilewati).
+          toggleActions: 'play none none none',
+        },
+      });
+    });
+
+    // Safety net: jangan pernah ada elemen reveal yang tersangkut tersembunyi.
+    window.setTimeout(() => {
+      items.forEach((el) => {
+        const s = getComputedStyle(el);
+        if (parseFloat(s.opacity) < 0.5) {
+          gsap.set(el, { opacity: 1, x: 0, y: 0 });
+        }
+      });
+    }, 2500);
+  }
+
+  /* Kinetic typography — hero: word-mask reveal (sekali) + drift scroll ringan pada konten/artwork */
+  function initKineticTypography() {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hero = $('.hero');
+    const title = $('.hero__title', hero);
+    const lines = title ? $$('.hero__line', title) : [];
+
+    // Split tiap baris menjadi kata ber-mask (static bila reduced-motion → tanpa JS pun terbaca).
+    if (!reduce && title && !title.dataset.kinetic) {
+      title.dataset.kinetic = 'done';
+      const original = lines.map((l) => l.textContent.trim()).join(' ');
+      if (original) title.setAttribute('aria-label', original);
+
+      lines.forEach((line) => {
+        const words = line.textContent.trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return;
+        line.innerHTML = '';
+        words.forEach((w) => {
+          const mask = document.createElement('span');
+          mask.className = 'motion-word-mask';
+          const word = document.createElement('span');
+          word.className = 'motion-word';
+          word.textContent = w;
+          mask.appendChild(word);
+          line.appendChild(mask);
+          line.appendChild(document.createTextNode(' '));
+        });
+      });
+
+      const chunks = $$('.motion-word', title);
+      gsap.set(chunks, { yPercent: 120, opacity: 0 });
+      gsap.timeline({ delay: 0.15 }).to(chunks, {
+        yPercent: 0,
+        opacity: 1,
+        duration: 1,
+        ease: 'power3.out',
+        stagger: 0.06,
+      });
+
+      if (hero) {
+        // Konten ikut melayang pelan saat scroll (transform-only), berhenti & tetap terbaca.
+        const content = $('.hero__content', hero);
+        if (content) {
+          gsap.to(content, {
+            y: -56,
+            ease: 'none',
+            scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true },
+          });
+        }
+        const mediaImg = $('.hero__media-img', hero);
+        if (mediaImg) {
+          gsap.to(mediaImg, {
+            yPercent: 12,
+            ease: 'none',
+            scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true },
+          });
+        }
+      }
+    }
+
+    const track = $('.hero-marquee__track');
+    if (track && !reduce && hero) {
+      gsap.to(track, {
+        xPercent: -20,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: hero,
+          start: 'top top',
+          end: 'bottom top',
+          scrub: 1,
+        },
+      });
+    }
+  }
+
+  /* Motion text — judul section dibelah per kata (mask reveal saat masuk viewport) */
+  function initMotionText() {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const heads = $$('[data-motion-text]');
+    if (!heads.length || reduce) return;
+
+    heads.forEach((heading) => {
+      const words = heading.textContent.trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return;
+      heading.setAttribute('aria-label', heading.textContent.trim());
+      heading.innerHTML = '';
+      words.forEach((w) => {
+        const mask = document.createElement('span');
+        mask.className = 'motion-word-mask';
+        const word = document.createElement('span');
+        word.className = 'motion-word';
+        word.textContent = w;
+        mask.appendChild(word);
+        heading.appendChild(mask);
+        heading.appendChild(document.createTextNode(' '));
+      });
+
+      const chunks = $$('.motion-word', heading);
+      gsap.set(chunks, { yPercent: 110, opacity: 0 });
+      gsap.timeline({
+        scrollTrigger: { trigger: heading, start: 'top 84%', toggleActions: 'play none none none' },
+      }).to(chunks, {
+        yPercent: 0,
+        opacity: 1,
+        duration: 0.9,
+        ease: 'power3.out',
+        stagger: 0.045,
+      });
+    });
+  }
+
+  /* Reveal grup — kartu/figur tampil berurutan saat masuk viewport (katalog, showcase, langkah) */
+  function initRevealGroup() {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const groups = $$('[data-reveal-group]');
+    if (!groups.length) return;
+
+    groups.forEach((group) => {
+      const type = group.getAttribute('data-reveal-group') || 'catalog';
+      const items = $$('[data-reveal-item]', group);
+      if (!items.length) return;
+
+      if (reduce) {
+        items.forEach((el) => gsap.set(el, { clearProps: 'all' }));
+        return;
+      }
+
+      let from, stagger, dur;
+      if (type === 'gallery') {
+        from = { autoAlpha: 0, y: 34, scale: 0.98 };
+        stagger = 0.12; dur = 0.9;
+      } else if (type === 'steps') {
+        from = { autoAlpha: 0, y: 30 };
+        stagger = 0.14; dur = 0.7;
+      } else {
+        from = { autoAlpha: 0, y: 28 };
+        stagger = 0.1; dur = 0.7;
+      }
+
+      gsap.set(items, from);
+      gsap.to(items, {
+        autoAlpha: 1,
+        y: 0,
+        scale: 1,
+        duration: dur,
+        ease: 'power3.out',
+        stagger,
+        onComplete: () => gsap.set(items, { clearProps: 'transform' }),
+        scrollTrigger: {
+          trigger: group,
+          start: 'top 82%',
+          toggleActions: 'play none none none',
+        },
+      });
+
+      // Showcase: gambar ikut keluar dari skala tipis (transform-only).
+      if (type === 'gallery') {
+        const imgs = $$('img', group);
+        if (imgs.length) {
+          gsap.set(imgs, { scale: 1.08 });
+          gsap.to(imgs, {
+            scale: 1,
+            duration: 1.1,
+            ease: 'power2.out',
+            stagger,
+            onComplete: () => gsap.set(imgs, { clearProps: 'transform' }),
+            scrollTrigger: { trigger: group, start: 'top 82%', toggleActions: 'play none none none' },
+          });
+        }
+      }
+    });
+  }
+
+  /* Langkah pembelian — konektor terisi mengikuti scroll */
+  function initStepsConnect() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const fill = $('.steps__connector-fill');
+    const steps = $('[data-steps]');
+    if (!fill || !steps) return;
+    const isWide = window.matchMedia('(min-width:640px)').matches;
+    const prop = isWide ? 'scaleX' : 'scaleY';
+    gsap.fromTo(fill, { [prop]: 0 }, {
+      [prop]: 1,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: steps,
+        start: 'top 72%',
+        end: 'center 40%',
+        scrub: 0.6,
+      },
+    });
+  }
+
+  /* Hero background carousel (crossfade slides) */
+  function initHeroCarousel() {
+    const root = $('[data-hero-carousel]');
+    if (!root) return;
+    const slides = $$('[data-slide]', root);
+    if (slides.length < 2) return;
+    const prev = $('[data-carousel-prev]', root);
+    const next = $('[data-carousel-next]', root);
+    const dotsWrap = $('[data-carousel-dots]', root);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let current = 0;
+    let timer = null;
+
+    const goTo = (i) => {
+      current = (i + slides.length) % slides.length;
+      slides.forEach((slide, idx) => slide.classList.toggle('is-active', idx === current));
+      dots.forEach((dot, idx) => dot.classList.toggle('is-active', idx === current));
+    };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+    const start = () => {
+      if (reducedMotion) return;
+      if (timer) stop();
+      timer = setInterval(() => goTo(current + 1), 5000);
+    };
+    const restart = () => { stop(); start(); };
+
+    const dots = slides.map((_, idx) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'hero__dot' + (idx === 0 ? ' is-active' : '');
+      dot.setAttribute('aria-label', 'Go to slide ' + (idx + 1));
+      dot.addEventListener('click', () => { goTo(idx); restart(); });
+      if (dotsWrap) dotsWrap.appendChild(dot);
+      return dot;
+    });
+
+    if (prev) prev.addEventListener('click', () => { goTo(current - 1); restart(); });
+    if (next) next.addEventListener('click', () => { goTo(current + 1); restart(); });
+    root.addEventListener('mouseenter', stop);
+    root.addEventListener('mouseleave', start);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
+    start();
+  }
+
+  /* Galeri showcase — grid editorial (lih. landing.css), klik-foto → lightbox */
+
+  /* Gallery lightbox — foto diklik → tampil besar, Tutup via tombol/backdrop/Esc */
+  function initLightbox() {
+    const box = $('[data-lightbox]');
+    if (!box) return;
+    const img = $('[data-lightbox-img]', box);
+    const closeBtn = $('[data-lightbox-close]', box);
+
+    const open = (src) => {
+      if (!img || !src) return;
+      img.src = src;
+      box.hidden = false;
+      document.body.style.overflow = 'hidden';
+      if (closeBtn) closeBtn.focus();
+    };
+
+    const close = () => {
+      box.hidden = true;
+      document.body.style.overflow = '';
+      if (img) img.removeAttribute('src');
+    };
+
+    document.addEventListener('click', (event) => {
+      if (lightboxSuppress) { lightboxSuppress = false; return; }
+      const opener = event.target.closest('[data-lightbox-src]');
+      if (opener) {
+        open(opener.getAttribute('data-lightbox-src'));
+        return;
+      }
+      if (event.target.closest('[data-lightbox-close]') || event.target === box) {
+        close();
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !box.hidden) close();
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const safe = (fn) => {
+      try {
+        fn();
+      } catch (err) {
+        if (window.console) console.error(err);
+      }
+    };
+    safe(initHeader);
+    safe(initCatalog);
+    safe(initFaq);
+    safe(initActiveNav);
+    safe(initDialogs);
+    safe(initToggles);
+    safe(initAuth);
+    safe(initReveal);
+    safe(initMotionText);
+    safe(initRevealGroup);
+    safe(initStepsConnect);
+    safe(initKineticTypography);
+    safe(initHeroCarousel);
+    safe(initLightbox);
+    window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
+  });
+})();

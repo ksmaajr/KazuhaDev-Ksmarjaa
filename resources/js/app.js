@@ -1,3 +1,4 @@
+import './i18n';
 import {loadView,getViewUrl} from './navigation';
 import './sidebar';
 import './ui-icons';
@@ -103,14 +104,23 @@ document.addEventListener('submit', async (event) => {
 
 const memberPortal = document.querySelector('[data-member-status-url]');
 if (memberPortal) {
-    const formatDate = value => value ? new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'medium'}).format(new Date(value)) + ' WIB' : 'Belum aktif';
+    const formatDate = value => value ? new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'medium'}).format(new Date(value)) + ' WIB' : KZI18N.tr('fact_activated_empty',KZI18N.current());
     let syncing = false;
+    const syncEl = $('#member-sync-status');
+    const cdEl = $('.member-countdown');
+    const setSync = state => {
+      if (!syncEl) return;
+      if (state === 'loading') { syncEl.hidden = false; syncEl.textContent = KZI18N.tr('live_loading',KZI18N.current()); syncEl.classList.remove('is-error'); cdEl && cdEl.classList.add('is-skeleton'); }
+      else if (state === 'ok') { syncEl.hidden = true; cdEl && cdEl.classList.remove('is-skeleton'); }
+      else { syncEl.hidden = false; syncEl.textContent = KZI18N.tr('live_error',KZI18N.current()); syncEl.classList.add('is-error'); cdEl && cdEl.classList.remove('is-skeleton'); }
+    };
     const syncMember = async () => {
         if (syncing || document.hidden) return;
         syncing = true;
         const controller = new AbortController();
         const timeout = setTimeout(()=>controller.abort(),10000);
         try {
+            setSync('loading');
             const response = await fetch(memberPortal.dataset.memberStatusUrl,{headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal});
             if(response.status===401 || response.redirected){location.assign(memberPortal.dataset.memberLoginUrl);return;}
             if(!response.ok) return;
@@ -120,19 +130,21 @@ if (memberPortal) {
             const timer=$('.member-countdown');
             if(data.expires_at){timer.dataset.memberExpires=data.expires_at;}
             else {delete timer.dataset.memberExpires;timer.querySelectorAll('[data-countdown-part]').forEach((el,i)=>{el.textContent=String([Math.floor(data.duration_seconds/86400),Math.floor(data.duration_seconds%86400/3600),Math.floor(data.duration_seconds%3600/60),data.duration_seconds%60][i]).padStart(2,'0');});}
-            $('#member-hwid').textContent=data.hwid || 'Belum ada perangkat terikat';
+            $('#member-hwid').textContent=data.hwid || KZI18N.tr('hwid_empty',KZI18N.current());
             const copy=$('#member-hwid-copy'); if(copy){copy.hidden=!data.hwid;copy.dataset.copy=data.hwid || '';}
-            $('#member-reset-count').textContent=data.reset_count+' kali';
-            $('#member-activated').textContent=formatDate(data.activated_at);
-            $('#member-last-seen').textContent=data.last_seen_at ? formatDate(data.last_seen_at) : 'Belum ada';
-            $('#member-expiry-label').textContent=data.expires_at ? 'Expired: '+formatDate(data.expires_at) : '1 hari = 24 jam';
+            $('#member-reset-count').textContent=data.reset_count+' '+KZI18N.tr('count_unit',KZI18N.current());
+            $('#member-activated').textContent=data.activated_at?formatDate(data.activated_at):KZI18N.tr('fact_activated_empty',KZI18N.current());
+            $('#member-last-seen').textContent=data.last_seen_at?formatDate(data.last_seen_at):KZI18N.tr('fact_last_seen_empty',KZI18N.current());
+            $('#member-expiry-label').textContent=data.expires_at?'Expired: '+formatDate(data.expires_at):KZI18N.tr('unit_day_24',KZI18N.current());
             $('#member-status').className='badge '+data.status;
-            $('#member-status').textContent={active:'Lisensi aktif',unbound:'Menunggu perangkat',expired:'Kedaluwarsa'}[data.status] || data.status;
+            $('#member-status').textContent=(function(k){return k?(KZI18N.tr(k,KZI18N.current())||k):k})({active:'badge_active',unbound:'badge_unbound',expired:'badge_expired'}[data.status] || data.status);
             $('#member-reset-button').disabled=data.status!=='active';
-            $('#member-timing-status').textContent=!data.activated_at?'Belum diaktifkan · durasi belum berjalan':(data.status==='expired'?'Masa berlaku sudah habis':'Mengikuti waktu server');
+            $('#member-timing-status').textContent=!data.activated_at?KZI18N.tr('unit_not_active',KZI18N.current()):(data.status==='expired'?KZI18N.tr('unit_expired',KZI18N.current()):KZI18N.tr('unit_running',KZI18N.current()));
             updateTimers();
-        } catch {} finally {clearTimeout(timeout);syncing=false;}
+            setSync('ok');
+        } catch { setSync('error'); } finally {clearTimeout(timeout);syncing=false;}
     };
+    syncMember();
     setInterval(syncMember,10000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden) syncMember();});
 }

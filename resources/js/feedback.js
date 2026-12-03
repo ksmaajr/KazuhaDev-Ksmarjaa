@@ -23,12 +23,12 @@ export function notify(message,{type='success',title,duration}={}) {
     item.addEventListener('feedback-dismiss',close);center.append(item);try{if(center.showPopover&&!center.matches(':popover-open'))center.showPopover();}catch{}resume();
 }
 let queue=Promise.resolve();
-function openConfirmation({title='Lanjutkan tindakan ini?',message='',action='Lanjutkan',tone='warning',icon='warning',hint='Periksa kembali sebelum melanjutkan.',copyValue}={}) {
+function openConfirmation({title=KZI18N.tr('dlg_title',KZI18N.current()),message='',action=KZI18N.tr('dlg_action',KZI18N.current()),tone='warning',icon='warning',hint=KZI18N.tr('dlg_hint',KZI18N.current()),copyValue}={}) {
     return new Promise(resolve=>{
         const dialog=document.getElementById('universal-confirm');
         if(!dialog){notify('Muat ulang halaman untuk membuka konfirmasi.',{type:'error'});resolve(false);return;}
         const opener=document.activeElement,cancel=dialog.querySelector('[data-confirm-cancel]'),accept=dialog.querySelector('[data-confirm-accept]'),copy=dialog.querySelector('#confirm-copy-value');
-        dialog.dataset.tone=tone;dialog.querySelector('#confirm-title').textContent=title;dialog.querySelector('#confirm-message').textContent=message;dialog.querySelector('[data-confirm-label]').textContent=action;dialog.querySelector('[data-confirm-hint]').textContent=hint;dialog.querySelector('[data-confirm-eyebrow]').textContent=copyValue!==undefined?'SALIN MANUAL':'KONFIRMASI TINDAKAN';
+        dialog.dataset.tone=tone;dialog.querySelector('#confirm-title').textContent=title;dialog.querySelector('#confirm-message').textContent=message;dialog.querySelector('[data-confirm-label]').textContent=action;dialog.querySelector('[data-confirm-hint]').textContent=hint;dialog.querySelector('[data-confirm-eyebrow]').textContent=copyValue!==undefined?'SALIN MANUAL':KZI18N.tr('dlg_eyebrow',KZI18N.current());
         setIcon(dialog.querySelector('[data-confirm-icon]'),icon);copy.hidden=copyValue===undefined;copy.value=copyValue??'';cancel.hidden=copyValue!==undefined;
         let result=false;const events=new AbortController(),options={signal:events.signal};
         dialog.addEventListener('close',()=>{events.abort();copy.value='';if(opener?.isConnected)opener.focus({preventScroll:true});resolve(result);},{once:true});
