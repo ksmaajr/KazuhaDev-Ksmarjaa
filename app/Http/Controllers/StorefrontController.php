@@ -43,7 +43,9 @@ class StorefrontController extends Controller
             $galleryLayout = 'masonry';
         }
 
-        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout]);
+        $logoUrl = Setting::valueFor('site_logo') ? route('settings.logo') : asset('images/brand/IMG_3671.PNG');
+
+        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout, 'logoUrl' => $logoUrl]);
     }
 
     public function index(Request $request): View

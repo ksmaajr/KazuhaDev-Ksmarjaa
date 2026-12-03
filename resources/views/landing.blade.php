@@ -13,7 +13,7 @@
 <header class="header" data-header>
   <div class="container header__inner">
     <a href="{{ route('home') }}" class="brand" aria-label="{{ __('KazuhaDev — back to home') }}">
-      <img class="brand__img" src="{{ asset('images/brand/IMG_3671.PNG') }}" alt="" width="110" height="32">
+      <img class="brand__img" src="{{ $logoUrl }}" alt="" width="110" height="32">
       <span class="brand__word">KazuhaDev</span>
     </a>
     <nav class="nav" aria-label="{{ __('Primary navigation') }}" data-nav>
@@ -408,7 +408,7 @@
   <div class="container">
     <div class="footer__grid">
       <div class="footer__brand">
-        <a href="{{ route('home') }}" class="brand" aria-label="{{ __('KazuhaDev — back to home') }}"><img class="brand__img" src="{{ asset('images/brand/IMG_3671.PNG') }}" alt="" width="110" height="32"><span class="brand__word">KazuhaDev</span></a>
+        <a href="{{ route('home') }}" class="brand" aria-label="{{ __('KazuhaDev — back to home') }}"><img class="brand__img" src="{{ $logoUrl }}" alt="" width="110" height="32"><span class="brand__word">KazuhaDev</span></a>
         <p class="footer__desc">{{ __('Official license store for game access packages. Activation starts when your license key is first used.') }}</p>
       </div>
       <nav aria-label="{{ __('Footer navigation') }}">

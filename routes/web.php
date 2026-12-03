@@ -106,6 +106,8 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
     Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
 });
 
+Route::get('/settings/logo', [SettingController::class, 'logo'])->name('settings.logo');
+
 Route::get('/member/login', [MemberController::class, 'login'])->name('member.login');
 Route::post('/member/login', [MemberController::class, 'authenticate'])->middleware('throttle:member-login')->name('member.authenticate');
 Route::middleware(AuthenticateMember::class)->group(function (): void {
