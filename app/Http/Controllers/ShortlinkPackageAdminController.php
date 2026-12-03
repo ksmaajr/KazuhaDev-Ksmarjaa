@@ -60,7 +60,7 @@ class ShortlinkPackageAdminController extends Controller
         // Package deletion intentionally never deletes provider links, sessions, or issued tickets.
         $package->delete();
 
-        return back()->with('success', 'Package deleted. Existing links and active sessions were preserved.');
+        return redirect()->route('shortlink.packages')->with('success', 'Package deleted. Existing links and active sessions were preserved.');
     }
 
     private function validated(Request $request, ?ShortlinkPackage $package = null): array
