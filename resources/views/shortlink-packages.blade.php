@@ -93,16 +93,13 @@
 </form></dialog>
 @endforeach
 <style>
-.checkpoint-slider-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.checkpoint-slider-field{display:grid;gap:12px;min-width:0;padding:16px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:16px;background:rgba(255,255,255,.025)}
+.checkpoint-slider-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.checkpoint-slider-field{display:grid;gap:8px;align-content:start;min-width:0;padding:14px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:16px;background:rgba(255,255,255,.025)}
 .checkpoint-slider-field label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
 .checkpoint-slider-field output{display:grid;place-items:center;min-width:38px;height:34px;padding:0 10px;border-radius:10px;background:rgba(215,173,96,.16);color:var(--gold,#d7ad60);font-weight:700}
-.checkpoint-slider-field input[type=range]{width:100%;accent-color:var(--gold,#d7ad60);cursor:pointer}
+.checkpoint-slider-field input[type=range]{display:block;width:100%;height:28px;margin:2px 0 0;padding:0;background:transparent;accent-color:var(--gold,#d7ad60);cursor:pointer;touch-action:pan-y}
 .checkpoint-slider-field small{color:var(--muted,#aab0ba);font-size:12px}
-.duration-picker-stack{display:grid;gap:18px;margin-top:20px}
-@media(max-width:640px){.checkpoint-slider-fields{grid-template-columns:minmax(0,1fr)}}
+.duration-picker-stack{display:grid;gap:12px;margin-top:14px}.pk-editor .lk-form-section{padding:16px 0}.pk-editor .duration-picker{margin:12px 0 8px}.pk-editor .lk-section-title{margin-bottom:12px}
+@media(max-width:640px){.checkpoint-slider-fields{grid-template-columns:minmax(0,1fr);gap:10px}.checkpoint-slider-field{padding:12px}.pk-editor .lk-form-section{padding:13px 0}.pk-editor .duration-picker{margin:10px 0 6px}}
 </style>
-<script>
-document.querySelectorAll('[data-checkpoint-slider]').forEach((slider)=>{const output=document.querySelector('output[for="'+slider.id+'"]');const sync=()=>{if(output)output.textContent=slider.value;};slider.addEventListener('input',sync);sync();});
-</script>
 </x-shortlink-admin>
