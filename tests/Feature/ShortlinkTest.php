@@ -117,13 +117,15 @@ class ShortlinkTest extends TestCase
         $this->patch(route('shortlink.save'), [
             'enabled' => 1,
             'provider_api_key' => 'test-api-key',
+            'download_url' => self::DOWNLOAD,
+            'download_button' => 'Download',
         ])->assertRedirect(route('shortlink.settings'));
         $setting = ShortlinkSetting::findOrFail(1);
         $this->assertTrue($setting->enabled);
         $this->assertSame('test-api-key', $setting->provider_api_key);
         $this->assertNotSame('test-api-key', $setting->getRawOriginal('provider_api_key'));
         $this->get(route('shortlink.settings'))->assertOk()->assertDontSee('test-api-key')
-            ->assertSee('Manage packages');
+            ->assertSee('Discord invite URL')->assertSee('Download URL');
 
         ShortlinkPackage::create([
             'name' => 'Free 1 Day',
@@ -147,7 +149,7 @@ class ShortlinkTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertEqualsWithDelta(now()->addMinutes(135)->timestamp, $ticket->fresh()->expires_at->timestamp, 2);
 
-        $this->patch(route('shortlink.save'), ['enabled' => 0, 'provider_api_key' => ''])
+        $this->patch(route('shortlink.save'), ['enabled' => 0, 'provider_api_key' => '', 'download_button' => 'Download'])
             ->assertRedirect(route('shortlink.settings'));
         $this->assertNotNull(ShortlinkSession::sole()->revoked_at);
         $this->get(route('shortlink.free'))->assertNotFound();
@@ -159,7 +161,7 @@ class ShortlinkTest extends TestCase
     {
         $this->configure(1);
         $invite = 'https://discord.gg/testinvite';
-        ShortlinkPackage::where('name', 'Free 1 Day')->update(['discord_invite_url' => $invite]);
+        ShortlinkSetting::where('id', 1)->update(['discord_invite_url' => $invite]);
         $guild = '123456789012345678';
         $discordId = '223456789012345678';
         config([
@@ -230,6 +232,8 @@ class ShortlinkTest extends TestCase
         $this->patch(route('shortlink.save'), [
             'enabled' => 1,
             'provider_api_key' => 'test-api-key',
+            'download_url' => self::DOWNLOAD,
+            'download_button' => 'Download',
         ])->assertRedirect(route('shortlink.settings'));
 
         $this->assertDatabaseHas('shortlink_settings', ['id' => 1, 'enabled' => true]);
@@ -248,6 +252,7 @@ class ShortlinkTest extends TestCase
             'provider_link_url' => 'https://work.ink/123/game',
             'provider_link_id' => '321',
             'download_url' => self::DOWNLOAD,
+            'download_button' => 'Download',
             'download_checkpoints' => $additionalCheckpoints,
         ]);
         ShortlinkPackage::create([
