@@ -66,7 +66,7 @@
                         <p><x-shortlink-text en="Select a package to view its verification progress and unlock your download." id="Pilih paket untuk memulai verifikasi dan membuka unduhan."/></p>
                         <div class="shortlink-package-list">
                             @foreach($packages as $package)
-                                @if(\\App\\Services\\WorkinkService::downloadOrigin($package->download_url ?? '') !== null)
+                                @if(\App\Services\WorkinkService::downloadOrigin($package->download_url ?? '') !== null)
                                     <article class="shortlink-package-option">
                                         <div class="shortlink-package">
                                             <span class="shortlink-package-icon"><x-icon name="package" size="19"/></span>
