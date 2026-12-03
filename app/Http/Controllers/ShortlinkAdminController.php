@@ -151,13 +151,11 @@ class ShortlinkAdminController extends Controller
         ]);
     }
 
-    public function save(Request $request): RedirectResponse
+    public function save(Request $request, WorkinkService $provider): RedirectResponse
     {
         $credentials = $request->validate([
             'enabled' => ['required', 'boolean'],
             'provider_api_key' => ['nullable', 'string', 'max:512', 'regex:/^[!-~]+$/D'],
-            'provider_link_url' => ['nullable', 'required_if:enabled,1', 'url:https', 'max:255'],
-            'provider_link_id' => ['nullable', 'required_if:enabled,1', 'regex:/^[1-9][0-9]{0,19}$/D'],
             'ticket_checkpoints' => ['required', 'integer', 'between:1,20'],
             'download_checkpoints' => ['required', 'integer', 'between:0,20'],
             'default_name' => ['required', 'string', 'max:100'],
@@ -170,24 +168,39 @@ class ShortlinkAdminController extends Controller
         $credentials['session_minutes'] = $this->durationMinutes($request, 'session_duration', 'session_minutes', 5);
         $credentials['ticket_minutes'] = $this->durationMinutes($request, 'ticket_duration', 'ticket_minutes', 5);
 
-        if (! empty($credentials['provider_link_url']) && ! WorkinkService::isLink($credentials['provider_link_url'])) {
-            throw ValidationException::withMessages(['provider_link_url' => __('Use a Work.ink HTTPS link without a query string.')]);
-        }
         if (! empty($credentials['download_url']) && ! WorkinkService::isDownloadUrl($credentials['download_url'])) {
             throw ValidationException::withMessages(['download_url' => __('Use an HTTPS URL on an approved download host.')]);
         }
 
-        DB::transaction(function () use ($credentials): void {
+        DB::transaction(function () use ($credentials, $provider): void {
             ShortlinkSetting::query()->insertOrIgnore(['id' => 1, 'created_at' => now(), 'updated_at' => now()]);
             $settings = ShortlinkSetting::lockForUpdate()->findOrFail(1);
-            if (empty($credentials['provider_api_key'])) {
-                unset($credentials['provider_api_key']);
+            $storedKey = $settings->provider_api_key;
+            $apiKey = $credentials['provider_api_key'] ?? $storedKey;
+            $keyChanged = $apiKey !== $storedKey;
+            unset($credentials['provider_api_key']);
+            if ($keyChanged) {
+                $settings->provider_api_key = $apiKey;
+                $settings->provider_link_url = null;
+                $settings->provider_link_id = null;
             }
 
-            if ($credentials['enabled'] && empty($credentials['provider_api_key']) && ! $settings->provider_api_key) {
+            $settings->fill($credentials);
+            if ($settings->enabled && ! $apiKey) {
                 throw ValidationException::withMessages(['provider_api_key' => __('Enter a Work.ink API key before enabling ShortLink.')]);
             }
-            $settings->fill($credentials);
+            if ($settings->enabled && (! $settings->provider_link_id || ! WorkinkService::isLink($settings->provider_link_url ?? ''))) {
+                $link = $provider->createAccessLink($apiKey);
+                if (! $link) {
+                    throw ValidationException::withMessages([
+                        'provider_api_key' => __('Work.ink could not create the Free Access link. Check the API key and try again.'),
+                    ]);
+                }
+
+                $settings->provider_link_url = $link['url'];
+                $settings->provider_link_id = $link['id'];
+            }
+
             if (! $settings->enabled || $settings->isDirty(['provider_api_key', 'provider_link_id', 'provider_link_url', 'download_url'])) {
                 $revokedAt = now();
                 ShortlinkSession::whereNull('revoked_at')->where('expires_at', '>', $revokedAt)->update(['revoked_at' => $revokedAt]);
@@ -196,7 +209,7 @@ class ShortlinkAdminController extends Controller
                 )->update(['revoked_at' => $revokedAt]);
             }
             $settings->save();
-        }, 3);
+        });
 
         return redirect()->route('shortlink.settings')->with('success', 'ShortLink settings saved.');
     }

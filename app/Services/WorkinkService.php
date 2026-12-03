@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Http;
 
 class WorkinkService
 {
+    public const LINK_API_URL = 'https://dashboard.work.ink/_api/v1/link';
+
     public const BASE_URL = 'https://work.ink/_api/v2';
 
     public static function isLink(string $url): bool
@@ -33,6 +35,32 @@ class WorkinkService
             && ! isset($parts['user'])
             && ! str_contains($url, '\\')
             && in_array($host, $allowed, true);
+    }
+
+    /** @return array{id: string, url: string}|null */
+    public function createAccessLink(string $apiKey): ?array
+    {
+        try {
+            $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(8)
+                ->withHeaders(['X-Api-Key' => $apiKey])
+                ->post(self::LINK_API_URL, [
+                    'title' => config('app.name').' Free Access',
+                    'destination' => 'https://work.ink/token',
+                ]);
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        $id = $response->json('id');
+        $url = $response->json('url');
+        if (! $response->successful()
+            || (! is_int($id) && ! is_string($id))
+            || ! preg_match('/^[1-9][0-9]{0,19}$/D', (string) $id)
+            || ! is_string($url) || strlen($url) > 255 || ! self::isLink($url)) {
+            return null;
+        }
+
+        return ['id' => (string) $id, 'url' => $url];
     }
 
     public function override(string $link, string $destination): ?string

@@ -17,8 +17,15 @@
                 <p><x-shortlink-text en="Turn off Free Access to hide the public page and end active sessions." id="Matikan Free Access untuk menyembunyikan halaman publik dan mengakhiri sesi aktif."/></p>
                 <label>Work.ink API key <input type="password" name="provider_api_key" maxlength="512" autocomplete="new-password" placeholder="{{ $settings?->provider_api_key ? '••••••••••••' : '' }}"></label>
                 <p><x-shortlink-text en="Leave the key blank to keep the saved credential." id="Kosongkan key untuk memakai kredensial yang tersimpan."/></p>
-                <label>Work.ink URL <input type="url" name="provider_link_url" value="{{ old('provider_link_url', $settings?->provider_link_url) }}" placeholder="https://work.ink/123/example"></label>
-                <label>Work.ink Link ID <input type="text" inputmode="numeric" pattern="[1-9][0-9]{0,19}" name="provider_link_id" value="{{ old('provider_link_id', $settings?->provider_link_id) }}"></label>
+                @if($settings?->provider_link_url && $settings?->provider_link_id)
+                    <div class="shortlink-host-policy">
+                        <h3><x-shortlink-text en="Work.ink link" id="Link Work.ink"/></h3>
+                        <code>{{ $settings->provider_link_url }}</code>
+                        <p>Link ID: {{ $settings->provider_link_id }}</p>
+                    </div>
+                @else
+                    <p><x-shortlink-text en="Work.ink generates the link and ID when you enable Free Access and save." id="Work.ink membuat link dan ID saat Free Access diaktifkan dan pengaturan disimpan."/></p>
+                @endif
             </section>
             <section class="panel shortlink-card" id="shortlink-checkpoints">
                 <h2>Checkpoints</h2>

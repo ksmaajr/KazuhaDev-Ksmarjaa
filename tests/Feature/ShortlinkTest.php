@@ -119,8 +119,6 @@ class ShortlinkTest extends TestCase
         $data = [
             'enabled' => 1,
             'provider_api_key' => 'test-api-key',
-            'provider_link_url' => 'https://work.ink/123/game',
-            'provider_link_id' => '321',
             'ticket_checkpoints' => 1,
             'download_checkpoints' => 0,
             'session_minutes' => 1440,
@@ -133,10 +131,24 @@ class ShortlinkTest extends TestCase
         $this->patch(route('shortlink.save'), array_replace($data, ['download_url' => 'https://unapproved.test/game.zip']))
             ->assertSessionHasErrors('download_url');
         $this->assertNull(session()->getOldInput('provider_api_key'));
+        Http::fake([WorkinkService::LINK_API_URL => Http::sequence()
+            ->push(['error' => true], 401)
+            ->push(['id' => 321, 'url' => 'https://work.ink/123/game'], 201)]);
+        $this->patch(route('shortlink.save'), $data)->assertSessionHasErrors('provider_api_key');
+        $this->assertDatabaseCount('shortlink_settings', 0);
+        $this->assertNull(session()->getOldInput('provider_api_key'));
         $this->patch(route('shortlink.save'), $data)->assertRedirect(route('shortlink.settings'));
+        Http::assertSent(fn (Request $request) => $request->url() === WorkinkService::LINK_API_URL
+            && $request->hasHeader('X-Api-Key', 'test-api-key')
+            && $request['destination'] === 'https://work.ink/token');
+        $this->patch(route('shortlink.save'), array_replace($data, ['provider_api_key' => '']))
+            ->assertRedirect(route('shortlink.settings'));
+        Http::assertSentCount(2);
         $setting = ShortlinkSetting::findOrFail(1);
         $this->assertSame('test-api-key', $setting->provider_api_key);
         $this->assertSame(90, $setting->ticket_minutes);
+        $this->assertSame('321', $setting->provider_link_id);
+        $this->assertSame('https://work.ink/123/game', $setting->provider_link_url);
         $this->assertNotSame('test-api-key', $setting->getRawOriginal('provider_api_key'));
         $this->get(route('shortlink.settings'))->assertOk()->assertDontSee('test-api-key');
         $this->get(route('shortlink.overview', ['period' => 'custom', 'from' => now()->toDateString(), 'to' => now()->toDateString()]))->assertOk();
