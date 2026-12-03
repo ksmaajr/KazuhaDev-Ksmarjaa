@@ -31,7 +31,6 @@ class ShortlinkController extends Controller
         $packages = $active ? collect() : \App\Models\ShortlinkPackage::query()
             ->where('enabled', true)->orderBy('sort_order')->orderBy('id')->get();
         $configuration = $active ? $session->configuration : [];
-        $selectedPackage = $active ? null : null;
         $origin = WorkinkService::downloadOrigin($active
             ? ($configuration['download_url'] ?? '')
             : ($packages->first()?->download_url ?? ''));
@@ -45,7 +44,7 @@ class ShortlinkController extends Controller
         $ticketActive = $ticket && ! $ticket->revoked_at && $ticket->expires_at->isFuture();
 
         return response()->view('shortlink-free', compact(
-            'available', 'active', 'session', 'configuration', 'completed', 'ticket', 'ticketActive', 'discordRequired'
+            'available', 'active', 'session', 'packages', 'configuration', 'completed', 'ticket', 'ticketActive', 'discordRequired'
         ));
     }
 
