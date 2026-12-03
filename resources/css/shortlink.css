@@ -852,3 +852,99 @@
         transition: none;
     }
 }
+
+.shortlink-inline-heading,
+.shortlink-key-expiry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.shortlink-inline-heading svg {
+    color: var(--accent);
+}
+
+.shortlink-result.is-complete {
+    border-color: color-mix(in srgb, var(--success) 60%, var(--line));
+    background: linear-gradient(150deg, color-mix(in srgb, var(--success) 10%, var(--panel)), var(--panel) 60%);
+}
+
+.shortlink-success-heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.shortlink-success-heading h2 {
+    font-size: clamp(1.1rem, 3vw, 1.4rem);
+}
+
+.shortlink-success-heading p {
+    margin-top: 3px;
+    font-size: .82rem;
+}
+
+.shortlink-success-mark {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: 0 0 52px;
+    height: 52px;
+    border: 1px solid color-mix(in srgb, var(--success) 55%, var(--line));
+    border-radius: 16px;
+    background: var(--success-bg);
+    color: var(--success);
+    animation: shortlink-success-in .38s ease-out both;
+}
+
+.shortlink-success-mark::after {
+    position: absolute;
+    inset: 0;
+    border: 1px solid currentColor;
+    border-radius: inherit;
+    pointer-events: none;
+    content: '';
+    animation: shortlink-success-ring .7s ease-out both;
+}
+
+.shortlink-success-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.shortlink-success-checks li {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--success-bg);
+    color: var(--success);
+    font-size: .75rem;
+}
+
+@keyframes shortlink-success-in {
+    from { opacity: .4; transform: scale(.86); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes shortlink-success-ring {
+    from { opacity: .5; transform: scale(.95); }
+    to { opacity: 0; transform: scale(1.22); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shortlink-success-mark,
+    .shortlink-success-mark::after {
+        animation: none;
+    }
+
+    .shortlink-success-mark::after {
+        content: none;
+    }
+}

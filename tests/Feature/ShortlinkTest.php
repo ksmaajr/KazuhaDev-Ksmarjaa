@@ -239,6 +239,7 @@ class ShortlinkTest extends TestCase
         $this->post(route('shortlink.download'))->assertSessionHas('shortlink_status', 'download_locked');
         $this->start();
         $this->get($this->returnUrl('verified-download'))->assertSessionHas('shortlink_status', 'saved');
+        $this->get(route('shortlink.free'))->assertOk()->assertSee('Your download is ready')->assertSee('Discord verified');
         $this->post(route('shortlink.download'))->assertRedirect(self::DOWNLOAD);
         $this->assertDatabaseCount('shortlink_download_tickets', 1);
     }

@@ -3,6 +3,7 @@
         $required = $configuration['ticket_checkpoints'] ?? 1;
         $total = $required + ($configuration['download_checkpoints'] ?? 0);
         $status = session('shortlink_status');
+        $downloadReady = $ticketActive && $completed === $total;
         $messages = [
             'discord_required' => ['Join the Discord server to receive your key.', 'Gabung ke server Discord untuk menerima key.'],
             'discord_joined' => ['Discord membership verified. Your key is ready.', 'Keanggotaan Discord terverifikasi. Key sudah siap.'],
@@ -63,7 +64,7 @@
                     <section class="panel shortlink-card shortlink-verification" aria-labelledby="shortlink-progress-title">
                         <div class="shortlink-progress-heading">
                             <div>
-                                <h2 id="shortlink-progress-title"><x-shortlink-text en="Verification" id="Verifikasi"/></h2>
+                                <h2 id="shortlink-progress-title" class="shortlink-inline-heading"><x-icon name="shield" size="17"/><x-shortlink-text en="Verification" id="Verifikasi"/></h2>
                                 <p><x-shortlink-text en="Checkpoints completed" id="Checkpoint selesai"/></p>
                             </div>
                             <strong class="shortlink-progress-count" style="--completion: {{ round($completed / $total * 100) }}%"><span>{{ $completed }}/{{ $total }}</span></strong>
@@ -84,7 +85,7 @@
                                         <small><x-shortlink-text en="Unlock your download" id="Buka akses unduhan"/></small>
                                     @endif
                                 </div>
-                                <x-icon name="shield" size="20"/>
+                                <x-icon :name="$completed < $required ? 'key' : 'download'" size="20"/>
                             </div>
                             <form method="post" action="{{ route('shortlink.start') }}" data-shortlink-progress-form>
                                 @csrf
@@ -130,11 +131,27 @@
                             </ol>
                         </details>
                     </section>
-                    <section class="panel shortlink-card shortlink-result {{ $ticketActive ? 'is-ready' : '' }}">
-                        <div class="shortlink-result-heading">
-                            <span class="shortlink-package-icon"><x-icon name="key" size="19"/></span>
-                            <h2><x-shortlink-text en="Download access" id="Akses unduhan"/></h2>
-                        </div>
+                    <section @class(['panel', 'shortlink-card', 'shortlink-result', 'is-ready' => $ticketActive, 'is-complete' => $downloadReady]) aria-labelledby="shortlink-result-title">
+                        @if($downloadReady)
+                            <div class="shortlink-success-heading">
+                                <span class="shortlink-success-mark"><x-icon name="check" size="27"/></span>
+                                <div>
+                                    <h2 id="shortlink-result-title"><x-shortlink-text en="Your download is ready" id="Unduhan siap"/></h2>
+                                    <p>{{ $configuration['application_name'] ?? 'Free Access' }}@if(!empty($configuration['application_version'])) · {{ $configuration['application_version'] }}@endif</p>
+                                </div>
+                            </div>
+                            <ul class="shortlink-success-checks">
+                                <li><x-icon name="shield" size="15"/><x-shortlink-text en="Checkpoints verified" id="Checkpoint terverifikasi"/></li>
+                                @if(!empty($configuration['discord_invite_url']))
+                                    <li><x-icon name="message" size="15"/><x-shortlink-text en="Discord verified" id="Discord terverifikasi"/></li>
+                                @endif
+                            </ul>
+                        @else
+                            <div class="shortlink-result-heading">
+                                <span class="shortlink-package-icon"><x-icon :name="$discordRequired ? 'message' : 'key'" size="19"/></span>
+                                <h2 id="shortlink-result-title"><x-shortlink-text en="Download access" id="Akses unduhan"/></h2>
+                            </div>
+                        @endif
                         @if($discordRequired)
                             <p><x-shortlink-text en="Join the Discord server to unlock your FREE key." id="Gabung ke server Discord untuk membuka key GRATIS."/></p>
                             <form method="post" action="{{ route('shortlink.discord.authorize') }}">
@@ -154,13 +171,13 @@
                             <button type="button" class="btn secondary shortlink-action" data-copy="{{ $ticket->encrypted_ticket }}">
                                 <x-icon name="copy" size="16"/> <x-shortlink-text en="Copy access key" id="Salin key akses"/>
                             </button>
-                            <p><x-shortlink-text en="Expires" id="Berlaku hingga"/> <time datetime="{{ $ticket->expires_at->toIso8601String() }}">{{ $ticket->expires_at->timezone('Asia/Jakarta')->format('d M Y H:i') }} WIB</time></p>
+                            <p class="shortlink-key-expiry"><x-icon name="clock" size="15"/> <x-shortlink-text en="Expires" id="Berlaku hingga"/> <time datetime="{{ $ticket->expires_at->toIso8601String() }}">{{ $ticket->expires_at->timezone('Asia/Jakarta')->format('d M Y H:i') }} WIB</time></p>
                         @elseif($ticket)
                             <p><x-shortlink-text en="This key has expired or been revoked." id="Key ini kedaluwarsa atau sudah dicabut."/></p>
                         @else
                             <p><x-shortlink-text en="Your FREE key will appear here after verification." id="Key GRATIS akan tampil di sini setelah verifikasi."/></p>
                         @endif
-                        @if($ticketActive && $completed === $total)
+                        @if($downloadReady)
                             <form method="post" action="{{ route('shortlink.download') }}">
                                 @csrf
                                 <button type="submit" class="btn primary shortlink-action" data-shortlink-ad-action disabled>
@@ -172,7 +189,6 @@
                                     @endif
                                 </button>
                             </form>
-                            @if(!empty($configuration['application_version']))<p>{{ $configuration['application_version'] }}</p>@endif
                             <p><x-shortlink-text en="Opens the file host. The host controls access to its download URL." id="Membuka host file. Akses ke URL unduhan dikelola oleh host."/></p>
                         @else
                             <button type="button" class="btn secondary shortlink-action" disabled><x-icon name="lock" size="16"/> <x-shortlink-text en="Download locked" id="Unduhan terkunci"/></button>
