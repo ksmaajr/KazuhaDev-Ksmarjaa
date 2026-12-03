@@ -39,6 +39,38 @@ class LicenseDuration
         return $hours > 0 ? $hours.' jam '.$minutes.' menit' : $minutes.' menit';
     }
 
+    public static function localizedLabel(int $seconds, string $locale = 'en'): string
+    {
+        $days = intdiv($seconds, 86400);
+        $hours = intdiv($seconds % 86400, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+
+        $id = $locale === 'id';
+        $dayWord = $id ? 'hari' : ($days === 1 ? 'day' : 'days');
+        $hourWord = $id ? 'jam' : ($hours === 1 ? 'hour' : 'hours');
+        $minuteWord = $id ? 'menit' : ($minutes === 1 ? 'minute' : 'minutes');
+
+        if ($days > 0 && $hours === 0 && $minutes === 0) {
+            return $days.' '.$dayWord;
+        }
+
+        if ($days > 0) {
+            $part = $hours > 0 ? trim($hours.' '.$hourWord) : '';
+
+            return trim($days.' '.$dayWord.' '.$part);
+        }
+
+        if ($hours > 0 && $minutes === 0) {
+            return $hours.' '.$hourWord;
+        }
+
+        if ($hours > 0) {
+            return $hours.' '.$hourWord.' '.$minutes.' '.$minuteWord;
+        }
+
+        return $minutes.' '.$minuteWord;
+    }
+
     public static function productData(array $data): array
     {
         $data['duration_seconds'] = self::seconds($data);
