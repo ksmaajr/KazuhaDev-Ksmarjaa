@@ -31,7 +31,7 @@
 </div>
 <footer class="catalog-package-footer">
 <button type="button" class="btn secondary compact" data-open-dialog="edit-free-package-{{ $package->id }}"><x-icon name="edit" size="14"/> Edit</button>
-<form method="post" action="{{ route('shortlink.packages.toggle',$package) }}">@csrf<button class="btn secondary compact" type="submit"><x-icon name="{{ $package->enabled ? 'eye-off' : 'eye' }}" size="14"/> {{ $package->enabled ? 'Sembunyikan' : 'Tampilkan' }}</button></form>
+<form method="post" action="{{ route('shortlink.packages.toggle',$package) }}" data-native-submit>@csrf<button class="btn secondary compact" type="submit"><x-icon name="{{ $package->enabled ? 'eye-off' : 'eye' }}" size="14"/> {{ $package->enabled ? 'Sembunyikan' : 'Tampilkan' }}</button></form>
 <form method="post" action="{{ route('shortlink.packages.destroy',$package) }}" onsubmit="return confirm('Hapus paket ini? Sesi aktif dan key yang sudah diterbitkan tetap dipertahankan.')">@csrf @method('DELETE')<button class="btn danger compact" type="submit"><x-icon name="trash" size="14"/> Hapus</button></form>
 </footer>
 </article>
