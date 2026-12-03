@@ -57,10 +57,31 @@ class ShortlinkPackageAdminController extends Controller
 
     public function destroy(ShortlinkPackage $package): RedirectResponse
     {
-        // Package deletion intentionally never deletes provider links, sessions, or issued tickets.
-        $package->delete();
+        DB::transaction(function () use ($package): void {
+            // Revoke every session created from this package so deleted packages
+            // cannot remain visible or usable in an already-open browser session.
+            $sessions = \App\Models\ShortlinkSession::query()
+                ->where('configuration->package_id', $package->id)
+                ->lockForUpdate()
+                ->get(['id']);
 
-        return redirect()->route('shortlink.packages')->with('success', 'Package deleted. Existing links and active sessions were preserved.');
+            if ($sessions->isNotEmpty()) {
+                $sessionIds = $sessions->pluck('id');
+                \App\Models\ShortlinkDownloadTicket::query()
+                    ->whereIn('shortlink_session_id', $sessionIds)
+                    ->whereNull('revoked_at')
+                    ->update(['revoked_at' => now()]);
+
+                \App\Models\ShortlinkSession::query()
+                    ->whereIn('id', $sessionIds)
+                    ->whereNull('revoked_at')
+                    ->update(['revoked_at' => now()]);
+            }
+
+            $package->delete();
+        });
+
+        return redirect()->route('shortlink.packages')->with('success', 'Package deleted. Its active sessions and issued access keys have been revoked.');
     }
 
     private function validated(Request $request, ?ShortlinkPackage $package = null): array
