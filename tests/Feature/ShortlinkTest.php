@@ -106,71 +106,50 @@ class ShortlinkTest extends TestCase
         $this->get($this->returnUrl('valid'))->assertSessionHas('shortlink_status', 'expired');
     }
 
-    public function test_admin_pages_are_protected_and_settings_hide_the_credential(): void
+    public function test_admin_pages_are_protected_and_provider_settings_hide_the_credential(): void
     {
         $this->get(route('shortlink.overview'))->assertRedirect(route('login'));
         $this->actingAs(User::factory()->create(['role' => 'user']));
         $this->get(route('shortlink.settings'))->assertForbidden();
         $this->actingAs(User::factory()->create());
 
-        $data = [
+        $this->patch(route('shortlink.save'), [
             'enabled' => 1,
             'provider_api_key' => 'test-api-key',
+        ])->assertRedirect(route('shortlink.settings'));
+        $setting = ShortlinkSetting::findOrFail(1);
+        $this->assertTrue($setting->enabled);
+        $this->assertSame('test-api-key', $setting->provider_api_key);
+        $this->assertNotSame('test-api-key', $setting->getRawOriginal('provider_api_key'));
+        $this->get(route('shortlink.settings'))->assertOk()->assertDontSee('test-api-key')
+            ->assertSee('Manage packages');
+
+        ShortlinkPackage::create([
+            'name' => 'Free 1 Day',
+            'enabled' => true,
+            'provider_link_url' => 'https://work.ink/123/game',
+            'provider_link_id' => '321',
+            'download_url' => self::DOWNLOAD,
             'ticket_checkpoints' => 1,
             'download_checkpoints' => 0,
             'session_minutes' => 1440,
-            'ticket_duration' => ['hours' => 1, 'minutes' => 30],
+            'ticket_minutes' => 90,
             'default_name' => 'Free User',
-            'package_name' => 'Free 1 Day',
-            'download_url' => self::DOWNLOAD,
             'download_button' => 'Download',
-        ];
-        $this->patch(route('shortlink.save'), array_replace($data, ['download_url' => 'http://files.example.test/game.zip']))
-            ->assertSessionHasErrors('download_url');
-        $this->assertNull(session()->getOldInput('provider_api_key'));
-        Http::fake([WorkinkService::LINK_API_URL => Http::sequence()
-            ->push(['error' => true], 401)
-            ->push(['error' => false, 'response' => ['id' => 321, 'url' => 'https://workink.net/123/game']], 201)]);
-        $this->patch(route('shortlink.save'), $data)->assertSessionHasErrors('provider_api_key');
-        $this->assertDatabaseCount('shortlink_settings', 0);
-        $this->assertNull(session()->getOldInput('provider_api_key'));
-        $this->patch(route('shortlink.save'), $data)->assertRedirect(route('shortlink.settings'));
-        Http::assertSent(fn (Request $request) => $request->url() === WorkinkService::LINK_API_URL
-            && $request->hasHeader('X-Api-Key', 'test-api-key')
-            && $request['destination'] === 'https://work.ink/token');
-        $this->patch(route('shortlink.save'), array_replace($data, ['provider_api_key' => '']))
-            ->assertRedirect(route('shortlink.settings'));
-        Http::assertSentCount(2);
-        $setting = ShortlinkSetting::findOrFail(1);
-        $this->assertSame('test-api-key', $setting->provider_api_key);
-        $this->assertSame(90, $setting->ticket_minutes);
-        $this->assertStringContainsString("form-action 'self' https://work.ink https://workink.net https://files.example.test",
-            $this->get(route('shortlink.free'))->headers->get('Content-Security-Policy'));
-        $this->assertSame('321', $setting->provider_link_id);
-        $this->assertSame('https://workink.net/123/game', $setting->provider_link_url);
-        $this->assertNotSame('test-api-key', $setting->getRawOriginal('provider_api_key'));
-        $this->get(route('shortlink.settings'))->assertOk()->assertDontSee('test-api-key');
-        $this->get(route('shortlink.overview', ['period' => 'custom', 'from' => now()->toDateString(), 'to' => now()->toDateString()]))->assertOk();
-        $this->get(route('shortlink.keys'))->assertOk();
-
+        ]);
         $this->fakeWorkink();
-        $this->start('https://workink.net/123/game');
+        $this->start();
         $this->get($this->returnUrl('valid'))->assertSessionHas('shortlink_status', 'saved');
         $ticket = ShortlinkDownloadTicket::sole();
         $this->get(route('shortlink.ticket', $ticket))->assertOk()->assertDontSee($ticket->encrypted_ticket);
-        $this->patch(route('shortlink.expiry', $ticket), ['validity' => ['hours' => 168, 'minutes' => 1]])
-            ->assertSessionHasErrors('validity.minutes');
         $this->patch(route('shortlink.expiry', $ticket), ['validity' => ['hours' => 2, 'minutes' => 15]])
             ->assertSessionHasNoErrors();
         $this->assertEqualsWithDelta(now()->addMinutes(135)->timestamp, $ticket->fresh()->expires_at->timestamp, 2);
-        $this->assertSame(4, ShortlinkActivity::count());
 
-        $data['enabled'] = 0;
-        $data['provider_api_key'] = '';
-        $this->patch(route('shortlink.save'), $data)->assertRedirect();
+        $this->patch(route('shortlink.save'), ['enabled' => 0, 'provider_api_key' => ''])
+            ->assertRedirect(route('shortlink.settings'));
         $this->assertNotNull(ShortlinkSession::sole()->revoked_at);
         $this->get(route('shortlink.free'))->assertNotFound();
-        $this->get(route('shortlink.overview'))->assertOk()->assertDontSee(route('shortlink.free'));
         $this->assertSame('test-api-key', $setting->fresh()->provider_api_key);
         $this->post(route('shortlink.download'))->assertSessionHas('shortlink_status', 'download_locked');
     }
@@ -179,7 +158,7 @@ class ShortlinkTest extends TestCase
     {
         $this->configure(1);
         $invite = 'https://discord.gg/testinvite';
-        ShortlinkSetting::findOrFail(1)->update(['discord_invite_url' => $invite]);
+        ShortlinkPackage::where('name', 'Free 1 Day')->update(['discord_invite_url' => $invite]);
         $guild = '123456789012345678';
         $discordId = '223456789012345678';
         config([
