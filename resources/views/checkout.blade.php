@@ -17,62 +17,68 @@
 
         <!-- ═══ LEFT ZONE · SUMMARY ═══ -->
         <aside class="ck-zone ck-summary" aria-label="Order summary">
-            <div class="ck-brand"><x-icon name="device" size="17"/> KAZUHADEV</div>
+            <header class="ck-head">
+                <h1 class="ck-sum-title i18n" data-en="Order summary" data-id="Ringkasan pesanan">Order summary</h1>
+                <div class="ck-ref">
+                    <code>{{ $order->number }}</code>
+                    <button type="button" class="ck-copy" data-copy="{{ $order->number }}" aria-label="Copy invoice number"><x-icon name="copy" size="15"/></button>
+                </div>
+            </header>
 
-            <div class="ck-ref">
-                <span class="ck-ref-label i18n" data-en="Invoice" data-id="Invoice">Invoice</span>
-                <code>{{ $order->number }}</code>
-                <button type="button" class="ck-copy" data-copy="{{ $order->number }}" aria-label="Copy invoice number"><x-icon name="copy" size="15"/></button>
-            </div>
-
-            <div class="ck-package">
-                <span class="ck-eyebrow i18n" data-en="Package" data-id="Paket">Package</span>
-                <h1 class="ck-package-name">{{ $order->product_name }}</h1>
-
-                <dl class="ck-pillar">
-                    <div><dt class="i18n" data-en="Duration" data-id="Durasi">Duration</dt><dd>{{ \App\Support\LicenseDuration::label($order->duration_seconds ?? $order->days*86400) }}</dd></div>
-                    <div><dt class="i18n" data-en="Access type" data-id="Jenis akses">Access type</dt><dd>{{ $renew?'Renew same key':'New key purchase' }}</dd></div>
-                    <div><dt class="i18n" data-en="Activation" data-id="Aktivasi">Activation</dt><dd>{{ $renew?'After verified payment':'From first activation' }}</dd></div>
-                    @if($order->target_key_hint)<div><dt class="i18n" data-en="Target key" data-id="Key tujuan">Target key</dt><dd>{{ $order->target_key_hint }}</dd></div>@endif
-                </dl>
-
-                @if(!empty($order->game_snapshot))
-                    <div class="ck-games">
-                        <span class="ck-eyebrow i18n" data-en="Games in package" data-id="Game dalam paket">Games in package</span>
-                        <div class="ck-game-list">@foreach($order->game_snapshot as $game)<span class="ck-game-chip"><x-icon name="check" size="13"/> {{ $game['name'] ?? $game['code'] ?? 'Game' }}</span>@endforeach</div>
-                    </div>
+            <section class="ck-block ck-product">
+                <h2 class="ck-name">{{ $order->product_name }}</h2>
+                <p class="ck-meta">
+                    <span class="ck-meta-key i18n" data-en="Duration" data-id="Durasi">Duration</span>
+                    <span class="i18n" data-en="{{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}" data-id="{{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'id') }}">{{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}</span>
+                    <span class="ck-meta-sep" aria-hidden="true"></span>
+                    <span class="ck-meta-key i18n" data-en="Type" data-id="Jenis">Type</span>
+                    <span class="i18n" data-en="{{ $renew?'Renewal':'New key purchase' }}" data-id="{{ $renew?'Perpanjangan':'Pembelian key baru' }}">{{ $renew?'Renewal':'New key purchase' }}</span>
+                </p>
+                <p class="ck-activation i18n" data-en="{{ $renew?'Validity extends after verified payment.':'The license activates on first activation.' }}" data-id="{{ $renew?'Masa berlaku diperpanjang setelah pembayaran terverifikasi.':'Lisensi aktif sejak aktivasi pertama.' }}">{{ $renew?'Validity extends after verified payment.':'The license activates on first activation.' }}</p>
+                @if($order->target_key_hint)
+                <p class="ck-target"><span class="i18n" data-en="Target key" data-id="Key tujuan">Target key</span> <code>{{ $order->target_key_hint }}</code></p>
                 @endif
-            </div>
+                @if(!empty($order->game_snapshot))
+                <ul class="ck-game-list">
+                    @foreach($order->game_snapshot as $game)<li class="ck-game-chip"><x-icon name="check" size="13"/> {{ $game['name'] ?? $game['code'] ?? 'Game' }}</li>@endforeach
+                </ul>
+                @endif
+            </section>
 
             <div class="ck-total">
-                <strong class="ck-amount"><small>Rp</small> {{ number_format($order->amount,0,',','.') }}</strong>
-                <span class="ck-amount-status ck-amount-status-{{ $statusKey }}">
-                    <i aria-hidden="true"></i>
-                    <span class="i18n" data-en="{{ $amountEn }}" data-id="{{ $amountId }}">{{ $amountEn }}</span>
-                </span>
+                <span class="ck-total-label i18n" data-en="Total payment" data-id="Total pembayaran">Total payment</span>
+                <div class="ck-total-main">
+                    <strong class="ck-amount"><small>Rp</small> {{ number_format($order->amount,0,',','.') }}</strong>
+                    <span class="ck-badge ck-badge-{{ $statusKey }}">
+                        <i aria-hidden="true"></i>
+                        <span class="i18n" data-en="{{ $amountEn }}" data-id="{{ $amountId }}">{{ $amountEn }}</span>
+                    </span>
+                </div>
             </div>
 
-            <div class="ck-details">
+            <section class="ck-block">
                 <h2 class="ck-h i18n" data-en="Buyer" data-id="Pembeli">Buyer</h2>
-                <dl class="ck-pairs">
-                    <div><dt class="i18n" data-en="Name" data-id="Nama">Name</dt><dd>{{ $order->member_name }}</dd></div>
-                    <div><dt class="i18n" data-en="Contact" data-id="Kontak">Contact</dt><dd>{{ $order->customer_contact ?: '—' }}</dd></div>
-                    <div><dt class="i18n" data-en="Email" data-id="Email">Email</dt><dd>{{ $order->customer_email ?: '—' }}</dd></div>
+                <dl class="ck-list">
+                    <div class="ck-row"><dt class="i18n" data-en="Name" data-id="Nama">Name</dt><dd>{{ $order->member_name }}</dd></div>
+                    <div class="ck-row"><dt class="i18n" data-en="Contact" data-id="Kontak">Contact</dt><dd>{{ $order->customer_contact ?: '—' }}</dd></div>
+                    <div class="ck-row"><dt class="i18n" data-en="Email" data-id="Email">Email</dt><dd>{{ $order->customer_email ?: '—' }}</dd></div>
                 </dl>
+            </section>
 
+            <section class="ck-block">
                 <h2 class="ck-h i18n" data-en="Transaction" data-id="Transaksi">Transaction</h2>
-                <dl class="ck-pairs">
-                    <div><dt class="i18n" data-en="Method" data-id="Metode">Method</dt><dd>{{ $order->payment_provider ? $order->payment_provider.' · '.strtoupper($order->payment_method) : '—' }}</dd></div>
-                    <div><dt class="i18n" data-en="Order status" data-id="Status pesanan">Order status</dt><dd class="is-{{ $statusKey }}"><span class="i18n" data-en="{{ $isPaid?'Verified':($isCancelled?'Cancelled':'Awaiting payment') }}" data-id="{{ $isPaid?'Terverifikasi':($isCancelled?'Dibatalkan':'Menunggu pembayaran') }}">{{ $isPaid?'Verified':($isCancelled?'Cancelled':'Awaiting payment') }}</span></dd></div>
-                    <div><dt class="i18n" data-en="Mode" data-id="Mode transaksi">Mode</dt><dd>{{ ($order->gateway_mode ?: $gatewayMode)==='sandbox' ? 'Sandbox / Demo' : 'Production' }}</dd></div>
-                    <div><dt class="i18n" data-en="Created" data-id="Dibuat">Created</dt><dd>{{ $order->created_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</dd></div>
-                    @if($order->gateway_expires_at && !$isPaid && !$isCancelled)<div><dt class="i18n" data-en="Payment deadline" data-id="Batas pembayaran">Payment deadline</dt><dd>{{ $order->gateway_expires_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</dd></div>@endif
-                    @if($order->paid_at)<div><dt class="i18n" data-en="Paid" data-id="Dibayar">Paid</dt><dd>{{ $order->paid_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</dd></div>@endif
-                    @if($order->issuedLicense)<div><dt class="i18n" data-en="Registered key" data-id="Key terdaftar">Registered key</dt><dd>{{ $order->issuedLicense->key_hint }}</dd></div>@endif
+                <dl class="ck-list">
+                    <div class="ck-row"><dt class="i18n" data-en="Method" data-id="Metode">Method</dt><dd>{{ $order->payment_provider ? $order->payment_provider.' · '.strtoupper($order->payment_method) : '—' }}</dd></div>
+                    <div class="ck-row"><dt class="i18n" data-en="Order status" data-id="Status pesanan">Order status</dt><dd class="is-{{ $statusKey }}"><span class="i18n" data-en="{{ $isPaid?'Verified':($isCancelled?'Cancelled':'Awaiting payment') }}" data-id="{{ $isPaid?'Terverifikasi':($isCancelled?'Dibatalkan':'Menunggu pembayaran') }}">{{ $isPaid?'Verified':($isCancelled?'Cancelled':'Awaiting payment') }}</span></dd></div>
+                    <div class="ck-row"><dt class="i18n" data-en="Mode" data-id="Mode transaksi">Mode</dt><dd>@if(($order->gateway_mode ?: $gatewayMode)==='sandbox')<span class="ck-badge ck-badge-sandbox">Sandbox / Demo</span>@else Production @endif</dd></div>
+                    <div class="ck-row"><dt class="i18n" data-en="Created" data-id="Dibuat">Created</dt><dd>{{ $order->created_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</dd></div>
+                    @if($order->gateway_expires_at && !$isPaid && !$isCancelled)<div class="ck-row"><dt class="i18n" data-en="Payment deadline" data-id="Batas pembayaran">Payment deadline</dt><dd>{{ $order->gateway_expires_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</dd></div>@endif
+                    @if($order->paid_at)<div class="ck-row"><dt class="i18n" data-en="Paid" data-id="Dibayar">Paid</dt><dd>{{ $order->paid_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</dd></div>@endif
+                    @if($order->issuedLicense)<div class="ck-row"><dt class="i18n" data-en="Registered key" data-id="Key terdaftar">Registered key</dt><dd>{{ $order->issuedLicense->key_hint }}</dd></div>@endif
                 </dl>
+            </section>
 
-                <div class="ck-note"><x-icon name="shield" size="14"/><p class="i18n" data-en="Amount follows the invoice. Paid status is only processed after verified payment." data-id="Nominal mengikuti invoice. Status lunas hanya diproses setelah pembayaran terverifikasi.">Amount follows the invoice. Paid status is only processed after verified payment.</p></div>
-            </div>
+            <div class="ck-note"><x-icon name="shield" size="14"/><p class="i18n" data-en="Amount follows the invoice. Paid status is only processed after verified payment." data-id="Nominal mengikuti invoice. Status lunas hanya diproses setelah pembayaran terverifikasi.">Amount follows the invoice. Paid status is only processed after verified payment.</p></div>
         </aside>
 
         <!-- ═══ RIGHT ZONE · PAYMENT ═══ -->
@@ -243,42 +249,47 @@
 .ck-shell{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);gap:28px;align-items:start}
 
 /* ── left zone ── */
-.ck-summary{background:linear-gradient(165deg,var(--ck-surf),#221a33 58%);border:1px solid var(--ck-line);border-radius:18px;padding:26px;box-shadow:var(--ck-shadow);display:flex;flex-direction:column;gap:22px}
-.ck-brand{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:800;letter-spacing:.04em;color:var(--ck-lavender)}
-.ck-brand svg{color:var(--ck-accent)}
-.ck-ref{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--ck-muted)}
-.ck-ref-label{font-weight:600}
-.ck-ref code{font-size:13px;font-weight:700;color:var(--ck-text);margin-left:auto;overflow-wrap:anywhere;max-width:70%}
-.ck-copy{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--ck-line);border-radius:9px;background:var(--ck-surf-2);color:var(--ck-muted);cursor:pointer;transition:color .18s,border-color .18s}
+.ck-summary{background:linear-gradient(170deg,var(--ck-surf),color-mix(in srgb,var(--ck-surf) 93%,#000 7%));border:1px solid var(--ck-line);border-radius:16px;padding:24px;box-shadow:var(--ck-shadow);display:flex;flex-direction:column}
+.ck-head{display:flex;flex-direction:column;gap:10px;padding-bottom:18px;border-bottom:1px solid var(--ck-line-soft)}
+.ck-sum-title{margin:0;font-size:17px;line-height:1.25;letter-spacing:-.015em;font-weight:760;color:var(--ck-text)}
+.ck-ref{display:flex;align-items:center;gap:10px}
+.ck-ref code{font-size:13px;font-weight:700;color:var(--ck-text);overflow-wrap:anywhere;min-width:0}
+.ck-copy{display:grid;place-items:center;width:30px;height:30px;flex-shrink:0;border:1px solid var(--ck-line);border-radius:9px;background:var(--ck-surf-2);color:var(--ck-muted);cursor:pointer;transition:color .18s,border-color .18s}
 .ck-copy:hover{color:var(--ck-lavender);border-color:var(--ck-accent)}
 .ck-eyebrow{font-size:12px;font-weight:650;letter-spacing:.02em;color:var(--ck-lavender)}
-.ck-package{display:flex;flex-direction:column;gap:14px}
-.ck-package-name{font-size:clamp(21px,2.3vw,27px);line-height:1.18;letter-spacing:-.02em;font-weight:780;margin:0}
-.ck-pillar{display:grid;gap:2px;margin:0}
-.ck-pillar>div{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--ck-line-soft);font-size:13px}
-.ck-pillar>div:last-child{border-bottom:0}
-.ck-pillar dt{color:var(--ck-muted)}
-.ck-pillar dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
-.ck-games{display:grid;gap:8px}
-.ck-game-list{display:flex;flex-wrap:wrap;gap:6px}
-.ck-game-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ck-line);background:var(--ck-surf-2);color:var(--ck-text);border-radius:9px;padding:5px 10px;font-size:12.5px}
+.ck-block{padding-top:20px;display:flex;flex-direction:column;gap:12px}
+.ck-name{margin:0;font-size:clamp(21px,2.3vw,26px);line-height:1.2;letter-spacing:-.02em;font-weight:780;color:var(--ck-text);word-break:break-word}
+.ck-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0;font-size:13.5px;color:var(--ck-text)}
+.ck-meta-key{color:var(--ck-muted)}
+.ck-meta strong{font-weight:700}
+.ck-meta-sep{width:4px;height:4px;border-radius:50%;background:var(--ck-line);flex-shrink:0}
+.ck-activation{margin:0;font-size:13px;line-height:1.55;color:var(--ck-muted)}
+.ck-target{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin:0;font-size:12.5px;color:var(--ck-muted)}
+.ck-target code{font-size:12.5px;font-weight:700;color:var(--ck-text);overflow-wrap:anywhere}
+.ck-game-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ck-game-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ck-line);background:var(--ck-surf-2);color:var(--ck-text);border-radius:999px;padding:5px 11px;font-size:12.5px}
 .ck-game-chip svg{color:var(--ck-ok)}
-.ck-total{padding-top:4px;border-top:1px solid var(--ck-line-soft)}
-.ck-amount{display:flex;align-items:baseline;gap:4px;font-size:clamp(34px,4vw,44px);font-weight:800;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
+.ck-total{display:flex;flex-direction:column;gap:12px;padding-top:20px;border-top:1px solid var(--ck-line)}
+.ck-total-label{font-size:13px;font-weight:650;color:var(--ck-muted)}
+.ck-total-main{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;justify-content:space-between}
+.ck-amount{display:flex;align-items:baseline;gap:4px;font-size:clamp(32px,4vw,42px);font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums;color:var(--ck-text)}
 .ck-amount small{font-size:.55em;font-weight:700;color:var(--ck-muted)}
-.ck-amount-status{display:inline-flex;align-items:center;gap:7px;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--ck-muted)}
-.ck-amount-status i{width:8px;height:8px;border-radius:50%;background:currentColor}
-.ck-amount-status-ok{color:var(--ck-ok)}
-.ck-amount-status-no{color:var(--ck-danger)}
-.ck-amount-status-wait{color:var(--ck-warn)}
-.ck-amount-status-pend{color:var(--ck-lavender)}
-.ck-details{display:flex;flex-direction:column;gap:16px}
-.ck-h{font-size:12.5px;font-weight:750;letter-spacing:.02em;color:var(--ck-lavender);margin:0}
-.ck-pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 22px;margin:0}
-.ck-pairs>div{padding:7px 0;border-bottom:1px solid var(--ck-line-soft);font-size:12.5px}
-.ck-pairs dt{color:var(--ck-muted);margin-bottom:2px}
-.ck-pairs dd{margin:0;font-weight:600;overflow-wrap:anywhere;color:var(--ck-text)}
-.ck-pairs dd.is-ok{color:var(--ck-ok)}.ck-pairs dd.is-no{color:var(--ck-danger)}.ck-pairs dd.is-wait{color:var(--ck-warn)}
+.ck-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.ck-badge i{width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0}
+.ck-badge-ok{color:var(--ck-ok);background:color-mix(in srgb,var(--ck-ok) 14%,transparent)}
+.ck-badge-no{color:var(--ck-danger);background:color-mix(in srgb,var(--ck-danger) 14%,transparent)}
+.ck-badge-wait,.ck-badge-pend{color:var(--ck-warn);background:color-mix(in srgb,var(--ck-warn) 14%,transparent)}
+.ck-badge-sandbox{color:var(--ck-muted);background:var(--ck-surf-2);border:1px solid var(--ck-line);font-weight:600}
+.ck-h{margin:0;font-size:13px;font-weight:720;color:var(--ck-lavender)}
+.ck-list{display:flex;flex-direction:column;margin:0}
+.ck-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:8px 0;font-size:13.5px}
+.ck-row+.ck-row{border-top:1px solid var(--ck-line-soft)}
+.ck-row dt{color:var(--ck-muted);flex-shrink:0}
+.ck-row dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere;min-width:0;color:var(--ck-text)}
+.ck-row dd.is-ok{color:var(--ck-ok)}.ck-row dd.is-no{color:var(--ck-danger)}.ck-row dd.is-wait,.ck-row dd.is-pend{color:var(--ck-warn)}
+.ck-note{display:flex;gap:9px;align-items:flex-start;padding-top:18px;border-top:1px solid var(--ck-line-soft);font-size:12.5px;line-height:1.6;color:var(--ck-muted)}
+.ck-note svg{flex-shrink:0;margin-top:2px;color:var(--ck-accent)}
+.ck-note p{margin:0}
 .ck-note{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.6;color:var(--ck-muted)}
 .ck-note svg{flex-shrink:0;margin-top:2px;color:var(--ck-accent)}
 .ck-note p{margin:0}
@@ -376,7 +387,7 @@
 
 @media(max-width:980px){.ck-shell{grid-template-columns:1fr;gap:20px}}
 @media(max-width:760px){.ck-page-header{gap:12px;padding:0 14px 18px}}
-@media(max-width:560px){.czo{padding:0 14px 32px}.ck-summary{padding:20px}.ck-pairs{grid-template-columns:1fr}.ck-pay{padding:2px}.ck-nav{gap:10px}.ck-key-actions{flex-direction:column}.ck-site-nav{width:100%;justify-content:space-between;border-top:1px solid var(--ck-line-soft);padding-top:10px}.ck-page-footer{flex-direction:column;align-items:flex-start;gap:10px;padding:18px 14px 6px}.ck-confirm{flex-wrap:wrap;gap:8px 12px}.ck-confirm .ck-text-btn{margin-left:auto}.ck-terms-consent,.ck-terms-details{min-width:0}.ck-method{gap:12px;padding:13px 14px}}
+@media(max-width:560px){.czo{padding:0 14px 32px}.ck-summary{padding:18px}.ck-row{flex-direction:column;align-items:flex-start;gap:2px}.ck-row dd{text-align:left}.ck-total-main{align-items:flex-start}.ck-pay{padding:2px}.ck-nav{gap:10px}.ck-key-actions{flex-direction:column}.ck-site-nav{width:100%;justify-content:space-between;border-top:1px solid var(--ck-line-soft);padding-top:10px}.ck-page-footer{flex-direction:column;align-items:flex-start;gap:10px;padding:18px 14px 6px}.ck-confirm{flex-wrap:wrap;gap:8px 12px}.ck-confirm .ck-text-btn{margin-left:auto}.ck-terms-consent,.ck-terms-details{min-width:0}.ck-method{gap:12px;padding:13px 14px}}
 @media(prefers-reduced-motion:reduce){.ck-confirm-dot{animation:none}.ck-btn,.ck-method,.ck-back,.ck-copy,.ck-lang-btn,.ck-text-btn,.ck-cancel summary,.ck-text-link{transition:none}}
 </style>
 
