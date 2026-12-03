@@ -1,7 +1,7 @@
 @props(['title', 'description', 'descriptionId'])
 <x-layout :title="$title" section="ShortLink">
     <div class="overview-studio shortlink-surface">
-        <header class="ov-hero shortlink-hero">
+        <header class="ov-hero shortlink-hero shortlink-admin-hero" data-no-ui-icon>
             <div class="ov-hero-copy">
                 <div class="ov-kicker"><span></span> SHORTLINK</div>
                 <h1>{{ $title }}<span>.</span></h1>
@@ -13,7 +13,7 @@
                 @endif
             </div>
         </header>
-        <nav class="shortlink-tabs" aria-label="ShortLink">
+        <nav class="shortlink-tabs shortlink-page-nav" aria-label="ShortLink" data-no-ui-icon>
             @foreach(['overview' => 'Overview', 'keys' => 'Access Keys', 'settings' => 'Settings'] as $page => $label)
                 @php($selected = request()->routeIs('shortlink.'.$page) || ($page === 'keys' && request()->routeIs('shortlink.ticket')))
                 <a class="btn {{ $selected ? 'primary' : 'secondary' }}" href="{{ route('shortlink.'.$page) }}" @if($selected) aria-current="page" @endif>{{ $label }}</a>

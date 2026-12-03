@@ -130,11 +130,11 @@ class ShortlinkAdminController extends Controller
 
     public function expiry(Request $request, ShortlinkDownloadTicket $ticket): RedirectResponse
     {
-        $validated = $request->validate(['minutes' => ['required', 'integer', 'min:1', 'max:10080']]);
-        DB::transaction(function () use ($ticket, $validated): void {
+        $minutes = $this->durationMinutes($request, 'validity', 'minutes', 1);
+        DB::transaction(function () use ($ticket, $minutes): void {
             $session = ShortlinkSession::lockForUpdate()->findOrFail($ticket->shortlink_session_id);
             $updated = ShortlinkDownloadTicket::whereKey($ticket->id)->whereNull('revoked_at')
-                ->update(['expires_at' => now()->addMinutes((int) $validated['minutes'])]);
+                ->update(['expires_at' => now()->addMinutes($minutes)]);
             if ($updated) {
                 ShortlinkActivity::create(['shortlink_session_id' => $session->id, 'event' => 'ticket_expiry_updated']);
             }
@@ -160,8 +160,6 @@ class ShortlinkAdminController extends Controller
             'provider_link_id' => ['nullable', 'required_if:enabled,1', 'regex:/^[1-9][0-9]{0,19}$/D'],
             'ticket_checkpoints' => ['required', 'integer', 'between:1,20'],
             'download_checkpoints' => ['required', 'integer', 'between:0,20'],
-            'session_minutes' => ['required', 'integer', 'between:5,10080'],
-            'ticket_minutes' => ['required', 'integer', 'between:5,10080'],
             'default_name' => ['required', 'string', 'max:100'],
             'package_name' => ['required', 'string', 'max:100'],
             'download_url' => ['nullable', 'required_if:enabled,1', 'url:https', 'max:2048'],
@@ -169,6 +167,9 @@ class ShortlinkAdminController extends Controller
             'application_version' => ['nullable', 'string', 'max:60'],
             'download_button' => ['required', 'string', 'max:40'],
         ]);
+        $credentials['session_minutes'] = $this->durationMinutes($request, 'session_duration', 'session_minutes', 5);
+        $credentials['ticket_minutes'] = $this->durationMinutes($request, 'ticket_duration', 'ticket_minutes', 5);
+
         if (! empty($credentials['provider_link_url']) && ! WorkinkService::isLink($credentials['provider_link_url'])) {
             throw ValidationException::withMessages(['provider_link_url' => __('Use a Work.ink HTTPS link without a query string.')]);
         }
@@ -198,5 +199,27 @@ class ShortlinkAdminController extends Controller
         }, 3);
 
         return redirect()->route('shortlink.settings')->with('success', 'ShortLink settings saved.');
+    }
+
+    private function durationMinutes(Request $request, string $field, string $legacyField, int $minimum): int
+    {
+        if (! $request->has($field) && $request->has($legacyField)) {
+            $validated = $request->validate([$legacyField => ['required', 'integer', "between:$minimum,10080"]]);
+
+            return (int) $validated[$legacyField];
+        }
+
+        $parts = $request->validate([
+            $field.'.hours' => ['required', 'integer', 'between:0,168'],
+            $field.'.minutes' => ['required', 'integer', 'between:0,59'],
+        ])[$field];
+        $total = (int) $parts['hours'] * 60 + (int) $parts['minutes'];
+        if ($total < $minimum || $total > 10080) {
+            throw ValidationException::withMessages([
+                $field.'.minutes' => __('Enter a duration between :min minutes and 168 hours.', ['min' => $minimum]),
+            ]);
+        }
+
+        return $total;
     }
 }

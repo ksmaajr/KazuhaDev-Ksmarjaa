@@ -124,7 +124,7 @@ class ShortlinkTest extends TestCase
             'ticket_checkpoints' => 1,
             'download_checkpoints' => 0,
             'session_minutes' => 1440,
-            'ticket_minutes' => 1440,
+            'ticket_duration' => ['hours' => 1, 'minutes' => 30],
             'default_name' => 'Free User',
             'package_name' => 'Free 1 Day',
             'download_url' => self::DOWNLOAD,
@@ -136,6 +136,7 @@ class ShortlinkTest extends TestCase
         $this->patch(route('shortlink.save'), $data)->assertRedirect(route('shortlink.settings'));
         $setting = ShortlinkSetting::findOrFail(1);
         $this->assertSame('test-api-key', $setting->provider_api_key);
+        $this->assertSame(90, $setting->ticket_minutes);
         $this->assertNotSame('test-api-key', $setting->getRawOriginal('provider_api_key'));
         $this->get(route('shortlink.settings'))->assertOk()->assertDontSee('test-api-key');
         $this->get(route('shortlink.overview', ['period' => 'custom', 'from' => now()->toDateString(), 'to' => now()->toDateString()]))->assertOk();
@@ -146,7 +147,12 @@ class ShortlinkTest extends TestCase
         $this->get($this->returnUrl('valid'))->assertSessionHas('shortlink_status', 'saved');
         $ticket = ShortlinkDownloadTicket::sole();
         $this->get(route('shortlink.ticket', $ticket))->assertOk()->assertDontSee($ticket->encrypted_ticket);
-        $this->assertSame(3, ShortlinkActivity::count());
+        $this->patch(route('shortlink.expiry', $ticket), ['validity' => ['hours' => 168, 'minutes' => 1]])
+            ->assertSessionHasErrors('validity.minutes');
+        $this->patch(route('shortlink.expiry', $ticket), ['validity' => ['hours' => 2, 'minutes' => 15]])
+            ->assertSessionHasNoErrors();
+        $this->assertEqualsWithDelta(now()->addMinutes(135)->timestamp, $ticket->fresh()->expires_at->timestamp, 2);
+        $this->assertSame(4, ShortlinkActivity::count());
 
         $data['enabled'] = 0;
         $data['provider_api_key'] = '';

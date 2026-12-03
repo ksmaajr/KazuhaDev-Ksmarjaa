@@ -1,16 +1,19 @@
 <x-shortlink-admin title="Settings" description="Configure Work.ink verification and FREE download access." description-id="Atur verifikasi Work.ink dan akses unduhan GRATIS.">
-    <form method="post" action="{{ route('shortlink.save') }}" data-shortlink-settings data-confirm="Save the configuration? Changes to the provider or download URL end existing Free Access sessions.">
+    <form method="post" action="{{ route('shortlink.save') }}" class="shortlink-settings-form" data-shortlink-settings data-confirm="Save the configuration? Changes to the provider or download URL end existing Free Access sessions.">
         @csrf @method('PATCH')
-        <nav class="shortlink-tabs" aria-label="Settings sections">
+        <nav class="shortlink-section-nav" aria-label="Settings sections" data-no-ui-icon>
             @foreach(['provider' => 'Provider','checkpoints' => 'Checkpoints','keys' => 'Access Keys','download' => 'Download','session' => 'Session','security' => 'Security'] as $section => $label)
-                <a class="btn secondary compact" href="#shortlink-{{ $section }}">{{ $label }}</a>
+                <a href="#shortlink-{{ $section }}">{{ $label }}</a>
             @endforeach
         </nav>
         <div class="shortlink-admin-grid">
             <section class="panel shortlink-card" id="shortlink-provider">
                 <h2>Provider</h2>
                 <input type="hidden" name="enabled" value="0">
-                <label class="shortlink-checkbox"><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $settings?->enabled))> <x-shortlink-text en="Enable Free Access" id="Aktifkan Free Access"/></label>
+                <label class="shortlink-toggle">
+                    <x-shortlink-text en="Enable Free Access" id="Aktifkan Free Access"/>
+                    <input type="checkbox" role="switch" name="enabled" value="1" @checked(old('enabled', $settings?->enabled))>
+                </label>
                 <p><x-shortlink-text en="Turn off Free Access to hide the public page and end active sessions." id="Matikan Free Access untuk menyembunyikan halaman publik dan mengakhiri sesi aktif."/></p>
                 <label>Work.ink API key <input type="password" name="provider_api_key" maxlength="512" autocomplete="new-password" placeholder="{{ $settings?->provider_api_key ? '••••••••••••' : '' }}"></label>
                 <p><x-shortlink-text en="Leave the key blank to keep the saved credential." id="Kosongkan key untuk memakai kredensial yang tersimpan."/></p>
@@ -39,7 +42,7 @@
                 <h2>Access Keys</h2>
                 <label><x-shortlink-text en="Default recipient" id="Nama penerima default"/><input maxlength="100" required name="default_name" value="{{ old('default_name', $settings?->default_name ?? 'Free User') }}"></label>
                 <label><x-shortlink-text en="Package name" id="Nama paket"/><input maxlength="100" required name="package_name" value="{{ old('package_name', $settings?->package_name ?? 'Free 1 Day') }}"></label>
-                <label><x-shortlink-text en="Key validity (minutes)" id="Masa berlaku key (menit)"/><input type="number" required name="ticket_minutes" min="5" max="10080" value="{{ old('ticket_minutes', $settings?->ticket_minutes ?? 1440) }}"></label>
+                <x-duration-picker id="shortlink-ticket-duration" name="ticket_duration" label="Access key validity" :seconds="($settings?->ticket_minutes ?? 1440) * 60" :restore="true" :min-minutes="5" :max-hours="168" :days="[1,3,7]"/>
             </section>
             <section class="panel shortlink-card" id="shortlink-download">
                 <h2>Download</h2>
@@ -50,7 +53,7 @@
             </section>
             <section class="panel shortlink-card" id="shortlink-session">
                 <h2>Session</h2>
-                <label><x-shortlink-text en="Session validity (minutes)" id="Masa berlaku sesi (menit)"/><input type="number" required name="session_minutes" min="5" max="10080" value="{{ old('session_minutes', $settings?->session_minutes ?? 1440) }}"></label>
+                <x-duration-picker id="shortlink-session-duration" name="session_duration" label="Session validity" :seconds="($settings?->session_minutes ?? 1440) * 60" :restore="true" :min-minutes="5" :max-hours="168" :days="[1,3,7]"/>
                 <p><x-shortlink-text en="Visitors resume progress in the same browser while their session remains valid." id="Pengunjung melanjutkan progres di browser yang sama selama sesi berlaku."/></p>
             </section>
             <section class="panel shortlink-card" id="shortlink-security">

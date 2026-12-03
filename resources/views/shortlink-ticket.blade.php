@@ -8,9 +8,9 @@
             @if($ticket->revoked_at)
                 <p><x-shortlink-text en="Revoked" id="Dicabut"/> {{ $ticket->revoked_at->timezone('Asia/Jakarta')->format('d M Y H:i') }} WIB</p>
             @else
-                <form method="post" action="{{ route('shortlink.expiry', $ticket) }}" class="shortlink-filters">
+                <form method="post" action="{{ route('shortlink.expiry', $ticket) }}" class="shortlink-expiry-form">
                     @csrf @method('PATCH')
-                    <label><x-shortlink-text en="New validity from now (minutes)" id="Masa berlaku baru dari sekarang (menit)"/><input type="number" name="minutes" min="1" max="10080" required></label>
+                    <x-duration-picker id="shortlink-new-expiry" name="validity" label="New validity from now" :seconds="86400" :restore="true" :max-hours="168" :days="[1,3,7]"/>
                     <button class="btn secondary"><x-shortlink-text en="Update expiry" id="Perbarui masa berlaku"/></button>
                 </form>
                 <form method="post" action="{{ route('shortlink.revoke', $ticket) }}" data-confirm="This key will lose download access." data-confirm-tone="danger">

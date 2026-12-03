@@ -24,7 +24,7 @@
                 <div class="ov-hero-side">
                     <span class="ov-muted"><x-shortlink-text en="Free package" id="Paket gratis"/></span>
                     <strong>{{ $configuration['package_name'] ?? 'Free 1 Day' }}</strong>
-                    <span class="ov-muted">{{ $configuration['ticket_minutes'] ?? 1440 }} <x-shortlink-text en="minutes from issuance" id="menit sejak diterbitkan"/></span>
+                    <span class="ov-muted">@php($validity = $configuration['ticket_minutes'] ?? 1440)<x-shortlink-text :en="intdiv($validity, 60).' h '.($validity % 60).' min from issuance'" :id="intdiv($validity, 60).' jam '.($validity % 60).' menit sejak terbit'"/></span>
                 </div>
             @endif
         </header>
