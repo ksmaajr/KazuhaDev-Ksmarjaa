@@ -55,9 +55,20 @@
             @endif
 
             @if(!$available)
-                <section class="panel shortlink-card">
-                    <h2><x-shortlink-text en="Free Access is unavailable" id="Free Access sedang tidak tersedia"/></h2>
-                    <p><x-shortlink-text en="Please check back later." id="Silakan kembali lagi nanti."/></p>
+                <section class="panel shortlink-card shortlink-empty-state" aria-labelledby="shortlink-unavailable-title">
+                    <div class="shortlink-empty-visual" aria-hidden="true">
+                        <span class="shortlink-empty-orbit shortlink-empty-orbit-one"></span>
+                        <span class="shortlink-empty-orbit shortlink-empty-orbit-two"></span>
+                        <span class="shortlink-empty-icon"><x-icon name="package" size="34"/></span>
+                        <span class="shortlink-empty-spark shortlink-empty-spark-one"></span>
+                        <span class="shortlink-empty-spark shortlink-empty-spark-two"></span>
+                    </div>
+                    <div class="shortlink-empty-copy">
+                        <span class="shortlink-empty-eyebrow"><span class="shortlink-status-dot"></span> ACCESS STATUS</span>
+                        <h2 id="shortlink-unavailable-title">No free packages available</h2>
+                        <p>There are currently no published Free Access packages. Please check back soon — new access options may be added at any time.</p>
+                        <div class="shortlink-empty-status"><x-icon name="clock" size="16"/> <span>Temporarily unavailable</span></div>
+                    </div>
                 </section>
             @else
                 @if(!$active)
@@ -225,6 +236,19 @@
                 </div>
                 @endif
             @endif
+                <section class="panel shortlink-card shortlink-howto" aria-labelledby="shortlink-howto-title">
+                    <div class="shortlink-howto-heading">
+                        <span class="shortlink-howto-kicker">QUICK GUIDE</span>
+                        <h2 id="shortlink-howto-title">How Free Access works</h2>
+                        <p>Follow these three simple steps to get your free download.</p>
+                    </div>
+                    <ol class="shortlink-howto-steps">
+                        <li><span class="shortlink-howto-number">01</span><span class="shortlink-howto-icon"><x-icon name="package" size="19"/></span><div><strong>Choose a package</strong><p>Pick the access duration that suits you.</p></div></li>
+                        <li><span class="shortlink-howto-number">02</span><span class="shortlink-howto-icon"><x-icon name="shield" size="19"/></span><div><strong>Complete the checkpoints</strong><p>Follow each verification step to unlock your access key.</p></div></li>
+                        <li><span class="shortlink-howto-number">03</span><span class="shortlink-howto-icon"><x-icon name="download" size="19"/></span><div><strong>Get your download</strong><p>Copy your key and continue to the available download.</p></div></li>
+                    </ol>
+                    <p class="shortlink-howto-footnote"><x-icon name="info" size="15"/> Your progress is saved in this browser while your session remains valid.</p>
+                </section>
         </div>
     </div>
 </x-shortlink-public-layout>
