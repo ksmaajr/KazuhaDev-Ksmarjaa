@@ -175,6 +175,74 @@ class ShortlinkTest extends TestCase
         $this->post(route('shortlink.download'))->assertSessionHas('shortlink_status', 'download_locked');
     }
 
+    public function test_discord_membership_is_required_between_key_and_download_checkpoints(): void
+    {
+        $this->configure(1);
+        $invite = 'https://discord.gg/testinvite';
+        ShortlinkSetting::findOrFail(1)->update(['discord_invite_url' => $invite]);
+        $guild = '123456789012345678';
+        $discordId = '223456789012345678';
+        config([
+            'discord.application_id' => '323456789012345678',
+            'discord.guild_id' => $guild,
+            'discord.token' => 'test-discord-bot-token',
+            'discord.oauth_client_secret' => 'test-discord-secret',
+        ]);
+        $api = 'https://discord.com/api/v10';
+        $this->fakeWorkink();
+        $pending = true;
+        $inviteGuild = $guild;
+        Http::fake([
+            $api.'/invites/testinvite' => function () use (&$inviteGuild) {
+                return Http::response(['guild' => ['id' => $inviteGuild]]);
+            },
+            $api.'/oauth2/token' => Http::response(['access_token' => 'test-access-token']),
+            $api.'/users/@me' => Http::response(['id' => $discordId]),
+            $api.'/guilds/'.$guild.'/members/'.$discordId => function (Request $request) use ($discordId, &$pending) {
+                return $request->method() === 'PUT'
+                    ? Http::response('', 204)
+                    : Http::response(['user' => ['id' => $discordId], 'pending' => $pending]);
+            },
+        ]);
+        $this->post(route('shortlink.discord.authorize'))->assertSessionHas('shortlink_status', 'discord_required');
+        $this->start();
+        $this->get($this->returnUrl('verified-key'))->assertSessionHas('shortlink_status', 'saved');
+        $this->get(route('shortlink.free'))->assertOk()->assertSee('Join Discord');
+        $this->post(route('shortlink.start'))->assertSessionHas('shortlink_status', 'discord_required');
+        $this->post(route('shortlink.download'))->assertSessionHas('shortlink_status', 'download_locked');
+        $this->assertDatabaseCount('shortlink_download_tickets', 0);
+
+        $auth = $this->post(route('shortlink.discord.authorize'))->assertRedirect();
+        parse_str(parse_url($auth->headers->get('Location'), PHP_URL_QUERY), $query);
+        $this->assertSame('identify guilds.join', $query['scope']);
+        $callback = route('shortlink.discord.callback', ['code' => 'test-code', 'state' => $query['state']]);
+        $this->get(route('shortlink.discord.callback', ['code' => 'test-code', 'state' => str_repeat('x', 64)]))
+            ->assertSessionHas('shortlink_status', 'discord_retry');
+
+        $inviteGuild = '999456789012345678';
+        $this->get($callback)->assertSessionHas('shortlink_status', 'discord_unavailable');
+        $this->assertDatabaseCount('shortlink_download_tickets', 0);
+        $inviteGuild = $guild;
+        $auth = $this->post(route('shortlink.discord.authorize'))->assertRedirect();
+        parse_str(parse_url($auth->headers->get('Location'), PHP_URL_QUERY), $query);
+        $callback = route('shortlink.discord.callback', ['code' => 'test-code', 'state' => $query['state']]);
+        $this->get($callback)->assertSessionHas('shortlink_status', 'discord_pending');
+        $this->assertDatabaseCount('shortlink_download_tickets', 0);
+        $this->get($callback)->assertSessionHas('shortlink_status', 'discord_retry');
+
+        $pending = false;
+        $auth = $this->post(route('shortlink.discord.authorize'))->assertRedirect();
+        parse_str(parse_url($auth->headers->get('Location'), PHP_URL_QUERY), $query);
+        $this->get(route('shortlink.discord.callback', ['code' => 'test-code', 'state' => $query['state']]))
+            ->assertRedirect(route('shortlink.free'))->assertSessionHas('shortlink_status', 'discord_joined');
+        $this->assertDatabaseCount('shortlink_download_tickets', 1);
+        $this->post(route('shortlink.download'))->assertSessionHas('shortlink_status', 'download_locked');
+        $this->start();
+        $this->get($this->returnUrl('verified-download'))->assertSessionHas('shortlink_status', 'saved');
+        $this->post(route('shortlink.download'))->assertRedirect(self::DOWNLOAD);
+        $this->assertDatabaseCount('shortlink_download_tickets', 1);
+    }
+
     private function configure(int $additionalCheckpoints = 0): void
     {
         ShortlinkSetting::create([

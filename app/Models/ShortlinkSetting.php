@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class ShortlinkSetting extends Model
 {
-    protected $fillable = ['enabled', 'provider_api_key', 'provider_link_url', 'provider_link_id', 'ticket_checkpoints', 'download_checkpoints', 'session_minutes', 'ticket_minutes', 'default_name', 'package_name', 'download_url', 'application_name', 'application_version', 'download_button'];
+    protected $fillable = ['enabled', 'provider_api_key', 'provider_link_url', 'provider_link_id', 'ticket_checkpoints', 'download_checkpoints', 'session_minutes', 'ticket_minutes', 'default_name', 'package_name', 'download_url', 'application_name', 'application_version', 'download_button', 'discord_invite_url'];
 
     protected $hidden = ['provider_api_key'];
 

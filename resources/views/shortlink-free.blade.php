@@ -4,6 +4,11 @@
         $total = $required + ($configuration['download_checkpoints'] ?? 0);
         $status = session('shortlink_status');
         $messages = [
+            'discord_required' => ['Join the Discord server to receive your key.', 'Gabung ke server Discord untuk menerima key.'],
+            'discord_joined' => ['Discord membership verified. Your key is ready.', 'Keanggotaan Discord terverifikasi. Key sudah siap.'],
+            'discord_pending' => ['Finish Discord server screening, then try again.', 'Selesaikan persyaratan masuk server Discord, lalu coba lagi.'],
+            'discord_retry' => ['Discord authorization expired or was canceled. Try again.', 'Otorisasi Discord kedaluwarsa atau dibatalkan. Coba lagi.'],
+            'discord_unavailable' => ['Discord membership could not be verified. Your progress is saved.', 'Keanggotaan Discord belum bisa diverifikasi. Progres tetap tersimpan.'],
             'saved' => ['Progress saved.', 'Progres tersimpan.'],
             'expired' => ['This checkpoint or session expired. Start again to continue.', 'Checkpoint atau sesi kedaluwarsa. Mulai lagi untuk melanjutkan.'],
             'verification_failed' => ['Verification failed. Start a new checkpoint and try again.', 'Verifikasi gagal. Mulai checkpoint baru dan coba lagi.'],
@@ -75,7 +80,7 @@
                             </li>
                         @endfor
                     </ol>
-                    @if($completed < $total && (!$ticket || $ticketActive))
+                    @if(!$discordRequired && $completed < $total && (!$ticket || $ticketActive))
                         <form method="post" action="{{ route('shortlink.start') }}" data-shortlink-progress-form>
                             @csrf
                             <button class="btn primary shortlink-action" type="submit">
@@ -95,7 +100,18 @@
                 <section class="panel shortlink-card shortlink-result {{ $ticketActive ? 'is-ready' : '' }}">
                     <span class="stat-icon"><x-icon name="key" size="21"/></span>
                     <h2><x-shortlink-text en="Download access" id="Akses unduhan"/></h2>
-                    @if($ticketActive)
+                    @if($discordRequired)
+                        <p><x-shortlink-text en="Join the Discord server to unlock your FREE key." id="Gabung ke server Discord untuk membuka key GRATIS."/></p>
+                        <form method="post" action="{{ route('shortlink.discord.authorize') }}">
+                            @csrf
+                            <button type="submit" class="btn primary shortlink-action">
+                                <x-icon name="message" size="16"/> <x-shortlink-text en="Join Discord" id="Gabung Discord"/>
+                            </button>
+                        </form>
+                        @if(in_array($status, ['discord_pending', 'discord_unavailable'], true))
+                            <a class="btn secondary shortlink-action" href="{{ $configuration['discord_invite_url'] }}" target="_blank" rel="noopener noreferrer"><x-shortlink-text en="Open Discord invite" id="Buka invite Discord"/></a>
+                        @endif
+                    @elseif($ticketActive)
                         <div class="shortlink-key">
                             <span class="badge">FREE</span>
                             <code>{{ $ticket->encrypted_ticket }}</code>

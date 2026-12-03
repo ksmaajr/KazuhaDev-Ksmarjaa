@@ -6,6 +6,7 @@ use App\Models\ShortlinkActivity;
 use App\Models\ShortlinkCheckpoint;
 use App\Models\ShortlinkSession;
 use App\Models\ShortlinkSetting;
+use App\Services\ShortlinkDiscordService;
 use App\Services\WorkinkService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,7 @@ class ShortlinkController extends Controller
 {
     private const COOKIE = 'shortlink_access';
 
-    public function __construct(private WorkinkService $provider) {}
+    public function __construct(private WorkinkService $provider, private ShortlinkDiscordService $discord) {}
 
     public function show(Request $request): Response
     {
@@ -36,10 +37,12 @@ class ShortlinkController extends Controller
         ]) ?? [];
         $completed = $active ? $session->checkpoints()->whereNotNull('verified_at')->count() : 0;
         $ticket = $active ? $session->ticket : null;
+        $discordRequired = $active && ! $ticket && $this->needsDiscord($session, $completed);
+        $request->attributes->set('shortlink_discord_required', $discordRequired);
         $ticketActive = $ticket && ! $ticket->revoked_at && $ticket->expires_at->isFuture();
 
         return response()->view('shortlink-free', compact(
-            'available', 'active', 'session', 'configuration', 'completed', 'ticket', 'ticketActive'
+            'available', 'active', 'session', 'configuration', 'completed', 'ticket', 'ticketActive', 'discordRequired'
         ));
     }
 
@@ -68,7 +71,7 @@ class ShortlinkController extends Controller
                     'configuration' => $settings->only([
                         'provider_link_id', 'provider_link_url', 'ticket_checkpoints',
                         'download_checkpoints', 'ticket_minutes', 'default_name', 'package_name',
-                        'download_url', 'application_name', 'application_version', 'download_button',
+                        'download_url', 'application_name', 'application_version', 'download_button', 'discord_invite_url',
                     ]),
                     'expires_at' => now()->addMinutes($newSessionMinutes),
                 ]);
@@ -77,7 +80,12 @@ class ShortlinkController extends Controller
                 return [$session, null, false, 'download_locked'];
             }
 
-            $position = $session->checkpoints()->whereNotNull('verified_at')->count() + 1;
+            $completed = $this->completed($session);
+            if (! $session->ticket && $this->needsDiscord($session, $completed)) {
+                return [$session, null, false, 'discord_required'];
+            }
+
+            $position = $completed + 1;
             if ($position > $this->total($session)) {
                 return [$session, null, false, 'saved'];
             }
@@ -157,21 +165,17 @@ class ShortlinkController extends Controller
                     return $current->provider_token_digest === $digest;
                 }
 
+                $completed = $this->completed($locked);
+                if ($current->position !== $completed + 1
+                    || (! $locked->ticket && $this->needsDiscord($locked, $completed))) {
+                    return false;
+                }
+
                 $current->update(['provider_token_digest' => $digest, 'verified_at' => now()]);
                 $this->record($locked, 'checkpoint_completed');
-
-                $config = $locked->configuration;
-                if ($current->position === $config['ticket_checkpoints']) {
-                    $key = 'FREE-'.Str::random(32);
-                    $locked->ticket()->create([
-                        'ticket_digest' => hash('sha256', $key),
-                        'encrypted_ticket' => $key,
-                        'key_hint' => 'FREE-…'.substr($key, -6),
-                        'name' => $config['default_name'],
-                        'package_name' => $config['package_name'],
-                        'expires_at' => now()->addMinutes($config['ticket_minutes']),
-                    ]);
-                    $this->record($locked, 'ticket_issued');
+                if ($current->position === $locked->configuration['ticket_checkpoints']
+                    && ! $this->needsDiscord($locked, $current->position)) {
+                    $this->issueTicket($locked);
                 }
 
                 return true;
@@ -181,6 +185,78 @@ class ShortlinkController extends Controller
         }
 
         return $this->back($saved ? 'saved' : 'verification_failed');
+    }
+
+    public function authorizeDiscord(Request $request): RedirectResponse
+    {
+        $session = $this->session($request);
+        if (! ShortlinkSetting::find(1)?->enabled || ! $this->active($session)
+            || $session->ticket || ! $this->needsDiscord($session, $this->completed($session))) {
+            return $this->back('discord_required');
+        }
+        if (! $this->discord->configured()) {
+            return $this->back('discord_unavailable');
+        }
+
+        $state = Str::random(64);
+        $request->session()->put('shortlink.discord', [
+            'state' => hash('sha256', $state),
+            'session' => $session->id,
+            'expires' => now()->addMinutes(10)->timestamp,
+        ]);
+
+        return redirect()->away('https://discord.com/oauth2/authorize?'.http_build_query([
+            'client_id' => config('discord.application_id'),
+            'response_type' => 'code',
+            'scope' => 'identify guilds.join',
+            'redirect_uri' => route('shortlink.discord.callback'),
+            'state' => $state,
+        ], encoding_type: PHP_QUERY_RFC3986), 303);
+    }
+
+    public function discordCallback(Request $request): RedirectResponse
+    {
+        $state = $request->query('state');
+        $code = $request->query('code');
+        $session = $this->session($request);
+        $saved = $request->session()->get('shortlink.discord');
+        if (! is_string($state) || strlen($state) !== 64 || ! is_array($saved)
+            || ! hash_equals($saved['state'], hash('sha256', $state))
+            || $saved['expires'] <= now()->timestamp || $saved['session'] !== $session?->id) {
+            return $this->back('discord_retry');
+        }
+
+        $request->session()->forget('shortlink.discord');
+        if (! is_string($code) || $code === '' || strlen($code) > 512
+            || ! ShortlinkSetting::find(1)?->enabled || ! $this->active($session)
+            || $session->ticket || ! $this->needsDiscord($session, $this->completed($session))) {
+            return $this->back('discord_retry');
+        }
+
+        if (! $this->discord->inviteMatchesGuild($session->configuration['discord_invite_url'])) {
+            return $this->back('discord_unavailable');
+        }
+
+        $result = $this->discord->join($code);
+        if ($result !== 'discord_joined') {
+            return $this->back($result);
+        }
+
+        $issued = DB::transaction(function () use ($session): bool {
+            $settings = ShortlinkSetting::lockForUpdate()->find(1);
+            $locked = ShortlinkSession::lockForUpdate()->find($session->id);
+            if (! $settings?->enabled || ! $this->active($locked) || $locked->ticket
+                || $locked->configuration['discord_invite_url'] !== $settings->discord_invite_url
+                || ! $this->needsDiscord($locked, $this->completed($locked))) {
+                return false;
+            }
+
+            $this->issueTicket($locked);
+
+            return true;
+        }, 3);
+
+        return $this->back($issued ? 'discord_joined' : 'discord_retry');
     }
 
     public function download(Request $request): RedirectResponse
@@ -218,6 +294,32 @@ class ShortlinkController extends Controller
     private function active(?ShortlinkSession $session): bool
     {
         return $session && ! $session->revoked_at && $session->expires_at->isFuture();
+    }
+
+    private function completed(ShortlinkSession $session): int
+    {
+        return $session->checkpoints()->whereNotNull('verified_at')->count();
+    }
+
+    private function needsDiscord(ShortlinkSession $session, int $completed): bool
+    {
+        return filled($session->configuration['discord_invite_url'] ?? null)
+            && $completed >= $session->configuration['ticket_checkpoints'];
+    }
+
+    private function issueTicket(ShortlinkSession $session): void
+    {
+        $config = $session->configuration;
+        $key = 'FREE-'.Str::random(32);
+        $session->ticket()->create([
+            'ticket_digest' => hash('sha256', $key),
+            'encrypted_ticket' => $key,
+            'key_hint' => 'FREE-…'.substr($key, -6),
+            'name' => $config['default_name'],
+            'package_name' => $config['package_name'],
+            'expires_at' => now()->addMinutes($config['ticket_minutes']),
+        ]);
+        $this->record($session, 'ticket_issued');
     }
 
     private function total(ShortlinkSession $session): int

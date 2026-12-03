@@ -38,9 +38,11 @@ Route::get('/game-artwork/{game}/{kind}', [GameController::class, 'artwork'])->w
 Route::get('/screenshots/{screenshot}/image', [ScreenshotController::class, 'image'])->name('screenshots.image');
 Route::prefix('free-access')->name('shortlink.')->group(function (): void {
     Route::get('/', [ShortlinkController::class, 'show'])->name('free');
-    Route::post('/start', [ShortlinkController::class, 'start'])->middleware('throttle:12,1')->block(15, 10)->name('start');
-    Route::get('/callback', [ShortlinkController::class, 'callback'])->middleware('throttle:30,1')->name('callback');
-    Route::post('/download', [ShortlinkController::class, 'download'])->middleware('throttle:12,1')->name('download');
+    Route::post('/start', [ShortlinkController::class, 'start'])->middleware('throttle:12,1,shortlink-start')->block(15, 10)->name('start');
+    Route::get('/callback', [ShortlinkController::class, 'callback'])->middleware('throttle:30,1,shortlink-checkpoint')->name('callback');
+    Route::post('/discord', [ShortlinkController::class, 'authorizeDiscord'])->middleware('throttle:8,1,shortlink-discord-authorize')->block(40, 10)->name('discord.authorize');
+    Route::get('/discord/callback', [ShortlinkController::class, 'discordCallback'])->middleware('throttle:12,1,shortlink-discord-callback')->block(40, 10)->name('discord.callback');
+    Route::post('/download', [ShortlinkController::class, 'download'])->middleware('throttle:12,1,shortlink-download')->name('download');
 });
 Route::get('/', [StorefrontController::class, 'landing'])->name('home');
 Route::get('/shop', [StorefrontController::class, 'index'])->name('shop');

@@ -6,6 +6,7 @@ use App\Models\ShortlinkActivity;
 use App\Models\ShortlinkDownloadTicket;
 use App\Models\ShortlinkSession;
 use App\Models\ShortlinkSetting;
+use App\Services\ShortlinkDiscordService;
 use App\Services\WorkinkService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -150,7 +151,7 @@ class ShortlinkAdminController extends Controller
         ]);
     }
 
-    public function save(Request $request, WorkinkService $provider): RedirectResponse
+    public function save(Request $request, WorkinkService $provider, ShortlinkDiscordService $discord): RedirectResponse
     {
         $credentials = $request->validate([
             'enabled' => ['required', 'boolean'],
@@ -159,6 +160,7 @@ class ShortlinkAdminController extends Controller
             'download_checkpoints' => ['required', 'integer', 'between:0,20'],
             'default_name' => ['required', 'string', 'max:100'],
             'package_name' => ['required', 'string', 'max:100'],
+            'discord_invite_url' => ['nullable', 'string', 'max:255'],
             'download_url' => ['nullable', 'required_if:enabled,1', 'url:https', 'max:2048'],
             'application_name' => ['nullable', 'string', 'max:100'],
             'application_version' => ['nullable', 'string', 'max:60'],
@@ -171,7 +173,12 @@ class ShortlinkAdminController extends Controller
             throw ValidationException::withMessages(['download_url' => __('Enter a valid HTTPS download URL without embedded credentials.')]);
         }
 
-        DB::transaction(function () use ($credentials, $provider): void {
+        $invite = $credentials['discord_invite_url'] ?? null;
+        if ($invite && ! ShortlinkDiscordService::inviteCode($invite)) {
+            throw ValidationException::withMessages(['discord_invite_url' => __('Use a Discord invite URL beginning with https://discord.gg/ or https://discord.com/invite/.')]);
+        }
+
+        DB::transaction(function () use ($credentials, $provider, $discord): void {
             ShortlinkSetting::query()->insertOrIgnore(['id' => 1, 'created_at' => now(), 'updated_at' => now()]);
             $settings = ShortlinkSetting::lockForUpdate()->findOrFail(1);
             $storedKey = $settings->provider_api_key;
@@ -185,6 +192,13 @@ class ShortlinkAdminController extends Controller
             }
 
             $settings->fill($credentials);
+            if ($settings->enabled && $settings->discord_invite_url
+                && ($settings->isDirty(['enabled', 'discord_invite_url']))
+                && ! $discord->inviteMatchesGuild($settings->discord_invite_url)) {
+                throw ValidationException::withMessages([
+                    'discord_invite_url' => __('The invite must be active and belong to the configured Discord server. Check the bot and OAuth settings.'),
+                ]);
+            }
             if ($settings->enabled && ! $apiKey) {
                 throw ValidationException::withMessages(['provider_api_key' => __('Enter a Work.ink API key before enabling ShortLink.')]);
             }
@@ -200,7 +214,7 @@ class ShortlinkAdminController extends Controller
                 $settings->provider_link_id = $link['id'];
             }
 
-            if (! $settings->enabled || $settings->isDirty(['provider_api_key', 'provider_link_id', 'provider_link_url', 'download_url'])) {
+            if (! $settings->enabled || $settings->isDirty(['provider_api_key', 'provider_link_id', 'provider_link_url', 'download_url', 'discord_invite_url'])) {
                 $revokedAt = now();
                 ShortlinkSession::whereNull('revoked_at')->where('expires_at', '>', $revokedAt)->update(['revoked_at' => $revokedAt]);
                 ShortlinkDownloadTicket::whereNull('revoked_at')->whereIn('shortlink_session_id',

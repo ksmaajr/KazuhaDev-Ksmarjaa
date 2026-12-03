@@ -26,6 +26,12 @@
                 @else
                     <p><x-shortlink-text en="Work.ink generates the link and ID when you enable Free Access and save." id="Work.ink membuat link dan ID saat Free Access diaktifkan dan pengaturan disimpan."/></p>
                 @endif
+                <label><x-shortlink-text en="Discord invite URL" id="URL invite Discord"/><input type="url" name="discord_invite_url" maxlength="255" value="{{ old('discord_invite_url', $settings?->discord_invite_url) }}" placeholder="https://discord.gg/…"></label>
+                <p><x-shortlink-text en="Set an invite to require Discord membership before issuing a key. Leave it blank to skip this step." id="Isi invite agar keanggotaan Discord wajib sebelum key terbit. Kosongkan untuk melewati tahap ini."/></p>
+                <details>
+                    <summary><x-shortlink-text en="Discord OAuth redirect URL" id="URL redirect OAuth Discord"/></summary>
+                    <code>{{ route('shortlink.discord.callback') }}</code>
+                </details>
             </section>
             <section class="panel shortlink-card" id="shortlink-checkpoints">
                 <h2>Checkpoints</h2>

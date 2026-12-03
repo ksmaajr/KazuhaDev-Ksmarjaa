@@ -30,6 +30,9 @@ class SecurityHeaders
                 : "'self'";
             if ($request->routeIs('shortlink.free')) {
                 $formAction .= ' https://work.ink';
+                if ($request->attributes->get('shortlink_discord_required')) {
+                    $formAction .= ' https://discord.com';
+                }
                 $origin = $request->attributes->get('shortlink_download_origin');
                 if ($origin) {
                     $formAction .= ' '.$origin;
