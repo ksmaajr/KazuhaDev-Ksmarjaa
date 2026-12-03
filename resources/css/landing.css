@@ -277,6 +277,13 @@ h1,h2,h3,h4{font-weight:var(--weight-bold);line-height:var(--leading-tight);lett
   .pkg__pricing{align-items:flex-start;flex-direction:column;gap:var(--space-2)}
   .pkg__activation{text-align:left}
   .pkg__price{font-size:30px}
+  /* Galeri: geser horizontal di mobile agar tidak menumpuk memanjang ke bawah */
+  .showcase-grid{flex-direction:row;align-items:stretch;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain;scrollbar-width:none}
+  .showcase-grid::-webkit-scrollbar{display:none}
+  .showcase-grid > .showcase-col,.showcase-grid > .showcase-banner{flex:0 0 84%;max-width:340px;width:auto;scroll-snap-align:start;scroll-margin-inline:var(--space-3)}
+  .showcase-col--uniform{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x mandatory;touch-action:pan-x pan-y;scrollbar-width:none}
+  .showcase-col--uniform::-webkit-scrollbar{display:none}
+  .showcase-col--uniform .showcase-card{flex:0 0 78%;scroll-snap-align:start}
 }
 .shot__media{cursor:zoom-in}
 .shot__open{position:absolute;inset:0;z-index:1;display:grid;place-items:start end;padding:var(--space-3);border:0;background:transparent;color:var(--color-bone);cursor:zoom-in;opacity:0;transition:opacity var(--duration-base) var(--ease-out)}
