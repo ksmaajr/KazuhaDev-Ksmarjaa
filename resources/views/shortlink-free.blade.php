@@ -77,24 +77,42 @@
                         <p><x-shortlink-text en="Select a package to view its verification progress and unlock your download." id="Pilih paket untuk memulai verifikasi dan membuka unduhan."/></p>
                         <div class="shortlink-package-list">
                             @foreach($packages as $package)
-                                @if(\App\Services\WorkinkService::downloadOrigin($settingsDownloadUrl ?? '') !== null)
-                                    <article class="shortlink-package-option">
-                                        <div class="shortlink-package">
-                                            <span class="shortlink-package-icon"><x-icon name="package" size="19"/></span>
-                                            <div>
+                                    <article class="shortlink-package-option" style="--package-index: {{ $loop->index }}">
+                                        <div class="shortlink-package-option-topline">
+                                            <span class="shortlink-package-tag"><span></span> FREE ACCESS PASS</span>
+                                            <span class="shortlink-package-number">OPTION {{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                                        </div>
+                                        <div class="shortlink-package-option-main">
+                                            <span class="shortlink-package-icon"><x-icon name="package" size="22"/></span>
+                                            <div class="shortlink-package-option-copy">
                                                 <strong>{{ $package->name }}</strong>
-                                                <span class="ov-muted">{{ $package->ticket_checkpoints + $package->download_checkpoints }} checkpoints · {{ intdiv($package->ticket_minutes, 60) }}h {{ $package->ticket_minutes % 60 }}m key validity</span>
+                                                <span>Instant access · No payment required</span>
+                                            </div>
+                                            <span class="shortlink-package-spark" aria-hidden="true"><x-icon name="sparkles" size="19"/></span>
+                                        </div>
+                                        <div class="shortlink-package-metrics">
+                                            <div class="shortlink-package-metric">
+                                                <span class="shortlink-package-metric-icon"><x-icon name="shield" size="15"/></span>
+                                                <span><small>VERIFICATION</small><strong>{{ (int) $package->ticket_checkpoints + (int) $package->download_checkpoints }} {{ ((int) $package->ticket_checkpoints + (int) $package->download_checkpoints) === 1 ? 'step' : 'steps' }}</strong></span>
+                                            </div>
+                                            <div class="shortlink-package-metric">
+                                                <span class="shortlink-package-metric-icon"><x-icon name="clock" size="15"/></span>
+                                                <span><small>SESSION</small><strong>{{ (int) $package->session_minutes >= 1440 ? intdiv((int) $package->session_minutes, 1440).'d '.intdiv((int) $package->session_minutes % 1440, 60).'h' : ((int) $package->session_minutes >= 60 ? intdiv((int) $package->session_minutes, 60).'h '.((int) $package->session_minutes % 60).'m' : (int) $package->session_minutes.'m') }}</strong></span>
+                                            </div>
+                                            <div class="shortlink-package-metric">
+                                                <span class="shortlink-package-metric-icon"><x-icon name="key" size="15"/></span>
+                                                <span><small>KEY VALIDITY</small><strong>{{ (int) $package->ticket_minutes >= 1440 ? intdiv((int) $package->ticket_minutes, 1440).'d '.intdiv((int) $package->ticket_minutes % 1440, 60).'h' : ((int) $package->ticket_minutes >= 60 ? intdiv((int) $package->ticket_minutes, 60).'h '.((int) $package->ticket_minutes % 60).'m' : (int) $package->ticket_minutes.'m') }}</strong></span>
                                             </div>
                                         </div>
                                         <form method="post" action="{{ route('shortlink.start') }}" data-shortlink-progress-form>
                                             @csrf
                                             <input type="hidden" name="package_id" value="{{ $package->id }}">
-                                            <button class="btn primary shortlink-action" type="submit" data-shortlink-ad-action disabled>
-                                                <x-icon name="arrow" size="16"/> <x-shortlink-text en="Choose package" id="Pilih paket"/>
+                                            <button class="btn primary shortlink-action shortlink-package-choose" type="submit" data-shortlink-ad-action disabled>
+                                                <span><x-shortlink-text en="Get free access" id="Dapatkan akses gratis"/></span>
+                                                <x-icon name="arrow-up-right" size="17"/>
                                             </button>
                                         </form>
                                     </article>
-                                @endif
                             @endforeach
                         </div>
                     </section>
