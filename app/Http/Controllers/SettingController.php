@@ -34,6 +34,11 @@ class SettingController extends Controller
         return response()->file(Storage::disk('local')->path($path), ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'public, max-age=3600']);
     }
 
+    public function logoEdit(): View
+    {
+        return view('logo', ['logoPath' => Setting::valueFor('site_logo')]);
+    }
+
     public function updateLogo(Request $request): RedirectResponse
     {
         $request->validate(['logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,svg', 'max:5120']]);

@@ -18,11 +18,7 @@
     </a>
     @auth
       @if(auth()->user()->role === 'admin')
-        <form method="post" enctype="multipart/form-data" action="{{ route('settings.update-logo') }}" class="nav-logo-form">
-          @csrf
-          <label class="btn secondary nav-logo-btn" for="nav-logo-upload"><x-icon name="image" size="15"/> Ganti logo</label>
-          <input type="file" id="nav-logo-upload" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onchange="this.form.submit()">
-        </form>
+        <a href="{{ route('settings.logo-edit') }}" class="btn secondary nav-logo-btn nav-logo-form"><x-icon name="image" size="15"/> Ganti logo</a>
       @endif
     @endauth
     <nav class="nav" aria-label="{{ __('Primary navigation') }}" data-nav>
