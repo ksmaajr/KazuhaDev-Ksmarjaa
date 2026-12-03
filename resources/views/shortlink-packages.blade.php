@@ -32,7 +32,7 @@
 <footer class="catalog-package-footer">
 <button type="button" class="btn secondary compact" data-open-dialog="edit-free-package-{{ $package->id }}"><x-icon name="edit" size="14"/> Edit</button>
 <form method="post" action="{{ route('shortlink.packages.toggle',$package) }}" data-native-submit>@csrf<button class="btn secondary compact" type="submit"><x-icon name="{{ $package->enabled ? 'eye-off' : 'eye' }}" size="14"/> {{ $package->enabled ? 'Sembunyikan' : 'Tampilkan' }}</button></form>
-<form method="post" action="{{ route('shortlink.packages.destroy',$package) }}" data-native-submit onsubmit="return confirm('Hapus paket ini? Sesi aktif dan key yang sudah diterbitkan tetap dipertahankan.')">@csrf @method('DELETE')<button class="btn danger compact" type="submit"><x-icon name="trash" size="14"/> Hapus</button></form>
+<form class="catalog-delete-form" method="post" action="{{ route('shortlink.packages.destroy',$package) }}" data-native-submit data-confirm-title="Hapus paket Free Access?" data-confirm-action="Ya, hapus paket" data-confirm-tone="danger" data-confirm-icon="trash" data-confirm-hint="Tindakan ini tidak dapat dibatalkan." data-confirm="Hapus paket {{ $package->name }}? Paket akan dihapus dari katalog. Sesi aktif dan key yang sudah diterbitkan tetap dipertahankan.">@csrf @method('DELETE')<button class="btn danger compact catalog-delete-button" type="submit"><x-icon name="trash" size="14"/> Hapus</button></form>
 </footer>
 </article>
 @empty
@@ -101,5 +101,14 @@
 .checkpoint-slider-field small{color:var(--muted,#aab0ba);font-size:12px}
 .duration-picker-stack{display:grid;gap:12px;margin-top:14px}.pk-editor .lk-form-section{padding:16px 0}.pk-editor .duration-picker{margin:12px 0 8px}.pk-editor .lk-section-title{margin-bottom:12px}
 @media(max-width:640px){.checkpoint-slider-fields{grid-template-columns:minmax(0,1fr);gap:10px}.checkpoint-slider-field{padding:12px}.pk-editor .lk-form-section{padding:13px 0}.pk-editor .duration-picker{margin:10px 0 6px}}
+/* Free Access package actions: consistent alignment on desktop and touch devices. */
+.package-studio .catalog-package-footer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:10px;padding:14px 16px;border-top:1px solid var(--line)}
+.package-studio .catalog-package-footer>button,.package-studio .catalog-package-footer>form{display:flex;min-width:0;width:100%;margin:0}
+.package-studio .catalog-package-footer>form .btn,.package-studio .catalog-package-footer>button{width:100%;min-height:42px;justify-content:center}
+.package-studio .catalog-package-footer .catalog-delete-button{background:rgba(220,70,82,.12);border:1px solid rgba(229,105,116,.42);color:#f08b95}
+.package-studio .catalog-package-footer .catalog-delete-button:hover{background:rgba(220,70,82,.2);border-color:#e87580;color:#ffadb4}
+.package-studio .catalog-package-footer .catalog-delete-button:focus-visible{outline:2px solid #ef7f89;outline-offset:3px}
+@media(max-width:640px){.package-studio .catalog-package-footer{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px}.package-studio .catalog-package-footer .catalog-delete-form{grid-column:1/-1}.package-studio .catalog-package-footer>form .btn,.package-studio .catalog-package-footer>button{min-height:44px}}
+@media(max-width:360px){.package-studio .catalog-package-footer{grid-template-columns:minmax(0,1fr)}}
 </style>
 </x-shortlink-admin>
