@@ -266,7 +266,6 @@ class ShortlinkController extends Controller
             $settings = ShortlinkSetting::lockForUpdate()->find(1);
             $locked = ShortlinkSession::lockForUpdate()->find($session->id);
             if (! $settings?->enabled || ! $this->active($locked) || $locked->ticket
-                || false
                 || ! $this->needsDiscord($locked, $this->completed($locked))) {
                 return false;
             }
