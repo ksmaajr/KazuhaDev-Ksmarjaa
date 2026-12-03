@@ -1,4 +1,4 @@
-<x-public-layout title="Free Access">
+<x-shortlink-public-layout>
     @php
         $required = $configuration['ticket_checkpoints'] ?? 1;
         $total = $required + ($configuration['download_checkpoints'] ?? 0);
@@ -13,7 +13,7 @@
             'disabled' => ['Free Access is currently unavailable.', 'Free Access sedang tidak tersedia.'],
         ];
     @endphp
-    <div class="shortlink-surface shortlink-public" data-no-ui-icon>
+    <div class="overview-studio shortlink-surface shortlink-public" data-no-ui-icon>
         <header class="ov-hero shortlink-hero">
             <div class="ov-hero-copy">
                 <div class="ov-kicker"><span></span><div><x-shortlink-text en="FREE DOWNLOAD" id="UNDUHAN GRATIS"/></div></div>
@@ -124,4 +124,4 @@
             </div>
         @endif
     </div>
-</x-public-layout>
+</x-shortlink-public-layout>

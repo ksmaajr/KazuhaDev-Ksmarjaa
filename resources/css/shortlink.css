@@ -4,28 +4,24 @@
     min-width: 0;
 }
 
-.shortlink-public {
-    --ov-border: var(--line);
-    --ov-surface: var(--panel);
-    --ov-soft: var(--soft);
-    --ov-accent: var(--mint);
-    --ov-ink: var(--text);
-    --ov-muted: var(--muted);
-    width: min(100%, 1060px);
-    margin: 16px auto 28px;
+.shortlink-public-page {
+    min-height: 100dvh;
+}
+
+.shortlink-public-page main {
+    max-width: 1132px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.shortlink-public-page .admin-topbar-context img {
+    display: block;
+    width: 35px;
+    height: 35px;
 }
 
 .shortlink-hero {
     margin: 0;
     min-height: 0;
-}
-
-.shortlink-public .shortlink-hero {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    padding: clamp(20px, 4vw, 42px);
 }
 
 .shortlink-public .shortlink-hero h1 {
@@ -170,7 +166,7 @@
 }
 
 .shortlink-steps li.is-current {
-    border-color: var(--mint);
+    border-color: var(--accent);
 }
 
 .shortlink-steps small {
@@ -188,8 +184,12 @@
     font-weight: 700;
 }
 
-.shortlink-steps .is-complete .shortlink-step-number,
 .shortlink-steps .is-current .shortlink-step-number {
+    color: var(--accent);
+    background: var(--accent-bg);
+}
+
+.shortlink-steps .is-complete .shortlink-step-number {
     color: var(--mint);
     background: var(--mint-bg);
 }
@@ -411,11 +411,6 @@
 }
 
 @media (max-width: 460px) {
-    .shortlink-public .shortlink-hero {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
     .shortlink-filters label {
         flex-basis: 100%;
     }
