@@ -981,3 +981,39 @@ dialog.modal.gm-editor-v3{box-sizing:border-box;width:min(720px,calc(100% - 40px
 @media (max-width:640px){
   .shot-grid{grid-template-columns:1fr}
 }
+
+/* Free Access package workspace: compact-screen and touch-device refinements. */
+.package-studio,.pk-editor{min-width:0;max-width:100%}
+.package-studio .catalog-admin-heading>div{min-width:0}
+.package-studio .catalog-admin-heading p,.package-studio .catalog-description,
+.package-studio .catalog-game,.pk-editor .lk-modal-header p{overflow-wrap:anywhere}
+.pk-editor .lk-modal-content,.pk-editor .lk-form-section{min-width:0}
+.pk-editor input:not([type="range"]),.pk-editor textarea{max-width:100%;min-width:0}
+.pk-editor .duration-picker{min-width:0}
+.pk-editor .duration-presets{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
+.pk-editor .duration-fields{min-width:0;gap:9px}
+.pk-editor .duration-unit{min-width:0}
+.pk-editor .lk-modal-footer>div{min-width:0}
+@media(max-width:420px){
+ .package-studio{gap:14px}
+ .package-studio .catalog-admin-heading{flex-wrap:wrap}
+ .package-studio .catalog-admin-heading>.subtle-chip{margin-left:auto}
+ .package-studio .catalog-package-topline{align-items:flex-start;flex-wrap:wrap}
+ .package-studio .catalog-package-footer{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .package-studio .catalog-package-footer>.btn.danger{grid-column:1/-1}
+ .pk-editor{width:calc(100vw - 12px);max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);border-radius:13px}
+ .pk-editor .lk-modal-header{gap:9px;padding:12px}
+ .pk-editor .lk-modal-symbol{width:37px;height:37px}
+ .pk-editor .lk-modal-header h2{font-size:18px}
+ .pk-editor .lk-modal-header p{font-size:11px}
+ .pk-editor .lk-modal-content{padding-inline:12px}
+ .pk-editor .lk-modal-footer{padding:11px 12px;gap:9px}
+ .pk-editor .lk-modal-footer>div{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+ .pk-editor .lk-modal-footer>div .btn{min-width:0;padding-inline:9px}
+}
+@media(max-width:340px){
+ .package-studio .catalog-package-facts{grid-template-columns:minmax(0,1fr)}
+ .package-studio .catalog-package-facts>div+div{border-left:0;border-top:1px solid var(--line);padding:10px 0 0}
+ .pk-editor .duration-presets{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pk-editor .lk-modal-footer>div{grid-template-columns:1fr 1fr}
+}
