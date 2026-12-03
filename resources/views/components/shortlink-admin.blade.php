@@ -14,7 +14,7 @@
             </div>
         </header>
         <nav class="shortlink-tabs shortlink-page-nav" aria-label="ShortLink" data-no-ui-icon>
-            @foreach(['overview' => 'Overview', 'keys' => 'Access Keys', 'settings' => 'Settings'] as $page => $label)
+            @foreach(['overview' => 'Overview', 'keys' => 'Access Keys', 'packages' => 'Manage Packages', 'settings' => 'Settings'] as $page => $label)
                 @php($selected = request()->routeIs('shortlink.'.$page) || ($page === 'keys' && request()->routeIs('shortlink.ticket')))
                 <a class="btn {{ $selected ? 'primary' : 'secondary' }}" href="{{ route('shortlink.'.$page) }}" @if($selected) aria-current="page" @endif>{{ $label }}</a>
             @endforeach
