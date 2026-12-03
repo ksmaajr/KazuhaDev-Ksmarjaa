@@ -3,7 +3,7 @@
 
 <div class="panel landing-layout-panel">
   <div class="panel-heading"><h2>Tata letak galeri</h2><p>Pilih tampilan section galeri di halaman utama. Perubahan langsung diterapkan.</p></div>
-  <form method="post" action="{{ route('screenshots.layout') }}" class="landing-layout-form">
+  <form method="post" action="{{ route('screenshots.layout') }}" data-native-submit class="landing-layout-form">
     @csrf @method('PUT')
     <div class="layout-options">
       <label class="layout-option {{ $layout === 'masonry' ? 'is-selected' : '' }}">
@@ -48,8 +48,8 @@
   </div>
   <div class="shot-actions">
     <button class="btn secondary" type="button" data-open-dialog="edit-screenshot-{{ $shot->id }}"><x-icon name="settings" size="15"/> Edit</button>
-    <form method="post" action="{{ route('screenshots.toggle',$shot) }}">@csrf<button class="btn secondary" type="submit">{{ $shot->is_active ? 'Sembunyikan' : 'Tampilkan' }}</button></form>
-    <form method="post" action="{{ route('screenshots.destroy',$shot) }}" onsubmit="return confirm('Hapus screenshot ini?')">@csrf @method('DELETE')<button class="btn secondary is-danger" type="submit">Hapus</button></form>
+    <form method="post" action="{{ route('screenshots.toggle',$shot) }}" data-native-submit>@csrf<button class="btn secondary" type="submit">{{ $shot->is_active ? 'Sembunyikan' : 'Tampilkan' }}</button></form>
+    <form method="post" action="{{ route('screenshots.destroy',$shot) }}" data-native-submit onsubmit="return confirm('Hapus screenshot ini?')">@csrf @method('DELETE')<button class="btn secondary is-danger" type="submit">Hapus</button></form>
   </div>
 </article>
 @endforeach

@@ -27,7 +27,7 @@ class ScreenshotController extends Controller
         $layout = $request->validate(['layout' => ['required', 'string', 'in:masonry,banner,uniform']])['layout'];
         Setting::updateOrCreate(['name' => 'landing_gallery_layout'], ['value' => $layout]);
 
-        return back()->with('success', 'Tata letak galeri disimpan.');
+        return redirect()->route('screenshots.index')->with('success', 'Tata letak galeri disimpan.');
     }
 
     public function store(Request $request): RedirectResponse
@@ -59,7 +59,7 @@ class ScreenshotController extends Controller
     {
         $screenshot->update(['is_active' => ! $screenshot->is_active]);
 
-        return back()->with('success', $screenshot->is_active ? 'Screenshot diaktifkan.' : 'Screenshot disembunyikan.');
+        return redirect()->route('screenshots.index')->with('success', $screenshot->is_active ? 'Screenshot diaktifkan.' : 'Screenshot disembunyikan.');
     }
 
     public function destroy(Screenshot $screenshot): RedirectResponse
@@ -67,7 +67,7 @@ class ScreenshotController extends Controller
         $this->deleteImage($screenshot);
         $screenshot->delete();
 
-        return back()->with('success', 'Screenshot dihapus.');
+        return redirect()->route('screenshots.index')->with('success', 'Screenshot dihapus.');
     }
 
     public function image(Screenshot $screenshot): BinaryFileResponse
