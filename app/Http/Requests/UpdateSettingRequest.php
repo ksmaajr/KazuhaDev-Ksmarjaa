@@ -33,7 +33,6 @@ class UpdateSettingRequest extends FormRequest
             }],
             'whatsapp_number' => ['nullable', 'string', 'regex:/^[1-9][0-9]{7,14}$/'],
             'heartbeat_interval' => ['required', 'integer', 'between:30,300'],
-            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,svg', 'max:5120'],
         ];
     }
 }

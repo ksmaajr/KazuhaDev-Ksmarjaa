@@ -14,21 +14,12 @@ class SettingController extends Controller
 {
     public function edit(): View
     {
-        return view('settings', ['publicUrl' => Setting::valueFor('public_url', config('app.url')), 'interval' => Setting::valueFor('heartbeat_interval', '60'), 'whatsapp' => Setting::valueFor('whatsapp_number'), 'logoPath' => Setting::valueFor('site_logo')]);
+        return view('settings', ['publicUrl' => Setting::valueFor('public_url', config('app.url')), 'interval' => Setting::valueFor('heartbeat_interval', '60'), 'whatsapp' => Setting::valueFor('whatsapp_number')]);
     }
 
     public function update(UpdateSettingRequest $request): RedirectResponse
     {
-        if ($request->hasFile('logo')) {
-            $old = Setting::valueFor('site_logo');
-            if ($old && Storage::disk('local')->exists($old)) {
-                Storage::disk('local')->delete($old);
-            }
-
-            Setting::updateOrCreate(['name' => 'site_logo'], ['value' => $request->file('logo')->store('brand', 'local')]);
-        }
-
-        foreach ($request->safe()->except('logo') as $name => $value) {
+        foreach ($request->validated() as $name => $value) {
             Setting::updateOrCreate(['name' => $name], ['value' => $name === 'public_url' ? rtrim($value, '/') : (string) $value]);
         }
 
