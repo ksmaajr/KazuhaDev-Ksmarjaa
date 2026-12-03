@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class WorkinkService
 {
@@ -69,15 +70,35 @@ class WorkinkService
             }];
         }
 
-        $id = $response->json('id');
-        $url = $response->json('url');
-        if ((! is_int($id) && ! is_string($id))
-            || ! preg_match('/^[1-9][0-9]{0,19}$/D', (string) $id)
-            || ! is_string($url) || strlen($url) > 255 || ! self::isLink($url)) {
-            return ['error' => 'unexpected_response'];
+        $body = $response->json();
+        $candidates = [$body, data_get($body, 'response'), data_get($body, 'data')];
+        if (data_get($body, 'error') !== true) {
+            foreach ($candidates as $candidate) {
+                if (! is_array($candidate)) {
+                    continue;
+                }
+
+                $id = $candidate['id'] ?? $candidate['linkId'] ?? null;
+                $url = $candidate['url'] ?? $candidate['link'] ?? null;
+                if ((is_int($id) || is_string($id))
+                    && preg_match('/^[1-9][0-9]{0,19}$/D', (string) $id)
+                    && is_string($url) && strlen($url) <= 255 && self::isLink($url)) {
+                    return ['id' => (string) $id, 'url' => $url];
+                }
+            }
         }
 
-        return ['id' => (string) $id, 'url' => $url];
+        Log::warning('ShortLink: Work.ink returned an unreadable link result.', [
+            'status' => $response->status(),
+            'format' => get_debug_type($body),
+            'wrapped_response' => is_array(data_get($body, 'response')),
+            'wrapped_data' => is_array(data_get($body, 'data')),
+            'id_types' => array_map(fn ($value) => get_debug_type(data_get($value, 'id') ?? data_get($value, 'linkId')), $candidates),
+            'url_types' => array_map(fn ($value) => get_debug_type(data_get($value, 'url') ?? data_get($value, 'link')), $candidates),
+            'reported_error' => data_get($body, 'error') === true,
+        ]);
+
+        return ['error' => 'unexpected_response'];
     }
 
     public function override(string $link, string $destination): ?string

@@ -130,7 +130,7 @@ class ShortlinkTest extends TestCase
         $this->assertNull(session()->getOldInput('provider_api_key'));
         Http::fake([WorkinkService::LINK_API_URL => Http::sequence()
             ->push(['error' => true], 401)
-            ->push(['id' => 321, 'url' => 'https://workink.net/123/game'], 201)]);
+            ->push(['error' => false, 'response' => ['id' => 321, 'url' => 'https://workink.net/123/game']], 201)]);
         $this->patch(route('shortlink.save'), $data)->assertSessionHasErrors('provider_api_key');
         $this->assertDatabaseCount('shortlink_settings', 0);
         $this->assertNull(session()->getOldInput('provider_api_key'));
@@ -241,6 +241,31 @@ class ShortlinkTest extends TestCase
         $this->get($this->returnUrl('verified-download'))->assertSessionHas('shortlink_status', 'saved');
         $this->post(route('shortlink.download'))->assertRedirect(self::DOWNLOAD);
         $this->assertDatabaseCount('shortlink_download_tickets', 1);
+    }
+
+    public function test_admin_can_reuse_existing_workink_link_without_creating_another(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->patch(route('shortlink.save'), [
+            'enabled' => 1,
+            'provider_api_key' => 'test-api-key',
+            'existing_workink_url' => 'https://work.ink/123/recovered',
+            'existing_workink_id' => '551',
+            'ticket_checkpoints' => 1,
+            'download_checkpoints' => 0,
+            'session_minutes' => 1440,
+            'ticket_minutes' => 1440,
+            'default_name' => 'Free User',
+            'package_name' => 'Free 1 Day',
+            'download_url' => self::DOWNLOAD,
+            'download_button' => 'Download',
+        ])->assertRedirect(route('shortlink.settings'));
+        $this->assertDatabaseHas('shortlink_settings', [
+            'enabled' => true,
+            'provider_link_url' => 'https://work.ink/123/recovered',
+            'provider_link_id' => '551',
+        ]);
+        Http::assertNothingSent();
     }
 
     private function configure(int $additionalCheckpoints = 0): void

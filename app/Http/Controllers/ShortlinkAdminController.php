@@ -156,6 +156,8 @@ class ShortlinkAdminController extends Controller
         $credentials = $request->validate([
             'enabled' => ['required', 'boolean'],
             'provider_api_key' => ['nullable', 'string', 'max:512', 'regex:/^[!-~]+$/D'],
+            'existing_workink_url' => ['nullable', 'required_with:existing_workink_id', 'url:https', 'max:255'],
+            'existing_workink_id' => ['nullable', 'required_with:existing_workink_url', 'regex:/^[1-9][0-9]{0,19}$/D'],
             'ticket_checkpoints' => ['required', 'integer', 'between:1,20'],
             'download_checkpoints' => ['required', 'integer', 'between:0,20'],
             'default_name' => ['required', 'string', 'max:100'],
@@ -173,12 +175,19 @@ class ShortlinkAdminController extends Controller
             throw ValidationException::withMessages(['download_url' => __('Enter a valid HTTPS download URL without embedded credentials.')]);
         }
 
+        $existingUrl = $credentials['existing_workink_url'] ?? null;
+        $existingId = $credentials['existing_workink_id'] ?? null;
+        unset($credentials['existing_workink_url'], $credentials['existing_workink_id']);
+        if ($existingUrl && ! WorkinkService::isLink($existingUrl)) {
+            throw ValidationException::withMessages(['existing_workink_url' => __('Enter an existing Work.ink short link.')]);
+        }
+
         $invite = $credentials['discord_invite_url'] ?? null;
         if ($invite && ! ShortlinkDiscordService::inviteCode($invite)) {
             throw ValidationException::withMessages(['discord_invite_url' => __('Use a Discord invite URL beginning with https://discord.gg/ or https://discord.com/invite/.')]);
         }
 
-        DB::transaction(function () use ($credentials, $provider, $discord): void {
+        DB::transaction(function () use ($credentials, $provider, $discord, $existingUrl, $existingId): void {
             ShortlinkSetting::query()->insertOrIgnore(['id' => 1, 'created_at' => now(), 'updated_at' => now()]);
             $settings = ShortlinkSetting::lockForUpdate()->findOrFail(1);
             $storedKey = $settings->provider_api_key;
@@ -192,6 +201,10 @@ class ShortlinkAdminController extends Controller
             }
 
             $settings->fill($credentials);
+            if ($existingUrl && $existingId) {
+                $settings->provider_link_url = $existingUrl;
+                $settings->provider_link_id = $existingId;
+            }
             if ($settings->enabled && $settings->discord_invite_url
                 && ($settings->isDirty(['enabled', 'discord_invite_url']))
                 && ! $discord->inviteMatchesGuild($settings->discord_invite_url)) {

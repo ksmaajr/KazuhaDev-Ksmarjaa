@@ -26,6 +26,12 @@
                 @else
                     <p><x-shortlink-text en="Work.ink generates the link and ID when you enable Free Access and save." id="Work.ink membuat link dan ID saat Free Access diaktifkan dan pengaturan disimpan."/></p>
                 @endif
+                <details @if(old('existing_workink_url') || $errors->has('existing_workink_id') || $errors->has('existing_workink_url')) open @endif>
+                    <summary><x-shortlink-text en="Use a link already created on Work.ink" id="Pakai link yang sudah dibuat di Work.ink"/></summary>
+                    <p><x-shortlink-text en="For recovery when a link exists in Work.ink but was not saved here. Use the URL and ID of the same link." id="Gunakan saat link sudah muncul di Work.ink tetapi belum tersimpan di sini. Masukkan URL dan ID dari link yang sama."/></p>
+                    <label><x-shortlink-text en="Existing Work.ink URL" id="URL Work.ink yang sudah ada"/><input type="url" name="existing_workink_url" maxlength="255" value="{{ old('existing_workink_url') }}"></label>
+                    <label>Work.ink Link ID <input type="text" name="existing_workink_id" inputmode="numeric" pattern="[1-9][0-9]{0,19}" value="{{ old('existing_workink_id') }}"></label>
+                </details>
                 <label><x-shortlink-text en="Discord invite URL" id="URL invite Discord"/><input type="url" name="discord_invite_url" maxlength="255" value="{{ old('discord_invite_url', $settings?->discord_invite_url) }}" placeholder="https://discord.gg/…"></label>
                 <p><x-shortlink-text en="Set an invite to require Discord membership before issuing a key. Leave it blank to skip this step." id="Isi invite agar keanggotaan Discord wajib sebelum key terbit. Kosongkan untuk melewati tahap ini."/></p>
                 <details>
