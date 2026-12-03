@@ -72,6 +72,12 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
     Route::post('/products', [PurchaseController::class, 'product'])->name('products.store');
     Route::put('/products/{product}', [PurchaseController::class, 'updateProduct'])->name('products.update');
     Route::post('/products/{product}/toggle', [PurchaseController::class, 'toggle'])->name('products.toggle');
+    Route::get('/screenshots', [ScreenshotController::class, 'index'])->name('screenshots.index');
+    Route::post('/screenshots', [ScreenshotController::class, 'store'])->middleware('throttle:12,1')->name('screenshots.store');
+    Route::put('/screenshots/layout', [ScreenshotController::class, 'saveLayout'])->middleware('throttle:30,1')->name('screenshots.layout');
+    Route::put('/screenshots/{screenshot}', [ScreenshotController::class, 'update'])->name('screenshots.update');
+    Route::post('/screenshots/{screenshot}/toggle', [ScreenshotController::class, 'toggle'])->name('screenshots.toggle');
+    Route::delete('/screenshots/{screenshot}', [ScreenshotController::class, 'destroy'])->name('screenshots.destroy');
     Route::post('/orders/{order}/settle', [PurchaseController::class, 'settle'])->middleware('throttle:30,1')->name('orders.settle');
     Route::post('/orders/{order}/cancel', [PurchaseController::class, 'cancel'])->name('orders.cancel');
     Route::delete('/orders/{order}', [PurchaseController::class, 'destroy'])->name('orders.destroy');

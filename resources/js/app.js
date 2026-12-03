@@ -477,6 +477,27 @@ document.querySelectorAll('[data-tools-update]').forEach(form => {
     updateToolsPreview(form);
 });
 
+// Upload preview — screenshot gallery admin
+document.addEventListener('change', event => {
+    const input = event.target.closest('[data-upload-input]');
+    if (!input || !input.files || !input.files[0]) return;
+
+    const key = input.dataset.uploadInput;
+    const preview = document.querySelector(`[data-upload-preview="${key}"]`);
+    if (!preview) return;
+
+    const file = input.files[0];
+    if (!file.type.startsWith('image/')) return;
+
+    preview.innerHTML = '';
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(file);
+    img.alt = '';
+    img.loading = 'lazy';
+    preview.appendChild(img);
+    img.onload = () => URL.revokeObjectURL(img.src);
+});
+
 function updatePublicationPreview(form) {
     const fields = form.elements;
     form.querySelector('[data-publication-target]').textContent = '#' + fields.channel.value;

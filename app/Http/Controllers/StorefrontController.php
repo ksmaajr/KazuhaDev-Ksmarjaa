@@ -38,7 +38,12 @@ class StorefrontController extends Controller
         $games = Game::all()->keyBy('id');
         $featureGame = $games->firstWhere('code', 'rules-of-survival') ?? $games->first();
 
-        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get()]);
+        $galleryLayout = Setting::valueFor('landing_gallery_layout', 'masonry');
+        if (! in_array($galleryLayout, ['masonry', 'banner', 'uniform'], true)) {
+            $galleryLayout = 'masonry';
+        }
+
+        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout]);
     }
 
     public function index(Request $request): View

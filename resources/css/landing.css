@@ -248,6 +248,13 @@ h1,h2,h3,h4{font-weight:var(--weight-bold);line-height:var(--leading-tight);lett
 .showcase-card:hover{border-color:rgba(199,166,245,.55);box-shadow:0 14px 36px rgba(6,2,14,.55)}
 .showcase-card .shot__media{display:block;line-height:0}
 .showcase-card .shot__media img{display:block;width:100%;height:auto;object-fit:contain}
+/* Tata letak Kisi seragam (uniform) & Banner — satu blok grid rapi */
+.showcase-col--uniform{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;width:100%}
+.showcase-col--uniform .showcase-card{height:100%}
+.showcase-col--uniform .shot__media{height:100%}
+.showcase-col--uniform .shot__media img{height:100%;object-fit:cover}
+.showcase-banner{width:100%}
+.showcase-grid[data-layout="banner"]{flex-direction:column}
 
 @media (min-width:640px){
   .showcase-grid{flex-direction:row;align-items:flex-start}

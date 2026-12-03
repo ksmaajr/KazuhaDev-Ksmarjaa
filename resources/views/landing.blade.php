@@ -201,13 +201,34 @@
         <p class="gallery-empty__desc">{{ __('Screenshots will appear here once they are added.') }}</p>
       </div>
       @else
-      <div class="showcase-grid" data-reveal-group="gallery">
+      <div class="showcase-grid" data-layout="{{ $galleryLayout }}" data-reveal-group="gallery">
         @php
           $galleryLandscape = $screenshots->filter(fn($s) => ($s->height ?? 0) <= 0 || $s->width >= $s->height)->values();
           $galleryPortrait = $screenshots->filter(fn($s) => ($s->height ?? 0) > 0 && $s->width < $s->height)->values();
           $galleryLead = $galleryLandscape->take(1);
           $galleryPairs = $galleryLandscape->slice(1)->chunk(2);
+          $galleryRest = $galleryLandscape->slice(1)->merge($galleryPortrait)->values();
         @endphp
+        @if($galleryLayout === 'uniform')
+        <div class="showcase-col showcase-col--uniform">
+          @foreach($screenshots as $shot)
+          <x-gallery-figure :shot="$shot"/>
+          @endforeach
+        </div>
+        @elseif($galleryLayout === 'banner')
+        <div class="showcase-banner">
+          @foreach($galleryLead as $shot)
+          <x-gallery-figure :shot="$shot" :lead="true"/>
+          @endforeach
+        </div>
+        @if($galleryRest->isNotEmpty())
+        <div class="showcase-col showcase-col--uniform">
+          @foreach($galleryRest as $shot)
+          <x-gallery-figure :shot="$shot"/>
+          @endforeach
+        </div>
+        @endif
+        @else
         @if($galleryLandscape->isNotEmpty())
         <div class="showcase-col showcase-col--main">
           @foreach($galleryLead as $shot)
@@ -228,6 +249,7 @@
           <x-gallery-figure :shot="$shot"/>
           @endforeach
         </div>
+        @endif
         @endif
       </div>
       @endif
