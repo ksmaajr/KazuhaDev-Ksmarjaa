@@ -251,4 +251,26 @@
                 </section>
         </div>
     </div>
+    @if(!empty($discordInviteUrl))
+        <section class="panel shortlink-card shortlink-discord-community" aria-labelledby="shortlink-discord-title">
+            <div class="shortlink-discord-art" aria-hidden="true">
+                <span class="shortlink-discord-glow"></span>
+                <span class="shortlink-discord-logo">
+                    <svg viewBox="0 0 24 24" role="img" aria-hidden="true"><path fill="currentColor" d="M19.7 5.3A18.7 18.7 0 0 0 15.1 4l-.6 1.2a17.2 17.2 0 0 0-5 0L8.9 4a18.7 18.7 0 0 0-4.6 1.3C1.4 9.5.6 13.6 1 17.7a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 11 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.8-3.3-12.4ZM8.7 14.8c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm6.6 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg>
+                </span>
+            </div>
+            <div class="shortlink-discord-copy">
+                <span class="shortlink-discord-kicker">STAY CONNECTED</span>
+                <h2 id="shortlink-discord-title">Get the latest updates on Discord</h2>
+                <p>Join our community for the latest announcements, updates, release news, and support.</p>
+                <a class="btn primary shortlink-discord-cta" href="{{ $discordInviteUrl }}" target="_blank" rel="noopener noreferrer">
+                    <x-icon name="message" size="17"/> Join our Discord <x-icon name="arrow-up-right" size="16"/>
+                </a>
+            </div>
+        </section>
+        <a class="shortlink-discord-float" href="{{ $discordInviteUrl }}" target="_blank" rel="noopener noreferrer" aria-label="Join our Discord community" title="Join our Discord community">
+            <span class="shortlink-discord-float-pulse"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.7 5.3A18.7 18.7 0 0 0 15.1 4l-.6 1.2a17.2 17.2 0 0 0-5 0L8.9 4a18.7 18.7 0 0 0-4.6 1.3C1.4 9.5.6 13.6 1 17.7a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 11 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.8-3.3-12.4ZM8.7 14.8c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm6.6 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg>
+        </a>
+    @endif
 </x-shortlink-public-layout>
