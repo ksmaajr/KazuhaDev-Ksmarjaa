@@ -29,15 +29,15 @@ class ShortlinkPackageAdminController extends Controller
         if (! $settings?->provider_api_key) {
             throw ValidationException::withMessages(['provider_api_key' => 'Configure the Work.ink API key in Provider Settings first.']);
         }
-        $link = $provider->createAccessLink($settings->provider_api_key);
-        if (isset($link['error'])) {
-            throw ValidationException::withMessages(['name' => 'Work.ink could not create a package link. Check provider settings and try again.']);
-        }
         if (! WorkinkService::isDownloadUrl($data['download_url'])) {
             throw ValidationException::withMessages(['download_url' => 'Enter a valid HTTPS download URL without embedded credentials.']);
         }
         if (! empty($data['discord_invite_url']) && ! ShortlinkDiscordService::inviteCode($data['discord_invite_url'])) {
             throw ValidationException::withMessages(['discord_invite_url' => 'Use a valid Discord invite URL.']);
+        }
+        $link = $provider->createAccessLink($settings->provider_api_key);
+        if (isset($link['error'])) {
+            throw ValidationException::withMessages(['name' => 'Work.ink could not create a package link. Check provider settings and try again.']);
         }
         $data['provider_link_url'] = $link['url'];
         $data['provider_link_id'] = $link['id'];
@@ -50,6 +50,12 @@ class ShortlinkPackageAdminController extends Controller
     public function update(Request $request, ShortlinkPackage $package): RedirectResponse
     {
         $data = $this->validated($request, $package);
+        if (! WorkinkService::isDownloadUrl($data['download_url'])) {
+            throw ValidationException::withMessages(['download_url' => 'Enter a valid HTTPS download URL without embedded credentials.']);
+        }
+        if (! empty($data['discord_invite_url']) && ! ShortlinkDiscordService::inviteCode($data['discord_invite_url'])) {
+            throw ValidationException::withMessages(['discord_invite_url' => 'Use a valid Discord invite URL.']);
+        }
         $package->update($data);
 
         return back()->with('success', 'Free Access package saved.');
