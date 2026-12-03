@@ -247,6 +247,7 @@
 .ck-license-note svg{color:var(--ck-accent);flex-shrink:0}
 
 .ck-shell{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);gap:28px;align-items:start}
+.ck-zone{min-width:0}
 
 /* ── left zone ── */
 .ck-summary{background:linear-gradient(170deg,var(--ck-surf),color-mix(in srgb,var(--ck-surf) 93%,#000 7%));border:1px solid var(--ck-line);border-radius:16px;padding:24px;box-shadow:var(--ck-shadow);display:flex;flex-direction:column}
