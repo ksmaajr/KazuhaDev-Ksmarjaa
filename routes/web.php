@@ -18,13 +18,22 @@ use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RecordDetailsController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StorefrontController;
+use App\Http\Controllers\ScreenshotController;
 use App\Http\Controllers\ToolUpdateController;
 use App\Http\Middleware\AuthenticateMember;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/lang/{lang}', function (string $lang) {
+    $lang = in_array($lang, ['id', 'en'], true) ? $lang : 'en';
+    session()->put('locale', $lang);
+    app()->setLocale($lang);
+
+    return redirect()->back();
+})->whereIn('lang', ['id', 'en'])->name('lang.switch');
 Route::get('/game-artwork/{game}/{kind}', [GameController::class, 'artwork'])->where('kind', 'banner|logo')->name('games.artwork');
-Route::get('/', [StorefrontController::class, 'index'])->name('home');
+Route::get('/screenshots/{screenshot}/image', [ScreenshotController::class, 'image'])->name('screenshots.image');
+Route::get('/', [StorefrontController::class, 'landing'])->name('home');
 Route::get('/shop', [StorefrontController::class, 'index'])->name('shop');
 Route::post('/checkout', [StorefrontController::class, 'checkout'])->middleware('throttle:10,1')->name('checkout.store');
 Route::get('/payment/success', [StorefrontController::class, 'paymentReturn'])->middleware('throttle:60,1')->name('payment.success');
