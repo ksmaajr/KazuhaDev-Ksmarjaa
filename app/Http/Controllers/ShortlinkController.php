@@ -27,14 +27,17 @@ class ShortlinkController extends Controller
         abort_unless($settings?->enabled, 404);
 
         $session = $this->session($request);
-        $origin = WorkinkService::downloadOrigin($settings->download_url ?? '');
-        $available = $origin !== null;
+        $active = $this->active($session);
+        $packages = $active ? collect() : \\App\\Models\\ShortlinkPackage::query()
+            ->where('enabled', true)->orderBy('sort_order')->orderBy('id')->get();
+        $configuration = $active ? $session->configuration : [];
+        $selectedPackage = $active ? null : null;
+        $origin = WorkinkService::downloadOrigin($active
+            ? ($configuration['download_url'] ?? '')
+            : ($packages->first()?->download_url ?? ''));
+        $available = $active ? $origin !== null : $packages->isNotEmpty()
+            && $packages->contains(fn ($package) => WorkinkService::downloadOrigin($package->download_url) !== null);
         $request->attributes->set('shortlink_download_origin', $origin);
-        $active = $available && $this->active($session);
-        $configuration = $active ? $session->configuration : $settings?->only([
-            'ticket_checkpoints', 'download_checkpoints', 'ticket_minutes', 'package_name',
-            'application_name', 'application_version', 'download_button',
-        ]) ?? [];
         $completed = $active ? $session->checkpoints()->whereNotNull('verified_at')->count() : 0;
         $ticket = $active ? $session->ticket : null;
         $discordRequired = $active && ! $ticket && $this->needsDiscord($session, $completed);
@@ -51,28 +54,46 @@ class ShortlinkController extends Controller
         $challenge = Str::random(64);
         $cookie = Str::random(64);
         $existing = $this->session($request);
-        [$session, $newSessionMinutes, $checkpointStarted, $status] = DB::transaction(function () use ($existing, $cookie, $challenge): array {
+        $validated = $request->validate(['package_id' => ['nullable', 'integer', 'exists:shortlink_packages,id']]);
+        [$session, $newSessionMinutes, $checkpointStarted, $status] = DB::transaction(function () use ($existing, $cookie, $challenge, $validated): array {
             $settings = ShortlinkSetting::lockForUpdate()->find(1);
-            if (! $settings?->enabled || ! WorkinkService::isDownloadUrl($settings->download_url ?? '')) {
+            if (! $settings?->enabled) {
                 return [null, null, false, 'disabled'];
             }
 
             $session = $existing ? ShortlinkSession::lockForUpdate()->find($existing->id) : null;
             $newSessionMinutes = null;
             if (! $this->active($session)) {
+                $package = \\App\\Models\\ShortlinkPackage::where('enabled', true)
+                    ->when($validated['package_id'] ?? null, fn ($query, $id) => $query->whereKey($id))
+                    ->lockForUpdate()->first();
+                if (! $package || ! WorkinkService::isDownloadUrl($package->download_url ?? '')
+                    || ! WorkinkService::isLink($package->provider_link_url ?? '')) {
+                    return [null, null, false, 'disabled'];
+                }
                 if ($session && ! $session->revoked_at && $session->expires_at->isPast()) {
                     ShortlinkActivity::firstOrCreate([
                         'shortlink_session_id' => $session->id, 'event' => 'session_expired',
                     ]);
                 }
-                $newSessionMinutes = $settings->session_minutes;
+                $newSessionMinutes = $package->session_minutes;
                 $session = ShortlinkSession::create([
                     'session_digest' => hash('sha256', $cookie),
-                    'configuration' => $settings->only([
-                        'provider_link_id', 'provider_link_url', 'ticket_checkpoints',
-                        'download_checkpoints', 'ticket_minutes', 'default_name', 'package_name',
-                        'download_url', 'application_name', 'application_version', 'download_button', 'discord_invite_url',
-                    ]),
+                    'configuration' => [
+                        'package_id' => $package->id,
+                        'package_name' => $package->name,
+                        'provider_link_id' => $package->provider_link_id,
+                        'provider_link_url' => $package->provider_link_url,
+                        'ticket_checkpoints' => $package->ticket_checkpoints,
+                        'download_checkpoints' => $package->download_checkpoints,
+                        'ticket_minutes' => $package->ticket_minutes,
+                        'default_name' => $package->default_name,
+                        'download_url' => $package->download_url,
+                        'application_name' => $package->application_name,
+                        'application_version' => $package->application_version,
+                        'download_button' => $package->download_button,
+                        'discord_invite_url' => $package->discord_invite_url,
+                    ],
                     'expires_at' => now()->addMinutes($newSessionMinutes),
                 ]);
             }
