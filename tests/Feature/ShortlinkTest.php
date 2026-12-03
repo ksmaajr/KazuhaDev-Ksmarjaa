@@ -279,6 +279,19 @@ class ShortlinkTest extends TestCase
             'download_url' => self::DOWNLOAD,
             'download_checkpoints' => $additionalCheckpoints,
         ]);
+        ShortlinkPackage::create([
+            'name' => 'Free 1 Day',
+            'enabled' => true,
+            'provider_link_url' => 'https://work.ink/123/game',
+            'provider_link_id' => '321',
+            'download_url' => self::DOWNLOAD,
+            'download_checkpoints' => $additionalCheckpoints,
+            'ticket_checkpoints' => 1,
+            'session_minutes' => 1440,
+            'ticket_minutes' => 1440,
+            'default_name' => 'Free User',
+            'download_button' => 'Download',
+        ]);
     }
 
     private function fakeWorkink(): void
