@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdateSettingRequest;
 use App\Models\Setting;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -40,5 +41,19 @@ class SettingController extends Controller
         abort_unless($path && Storage::disk('local')->exists($path), 404);
 
         return response()->file(Storage::disk('local')->path($path), ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'public, max-age=3600']);
+    }
+
+    public function updateLogo(Request $request): RedirectResponse
+    {
+        $request->validate(['logo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,svg', 'max:5120']]);
+
+        $old = Setting::valueFor('site_logo');
+        if ($old && Storage::disk('local')->exists($old)) {
+            Storage::disk('local')->delete($old);
+        }
+
+        Setting::updateOrCreate(['name' => 'site_logo'], ['value' => $request->file('logo')->store('brand', 'local')]);
+
+        return back()->with('success', 'Logo website diperbarui.');
     }
 }

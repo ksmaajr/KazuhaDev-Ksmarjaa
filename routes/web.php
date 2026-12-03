@@ -104,6 +104,7 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
     Route::get('/api-console', [DashboardController::class, 'api'])->name('api.console');
     Route::get('/settings', [SettingController::class, 'edit'])->name('settings');
     Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+    Route::post('/settings/logo', [SettingController::class, 'updateLogo'])->name('settings.update-logo');
 });
 
 Route::get('/settings/logo', [SettingController::class, 'logo'])->name('settings.logo');
