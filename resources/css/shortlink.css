@@ -458,8 +458,8 @@
 
 .shortlink-page-nav {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: min(100%, 480px);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
     gap: 5px;
     padding: 4px;
     border: 1px solid var(--line);
@@ -471,8 +471,9 @@
     min-width: 0;
     justify-content: center;
     padding-inline: 6px;
-    font-size: .8rem;
+    font-size: clamp(.66rem, 2.5vw, .8rem);
     white-space: normal;
+    line-height: 1.25;
     text-align: center;
 }
 
