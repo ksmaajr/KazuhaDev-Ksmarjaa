@@ -26,15 +26,25 @@ class WorkinkService
 
     public static function isDownloadUrl(string $url): bool
     {
+        return self::downloadOrigin($url) !== null;
+    }
+
+    public static function downloadOrigin(string $url): ?string
+    {
         $parts = parse_url($url);
         $host = strtolower($parts['host'] ?? '');
-        $allowed = config('shortlink.download_hosts', []);
+        $port = $parts['port'] ?? 443;
 
-        return filter_var($url, FILTER_VALIDATE_URL) !== false
-            && ($parts['scheme'] ?? '') === 'https'
-            && ! isset($parts['user'])
-            && ! str_contains($url, '\\')
-            && in_array($host, $allowed, true);
+        if (filter_var($url, FILTER_VALIDATE_URL) === false
+            || ($parts['scheme'] ?? '') !== 'https'
+            || isset($parts['user'])
+            || str_contains($url, '\\')
+            || ! filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
+            || $port < 1) {
+            return null;
+        }
+
+        return 'https://'.$host.($port === 443 ? '' : ':'.$port);
     }
 
     /** @return array{id: string, url: string}|null */

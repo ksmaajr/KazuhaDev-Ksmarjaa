@@ -147,7 +147,6 @@ class ShortlinkAdminController extends Controller
     {
         return view('shortlink-settings', [
             'settings' => ShortlinkSetting::find(1),
-            'downloadHosts' => config('shortlink.download_hosts'),
         ]);
     }
 
@@ -169,7 +168,7 @@ class ShortlinkAdminController extends Controller
         $credentials['ticket_minutes'] = $this->durationMinutes($request, 'ticket_duration', 'ticket_minutes', 5);
 
         if (! empty($credentials['download_url']) && ! WorkinkService::isDownloadUrl($credentials['download_url'])) {
-            throw ValidationException::withMessages(['download_url' => __('Use an HTTPS URL on an approved download host.')]);
+            throw ValidationException::withMessages(['download_url' => __('Enter a valid HTTPS download URL without embedded credentials.')]);
         }
 
         DB::transaction(function () use ($credentials, $provider): void {

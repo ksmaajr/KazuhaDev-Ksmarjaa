@@ -26,7 +26,9 @@ class ShortlinkController extends Controller
         abort_unless($settings?->enabled, 404);
 
         $session = $this->session($request);
-        $available = WorkinkService::isDownloadUrl($settings->download_url ?? '');
+        $origin = WorkinkService::downloadOrigin($settings->download_url ?? '');
+        $available = $origin !== null;
+        $request->attributes->set('shortlink_download_origin', $origin);
         $active = $available && $this->active($session);
         $configuration = $active ? $session->configuration : $settings?->only([
             'ticket_checkpoints', 'download_checkpoints', 'ticket_minutes', 'package_name',

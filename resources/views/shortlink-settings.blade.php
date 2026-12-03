@@ -2,7 +2,7 @@
     <form method="post" action="{{ route('shortlink.save') }}" class="shortlink-settings-form" data-no-ui-icon data-shortlink-settings data-confirm="Save the configuration? Changes to the provider or download URL end existing Free Access sessions.">
         @csrf @method('PATCH')
         <nav class="shortlink-section-nav" aria-label="Settings sections" data-no-ui-icon>
-            @foreach(['provider' => 'Provider','checkpoints' => 'Checkpoints','keys' => 'Access Keys','download' => 'Download','session' => 'Session','security' => 'Security'] as $section => $label)
+            @foreach(['provider' => 'Provider','checkpoints' => 'Checkpoints','keys' => 'Access Keys','download' => 'Download','session' => 'Session'] as $section => $label)
                 <a href="#shortlink-{{ $section }}">{{ $label }}</a>
             @endforeach
         </nav>
@@ -62,22 +62,6 @@
                 <h2>Session</h2>
                 <x-duration-picker id="shortlink-session-duration" name="session_duration" label="Session validity" :seconds="($settings?->session_minutes ?? 1440) * 60" :restore="true" :min-minutes="5" :max-hours="168" :days="[1,3,7]"/>
                 <p><x-shortlink-text en="Visitors resume progress in the same browser while their session remains valid." id="Pengunjung melanjutkan progres di browser yang sama selama sesi berlaku."/></p>
-            </section>
-            <section class="panel shortlink-card" id="shortlink-security">
-                <h2>Security</h2>
-                <div class="shortlink-host-policy">
-                    <h3><x-shortlink-text en="Approved download hosts" id="Host unduhan yang diizinkan"/></h3>
-                    @if($downloadHosts)
-                        <ul class="shortlink-host-list">
-                            @foreach($downloadHosts as $host)
-                                <li><code>{{ $host }}</code></li>
-                            @endforeach
-                        </ul>
-                    @else
-                        <p><x-shortlink-text en="No hosts configured. Set this variable in the server environment:" id="Belum ada host yang diatur. Isi variabel ini di environment server:"/></p>
-                        <code>SHORTLINK_DOWNLOAD_HOSTS</code>
-                    @endif
-                </div>
             </section>
         </div>
         <div class="shortlink-save">

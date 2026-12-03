@@ -656,23 +656,6 @@
     font-size: .78rem;
 }
 
-.shortlink-host-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 0;
-    margin: 0;
-    list-style: none;
-}
-
-.shortlink-host-list li {
-    min-width: 0;
-    padding: 3px 8px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-}
-
 .shortlink-settings-form .shortlink-save {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

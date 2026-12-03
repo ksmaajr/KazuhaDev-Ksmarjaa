@@ -30,10 +30,9 @@ class SecurityHeaders
                 : "'self'";
             if ($request->routeIs('shortlink.free')) {
                 $formAction .= ' https://work.ink';
-                foreach (config('shortlink.download_hosts', []) as $host) {
-                    if (filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
-                        $formAction .= ' https://'.$host;
-                    }
+                $origin = $request->attributes->get('shortlink_download_origin');
+                if ($origin) {
+                    $formAction .= ' '.$origin;
                 }
             }
             $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'nonce-{$nonce}'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action {$formAction}");

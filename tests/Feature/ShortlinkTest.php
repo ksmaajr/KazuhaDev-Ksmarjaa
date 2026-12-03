@@ -28,7 +28,6 @@ class ShortlinkTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
-        config(['shortlink.download_hosts' => ['files.example.test']]);
         Http::preventStrayRequests();
     }
 
@@ -94,16 +93,14 @@ class ShortlinkTest extends TestCase
             && $request->hasHeader('X-Api-Key', 'test-api-key'));
     }
 
-    public function test_expired_session_and_removed_download_host_block_access(): void
+    public function test_expired_session_blocks_access(): void
     {
         $this->configure();
         $this->fakeWorkink();
         $this->start();
         $this->get($this->returnUrl('valid'))->assertSessionHas('shortlink_status', 'saved');
-        config(['shortlink.download_hosts' => []]);
-        $this->post(route('shortlink.download'))->assertSessionHas('shortlink_status', 'download_locked');
+        $this->post(route('shortlink.download'))->assertRedirect(self::DOWNLOAD);
 
-        config(['shortlink.download_hosts' => ['files.example.test']]);
         $this->travel(25)->hours();
         $this->post(route('shortlink.download'))->assertSessionHas('shortlink_status', 'download_locked');
         $this->get($this->returnUrl('valid'))->assertSessionHas('shortlink_status', 'expired');
@@ -128,7 +125,7 @@ class ShortlinkTest extends TestCase
             'download_url' => self::DOWNLOAD,
             'download_button' => 'Download',
         ];
-        $this->patch(route('shortlink.save'), array_replace($data, ['download_url' => 'https://unapproved.test/game.zip']))
+        $this->patch(route('shortlink.save'), array_replace($data, ['download_url' => 'http://files.example.test/game.zip']))
             ->assertSessionHasErrors('download_url');
         $this->assertNull(session()->getOldInput('provider_api_key'));
         Http::fake([WorkinkService::LINK_API_URL => Http::sequence()
@@ -147,6 +144,8 @@ class ShortlinkTest extends TestCase
         $setting = ShortlinkSetting::findOrFail(1);
         $this->assertSame('test-api-key', $setting->provider_api_key);
         $this->assertSame(90, $setting->ticket_minutes);
+        $this->assertStringContainsString("form-action 'self' https://work.ink https://files.example.test",
+            $this->get(route('shortlink.free'))->headers->get('Content-Security-Policy'));
         $this->assertSame('321', $setting->provider_link_id);
         $this->assertSame('https://work.ink/123/game', $setting->provider_link_url);
         $this->assertNotSame('test-api-key', $setting->getRawOriginal('provider_api_key'));
