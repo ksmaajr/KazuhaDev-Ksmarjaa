@@ -15,6 +15,7 @@
 <div class="workspace"><span class="workspace-avatar"><x-icon name="shield" size="18"/></span><div><strong>License workspace</strong><small>{{ app()->environment('local') ? 'Local environment' : 'Server environment' }}</small></div><span class="admin-workspace-tag">ADMIN</span></div>
 <button type="button" class="icon-btn sidebar-close" data-sidebar-close aria-label="Tutup sidebar"><x-icon name="close" size="17"/></button>
 <nav aria-label="Menu utama"><div class="nav-caption">WORKSPACE</div><a href="{{ route('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard')?'selected':'' }}"><x-icon name="grid" size="18"/><span>Overview</span></a>
+<x-sidebar-group id="shortlink" title="ShortLink" icon="link" :aliases="['shortlink.keys' => ['shortlink.ticket']]" :items="[['shortlink.overview','grid','Overview'],['shortlink.keys','key','Access Keys'],['shortlink.settings','settings','Settings']]"/>
 <x-sidebar-group id="licenses" title="Licensing" icon="key" :items="[['licenses','key','License Keys']]"/>
 <x-sidebar-group id="sales" title="Sales & Payments" icon="shopping" :items="[['orders.index','receipt','License Orders'],['products.index','package','Product Packages'],['finance.index','wallet','Finance & Reports'],['payments.settings','settings','Payment Gateway']]"/>
 <x-sidebar-group id="integration" title="Games & API" icon="code" :items="[['games.index','gamepad','Game Configuration'],['api.console','code','API Console'],['settings','settings','API Settings']]"/>

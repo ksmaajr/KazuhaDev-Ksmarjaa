@@ -28,6 +28,14 @@ class SecurityHeaders
             $formAction = $request->routeIs('discord.account.admin', 'discord.account.member')
                 ? "'self' https://discord.com"
                 : "'self'";
+            if ($request->routeIs('shortlink.free')) {
+                $formAction .= ' https://work.ink';
+                foreach (config('shortlink.download_hosts', []) as $host) {
+                    if (filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+                        $formAction .= ' https://'.$host;
+                    }
+                }
+            }
             $response->headers->set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'nonce-{$nonce}'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action {$formAction}");
         }
         if (app()->isProduction() && $request->isSecure()) {

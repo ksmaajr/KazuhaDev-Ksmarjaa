@@ -18,6 +18,8 @@ use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RecordDetailsController;
 use App\Http\Controllers\ScreenshotController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\ShortlinkAdminController;
+use App\Http\Controllers\ShortlinkController;
 use App\Http\Controllers\StorefrontController;
 use App\Http\Controllers\ToolUpdateController;
 use App\Http\Controllers\VideoController;
@@ -34,6 +36,12 @@ Route::get('/lang/{lang}', function (string $lang) {
 })->whereIn('lang', ['id', 'en'])->name('lang.switch');
 Route::get('/game-artwork/{game}/{kind}', [GameController::class, 'artwork'])->where('kind', 'banner|logo')->name('games.artwork');
 Route::get('/screenshots/{screenshot}/image', [ScreenshotController::class, 'image'])->name('screenshots.image');
+Route::prefix('free-access')->name('shortlink.')->group(function (): void {
+    Route::get('/', [ShortlinkController::class, 'show'])->name('free');
+    Route::post('/start', [ShortlinkController::class, 'start'])->middleware('throttle:12,1')->block(15, 10)->name('start');
+    Route::get('/callback', [ShortlinkController::class, 'callback'])->middleware('throttle:30,1')->name('callback');
+    Route::post('/download', [ShortlinkController::class, 'download'])->middleware('throttle:12,1')->name('download');
+});
 Route::get('/', [StorefrontController::class, 'landing'])->name('home');
 Route::get('/shop', [StorefrontController::class, 'index'])->name('shop');
 Route::post('/checkout', [StorefrontController::class, 'checkout'])->middleware('throttle:10,1')->name('checkout.store');
@@ -49,6 +57,15 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:admin-login')->name('login.store');
 });
 Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
+    Route::prefix('shortlink')->name('shortlink.')->group(function (): void {
+        Route::get('/', [ShortlinkAdminController::class, 'overview'])->name('overview');
+        Route::get('/keys', [ShortlinkAdminController::class, 'keys'])->name('keys');
+        Route::get('/keys/{ticket}', [ShortlinkAdminController::class, 'detail'])->name('ticket');
+        Route::post('/keys/{ticket}/revoke', [ShortlinkAdminController::class, 'revoke'])->name('revoke');
+        Route::patch('/keys/{ticket}/expiry', [ShortlinkAdminController::class, 'expiry'])->name('expiry');
+        Route::get('/settings', [ShortlinkAdminController::class, 'settings'])->name('settings');
+        Route::patch('/settings', [ShortlinkAdminController::class, 'save'])->name('save');
+    });
     Route::get('/discord/account', [DiscordAccountController::class, 'show'])->name('discord.account.admin');
     Route::post('/discord/account', [DiscordAccountController::class, 'authorizeLink'])->middleware('throttle:8,1')->name('discord.account.admin.authorize');
     Route::get('/discord/account/callback', [DiscordAccountController::class, 'callback'])->middleware('throttle:12,1')->name('discord.account.admin.callback');

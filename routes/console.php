@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\LicenseEvent;
+use App\Models\ShortlinkActivity;
 use App\Services\DiscordChannelPanels;
 use App\Services\DiscordCustomerRoleSync;
 use App\Services\DiscordJoinService;
@@ -16,6 +17,13 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('invoices:prune')->everyMinute()->withoutOverlapping();
+
+Artisan::command('shortlink:prune-errors', function (): void {
+    ShortlinkActivity::whereIn('event', ['provider_unauthorized', 'provider_unavailable', 'verification_failed'])
+        ->where('created_at', '<', now()->subDays(90))->delete();
+})->purpose('Remove ShortLink verification errors older than 90 days');
+
+Schedule::command('shortlink:prune-errors')->daily()->withoutOverlapping();
 
 Schedule::command('discord:deliver-payments')->everyMinute()->withoutOverlapping();
 

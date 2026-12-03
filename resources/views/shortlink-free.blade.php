@@ -1,0 +1,127 @@
+<x-public-layout title="Free Access">
+    @php
+        $required = $configuration['ticket_checkpoints'] ?? 1;
+        $total = $required + ($configuration['download_checkpoints'] ?? 0);
+        $status = session('shortlink_status');
+        $messages = [
+            'saved' => ['Progress saved.', 'Progres tersimpan.'],
+            'expired' => ['This checkpoint or session expired. Start again to continue.', 'Checkpoint atau sesi kedaluwarsa. Mulai lagi untuk melanjutkan.'],
+            'verification_failed' => ['Verification failed. Start a new checkpoint and try again.', 'Verifikasi gagal. Mulai checkpoint baru dan coba lagi.'],
+            'provider_unavailable' => ['Work.ink is temporarily unavailable. Please try again.', 'Work.ink sedang tidak tersedia. Coba lagi nanti.'],
+            'provider_unauthorized' => ['Verification is temporarily unavailable.', 'Verifikasi sedang tidak tersedia.'],
+            'download_locked' => ['Your download is locked. Check your progress and key status.', 'Unduhan terkunci. Periksa progres dan status key.'],
+            'disabled' => ['Free Access is currently unavailable.', 'Free Access sedang tidak tersedia.'],
+        ];
+    @endphp
+    <div class="shortlink-surface shortlink-public" data-no-ui-icon>
+        <header class="ov-hero shortlink-hero">
+            <div class="ov-hero-copy">
+                <div class="ov-kicker"><span></span><div><x-shortlink-text en="FREE DOWNLOAD" id="UNDUHAN GRATIS"/></div></div>
+                <h1>{{ $configuration['application_name'] ?? 'Free Access' }}<span>.</span></h1>
+                <p><x-shortlink-text en="Complete the checkpoints to generate your download access key." id="Selesaikan checkpoint untuk membuat key akses unduhan."/></p>
+            </div>
+            @if($available)
+                <div class="ov-hero-side">
+                    <span class="ov-muted"><x-shortlink-text en="Free package" id="Paket gratis"/></span>
+                    <strong>{{ $configuration['package_name'] ?? 'Free 1 Day' }}</strong>
+                    <span class="ov-muted">{{ $configuration['ticket_minutes'] ?? 1440 }} <x-shortlink-text en="minutes from issuance" id="menit sejak diterbitkan"/></span>
+                </div>
+            @endif
+        </header>
+
+        @if(isset($messages[$status]))
+            <div class="shortlink-message" role="status">
+                <x-shortlink-text :en="$messages[$status][0]" :id="$messages[$status][1]"/>
+            </div>
+        @endif
+
+        @if(!$available)
+            <section class="panel shortlink-card">
+                <h2><x-shortlink-text en="Free Access is unavailable" id="Free Access sedang tidak tersedia"/></h2>
+                <p><x-shortlink-text en="Please check back later." id="Silakan kembali lagi nanti."/></p>
+            </section>
+        @else
+            <div class="shortlink-public-grid">
+                <section class="panel shortlink-card" aria-labelledby="shortlink-progress-title">
+                    <div class="shortlink-card-title">
+                        <h2 id="shortlink-progress-title"><x-shortlink-text en="Verification" id="Verifikasi"/></h2>
+                        <strong>{{ $completed }} / {{ $total }}</strong>
+                    </div>
+                    <progress class="shortlink-progress" max="{{ $total }}" value="{{ $completed }}" aria-labelledby="shortlink-progress-title"></progress>
+                    @if($active)
+                        <p><x-shortlink-text en="Progress saved in this browser." id="Progres tersimpan di browser ini."/></p>
+                    @elseif($session)
+                        <p><x-shortlink-text en="Start a new session to continue." id="Mulai sesi baru untuk melanjutkan."/></p>
+                    @endif
+                    <ol class="shortlink-steps">
+                        @for($position = 1; $position <= $total; $position++)
+                            <li @class(['is-complete' => $position <= $completed, 'is-current' => $position === $completed + 1]) @if($position === $completed + 1) aria-current="step" @endif>
+                                <span class="shortlink-step-number">
+                                    @if($position <= $completed)<x-icon name="check" size="16"/>@else{{ $position }}@endif
+                                </span>
+                                <span>
+                                    <strong><x-shortlink-text en="Checkpoint" id="Checkpoint"/> {{ $position }}</strong>
+                                    <small>
+                                        @if($position <= $required)
+                                            <x-shortlink-text en="Access key verification" id="Verifikasi key akses"/>
+                                        @else
+                                            <x-shortlink-text en="Download verification" id="Verifikasi unduhan"/>
+                                        @endif
+                                    </small>
+                                </span>
+                                @if($position <= $completed)
+                                    <small><x-shortlink-text en="Complete" id="Selesai"/></small>
+                                @endif
+                            </li>
+                        @endfor
+                    </ol>
+                    @if($completed < $total && (!$ticket || $ticketActive))
+                        <form method="post" action="{{ route('shortlink.start') }}" data-shortlink-progress-form>
+                            @csrf
+                            <button class="btn primary shortlink-action" type="submit">
+                                <x-icon name="arrow" size="16"/>
+                                <span data-shortlink-ready><x-shortlink-text en="Continue to Work.ink" id="Lanjut ke Work.ink"/></span>
+                                <span data-shortlink-busy hidden><x-shortlink-text en="Opening Work.ink…" id="Membuka Work.ink…"/></span>
+                            </button>
+                        </form>
+                    @endif
+                </section>
+                <section class="panel shortlink-card shortlink-result {{ $ticketActive ? 'is-ready' : '' }}">
+                    <span class="stat-icon"><x-icon name="key" size="21"/></span>
+                    <h2><x-shortlink-text en="Download access" id="Akses unduhan"/></h2>
+                    @if($ticketActive)
+                        <div class="shortlink-key">
+                            <span class="badge">FREE</span>
+                            <code>{{ $ticket->encrypted_ticket }}</code>
+                        </div>
+                        <button type="button" class="btn secondary shortlink-action" data-copy="{{ $ticket->encrypted_ticket }}">
+                            <x-icon name="copy" size="16"/> <x-shortlink-text en="Copy access key" id="Salin key akses"/>
+                        </button>
+                        <p><x-shortlink-text en="Expires" id="Berlaku hingga"/> <time datetime="{{ $ticket->expires_at->toIso8601String() }}">{{ $ticket->expires_at->timezone('Asia/Jakarta')->format('d M Y H:i') }} WIB</time></p>
+                    @elseif($ticket)
+                        <p><x-shortlink-text en="This key has expired or been revoked." id="Key ini kedaluwarsa atau sudah dicabut."/></p>
+                    @else
+                        <p><x-shortlink-text en="Your FREE key will appear here after verification." id="Key GRATIS akan tampil di sini setelah verifikasi."/></p>
+                    @endif
+                    @if($ticketActive && $completed === $total)
+                        <form method="post" action="{{ route('shortlink.download') }}">
+                            @csrf
+                            <button type="submit" class="btn primary shortlink-action">
+                                <x-icon name="download" size="18"/>
+                                @if(($configuration['download_button'] ?? 'Download') === 'Download')
+                                    <x-shortlink-text en="Download" id="Unduh"/>
+                                @else
+                                    {{ $configuration['download_button'] }}
+                                @endif
+                            </button>
+                        </form>
+                        @if(!empty($configuration['application_version']))<p>{{ $configuration['application_version'] }}</p>@endif
+                        <p><x-shortlink-text en="Opens the file host. The host controls access to its download URL." id="Membuka host file. Akses ke URL unduhan dikelola oleh host."/></p>
+                    @else
+                        <button type="button" class="btn secondary shortlink-action" disabled><x-icon name="lock" size="16"/> <x-shortlink-text en="Download locked" id="Unduhan terkunci"/></button>
+                    @endif
+                </section>
+            </div>
+        @endif
+    </div>
+</x-public-layout>

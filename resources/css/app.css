@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './shortlink.css';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../views/**/*.blade.php';
 @theme { --font-sans: 'Segoe UI', ui-sans-serif, system-ui, sans-serif; }

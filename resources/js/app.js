@@ -1,4 +1,5 @@
 import './i18n';
+import './shortlink';
 import {loadView,getViewUrl} from './navigation';
 import './sidebar';
 import './ui-icons';

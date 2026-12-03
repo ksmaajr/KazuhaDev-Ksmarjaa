@@ -1,0 +1,55 @@
+<x-shortlink-admin title="Settings" description="Configure Work.ink verification and FREE download access." description-id="Atur verifikasi Work.ink dan akses unduhan GRATIS.">
+    <form method="post" action="{{ route('shortlink.save') }}" data-shortlink-settings data-confirm="Save the configuration? Changes to the provider or download URL end existing Free Access sessions.">
+        @csrf @method('PATCH')
+        <nav class="shortlink-tabs" aria-label="Settings sections">
+            @foreach(['provider' => 'Provider','checkpoints' => 'Checkpoints','keys' => 'Access Keys','download' => 'Download','session' => 'Session','security' => 'Security'] as $section => $label)
+                <a class="btn secondary compact" href="#shortlink-{{ $section }}">{{ $label }}</a>
+            @endforeach
+        </nav>
+        <div class="shortlink-admin-grid">
+            <section class="panel shortlink-card" id="shortlink-provider">
+                <h2>Provider</h2>
+                <input type="hidden" name="enabled" value="0">
+                <label class="shortlink-checkbox"><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $settings?->enabled))> <x-shortlink-text en="Enable Free Access" id="Aktifkan Free Access"/></label>
+                <label>Work.ink API key <input type="password" name="provider_api_key" maxlength="512" autocomplete="new-password" placeholder="{{ $settings?->provider_api_key ? '••••••••••••' : '' }}"></label>
+                <p><x-shortlink-text en="Leave the key blank to keep the saved credential." id="Kosongkan key untuk memakai kredensial yang tersimpan."/></p>
+                <label>Work.ink URL <input type="url" name="provider_link_url" value="{{ old('provider_link_url', $settings?->provider_link_url) }}" placeholder="https://work.ink/123/example"></label>
+                <label>Work.ink Link ID <input type="text" inputmode="numeric" pattern="[1-9][0-9]{0,19}" name="provider_link_id" value="{{ old('provider_link_id', $settings?->provider_link_id) }}"></label>
+            </section>
+            <section class="panel shortlink-card" id="shortlink-checkpoints">
+                <h2>Checkpoints</h2>
+                <label><x-shortlink-text en="Checkpoints required for the key" id="Jumlah checkpoint untuk key"/><input type="number" required name="ticket_checkpoints" min="1" max="20" value="{{ old('ticket_checkpoints', $settings?->ticket_checkpoints ?? 1) }}"></label>
+                <label><x-shortlink-text en="Additional checkpoints for download" id="Checkpoint tambahan untuk unduhan"/><input type="number" required name="download_checkpoints" min="0" max="20" value="{{ old('download_checkpoints', $settings?->download_checkpoints ?? 0) }}"></label>
+                <p><x-shortlink-text en="A value of zero unlocks the download when the key is issued." id="Nilai nol membuka unduhan saat key terbit."/></p>
+            </section>
+            <section class="panel shortlink-card" id="shortlink-keys">
+                <h2>Access Keys</h2>
+                <label><x-shortlink-text en="Default recipient" id="Nama penerima default"/><input maxlength="100" required name="default_name" value="{{ old('default_name', $settings?->default_name ?? 'Free User') }}"></label>
+                <label><x-shortlink-text en="Package name" id="Nama paket"/><input maxlength="100" required name="package_name" value="{{ old('package_name', $settings?->package_name ?? 'Free 1 Day') }}"></label>
+                <label><x-shortlink-text en="Key validity (minutes)" id="Masa berlaku key (menit)"/><input type="number" required name="ticket_minutes" min="5" max="10080" value="{{ old('ticket_minutes', $settings?->ticket_minutes ?? 1440) }}"></label>
+            </section>
+            <section class="panel shortlink-card" id="shortlink-download">
+                <h2>Download</h2>
+                <label><x-shortlink-text en="Custom HTTPS URL" id="URL HTTPS kustom"/><input type="url" name="download_url" maxlength="2048" value="{{ old('download_url', $settings?->download_url) }}"></label>
+                <label><x-shortlink-text en="Application name" id="Nama aplikasi"/><input name="application_name" maxlength="100" value="{{ old('application_name', $settings?->application_name) }}"></label>
+                <label><x-shortlink-text en="Version" id="Versi"/><input name="application_version" maxlength="60" value="{{ old('application_version', $settings?->application_version) }}"></label>
+                <label><x-shortlink-text en="Button label" id="Teks tombol"/><input required name="download_button" maxlength="40" value="{{ old('download_button', $settings?->download_button ?? 'Download') }}"></label>
+            </section>
+            <section class="panel shortlink-card" id="shortlink-session">
+                <h2>Session</h2>
+                <label><x-shortlink-text en="Session validity (minutes)" id="Masa berlaku sesi (menit)"/><input type="number" required name="session_minutes" min="5" max="10080" value="{{ old('session_minutes', $settings?->session_minutes ?? 1440) }}"></label>
+                <p><x-shortlink-text en="Visitors resume progress in the same browser while their session remains valid." id="Pengunjung melanjutkan progres di browser yang sama selama sesi berlaku."/></p>
+            </section>
+            <section class="panel shortlink-card" id="shortlink-security">
+                <h2>Security</h2>
+                <p><x-shortlink-text en="Approved HTTPS download hosts" id="Host HTTPS unduhan yang diizinkan"/></p>
+                <code>{{ $downloadHosts ? implode(', ', $downloadHosts) : 'SHORTLINK_DOWNLOAD_HOSTS' }}</code>
+                <p><x-shortlink-text en="Credentials are encrypted. Verification requests are rate limited and each provider token is accepted once." id="Kredensial dienkripsi. Permintaan verifikasi dibatasi dan setiap token provider hanya diterima sekali."/></p>
+            </section>
+        </div>
+        <div class="panel shortlink-card shortlink-save">
+            <span hidden data-shortlink-dirty role="status"><x-shortlink-text en="Unsaved changes" id="Perubahan belum disimpan"/></span>
+            <button type="submit" class="btn primary"><x-icon name="check" size="16"/> <x-shortlink-text en="Save settings" id="Simpan pengaturan"/></button>
+        </div>
+    </form>
+</x-shortlink-admin>
