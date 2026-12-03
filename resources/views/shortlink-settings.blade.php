@@ -6,6 +6,7 @@
                 <a href="#shortlink-{{ $section }}">{{ $label }}</a>
             @endforeach
         </nav>
+        <p><a href="{{ route('shortlink.packages') }}">Manage Free Access packages →</a></p>
         <div class="shortlink-admin-grid">
             <section class="panel shortlink-card" id="shortlink-provider">
                 <h2>Provider</h2>
