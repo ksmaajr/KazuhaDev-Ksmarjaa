@@ -234,9 +234,10 @@
 .ck-text-link:hover{color:var(--ck-lavender);background:var(--ck-surf-2)}
 .ck-secondary-cta{min-height:40px;padding:8px 14px;border-radius:10px;font-weight:700;font-size:13px}
 .ck-site-nav .theme-switch{min-height:40px;margin:0}
-.ck-page-footer{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;max-width:1240px;margin-inline:auto;padding:18px 20px 0;border-top:1px solid var(--ck-line-soft);color:var(--ck-muted)}
-.ck-page-footer p{margin:0;font-size:12.5px}
-.ck-license-note{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.ck-page-footer{display:flex;align-items:center;justify-content:space-between;gap:14px 24px;flex-wrap:wrap;max-width:1240px;margin-inline:auto;padding:22px 20px 14px;border-top:1px solid var(--ck-line-soft);color:var(--ck-muted);background:transparent}
+.ck-page-footer>*{min-width:0}
+.ck-footer-copy{margin:0;font-size:12.5px;line-height:1.6;white-space:normal;overflow-wrap:anywhere;color:inherit}
+.ck-license-note{display:inline-flex;align-items:center;gap:7px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
 .ck-license-note svg{color:var(--ck-accent);flex-shrink:0}
 
 .ck-shell{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);gap:28px;align-items:start}
@@ -375,7 +376,7 @@
 
 @media(max-width:980px){.ck-shell{grid-template-columns:1fr;gap:20px}}
 @media(max-width:760px){.ck-page-header{gap:12px;padding:0 14px 18px}}
-@media(max-width:560px){.czo{padding:0 14px 32px}.ck-summary{padding:20px}.ck-pairs{grid-template-columns:1fr}.ck-pay{padding:2px}.ck-nav{gap:10px}.ck-key-actions{flex-direction:column}.ck-site-nav{width:100%;justify-content:space-between;border-top:1px solid var(--ck-line-soft);padding-top:10px}.ck-page-footer{flex-direction:column;align-items:flex-start;gap:6px;padding:14px 14px 0}}
+@media(max-width:560px){.czo{padding:0 14px 32px}.ck-summary{padding:20px}.ck-pairs{grid-template-columns:1fr}.ck-pay{padding:2px}.ck-nav{gap:10px}.ck-key-actions{flex-direction:column}.ck-site-nav{width:100%;justify-content:space-between;border-top:1px solid var(--ck-line-soft);padding-top:10px}.ck-page-footer{flex-direction:column;align-items:flex-start;gap:6px;padding:18px 14px 6px}}
 @media(prefers-reduced-motion:reduce){.ck-confirm-dot{animation:none}.ck-btn,.ck-method,.ck-back,.ck-copy,.ck-lang-btn,.ck-text-btn,.ck-cancel summary,.ck-text-link{transition:none}}
 </style>
 

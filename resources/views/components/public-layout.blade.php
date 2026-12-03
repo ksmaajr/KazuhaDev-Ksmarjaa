@@ -152,7 +152,7 @@
 @endif
 </header><main class="storefront-main"><x-flash-messages/><div data-live-content>{{ $slot }}</div><footer class="{{ $isCheckout ? 'ck-page-footer' : 'footer store-footer-v3' }}">
 @if($isCheckout)
-    <p class="ck-copy">© {{ now()->year }} KazuhaDev. License Store</p>
+    <p class="ck-footer-copy">© {{ now()->year }} KazuhaDev. License Store</p>
     <p class="ck-license-note"><x-icon name="shield" size="15"/> Lisensi perangkat · masa berlaku sejak aktivasi</p>
 @else
     <div class="store-footer-brand"><img src="{{ asset('kz-brand.webp') }}" width="36" height="36" alt=""><div><strong>KazuhaDev.</strong><small>© {{ now()->year }} · License Store</small></div></div><div class="store-footer-info"><x-icon name="shield" size="19"/><div><strong>Lisensi perangkat</strong><small>Masa berlaku sejak aktivasi</small></div></div><nav aria-label="Navigasi footer"><a href="{{ route('shop') }}">Katalog lisensi <x-icon name="arrow" size="13"/></a><a href="{{ route($memberSessionLicense ? 'member.dashboard' : 'member.login') }}">{{ $memberSessionLicense ? 'Dashboard member' : 'Portal member' }} <x-icon name="arrow" size="13"/></a></nav>
