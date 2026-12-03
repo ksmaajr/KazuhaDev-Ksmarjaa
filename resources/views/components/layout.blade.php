@@ -18,7 +18,7 @@
 <x-sidebar-group id="licenses" title="Licensing" icon="key" :items="[['licenses','key','License Keys']]"/>
 <x-sidebar-group id="sales" title="Sales & Payments" icon="shopping" :items="[['orders.index','receipt','License Orders'],['products.index','package','Product Packages'],['finance.index','wallet','Finance & Reports'],['payments.settings','settings','Payment Gateway']]"/>
 <x-sidebar-group id="integration" title="Games & API" icon="code" :items="[['games.index','gamepad','Game Configuration'],['api.console','code','API Console'],['settings','settings','API Settings']]"/>
-<x-sidebar-group id="landing" title="Landing Page" icon="globe" :items="[['products.index','package','Packages'],['screenshots.index','image','Gallery & Layout'],['settings.logo-edit','image','Logo Website']]"/>
+<x-sidebar-group id="landing" title="Landing Page" icon="globe" :items="[['products.index','package','Packages'],['screenshots.index','image','Gallery & Layout'],['videos.index','video','Video Showcase'],['settings.logo-edit','image','Logo Website']]"/>
 <x-sidebar-group id="discord-operations" title="Discord Operations" icon="message" :items="[['tools.updates.index','gamepad','Tools Updates'],['discord.support.index','ticket','Support Tickets'],['discord.publications.create','megaphone','Publications'],['discord.join.index','users','Join Applications'],['discord.settings','settings','Bot Settings'],['discord.account.admin','link','Admin Account Link']]"/>
 <div class="nav-caption">SYSTEM</div>
 <x-sidebar-group id="administration" title="Administration" icon="shield" :items="[['admins.index','users','Administrators'],['activity','activity','Activity History']]"/>

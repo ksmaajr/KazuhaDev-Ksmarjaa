@@ -263,6 +263,7 @@
         <h2 class="section-title" id="video-showcase-title" data-motion-text="words">{{ __('Watch the Action') }}</h2>
         <p class="section-desc" data-reveal="up">{{ __('Experience the thrill of Rules Of Survival on video. Videos are on the way.') }}</p>
       </div>
+      @if($videos->isEmpty())
       <div class="showcase-video" data-reveal="up">
         <div class="showcase-video__frame" data-reveal="scale" role="img" aria-label="{{ __('Video showcase area — coming soon') }}">
           <span class="showcase-video__icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
@@ -270,6 +271,22 @@
           <p>{{ __('Gameplay footage will be displayed in this area.') }}</p>
         </div>
       </div>
+      @else
+      <div class="showcase-video" data-reveal-group="video">
+        @foreach($videos as $video)
+        <div class="showcase-video__item" data-reveal-item>
+          <div class="showcase-video__frame">
+            @if($video->isFile())
+              <video src="{{ $video->url }}" controls preload="metadata"></video>
+            @else
+              <iframe src="{{ $video->embedUrl() }}" loading="lazy" title="{{ $video->title ?: 'Video' }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            @endif
+          </div>
+          @if($video->title)<p class="showcase-video__caption">{{ $video->title }}</p>@endif
+        </div>
+        @endforeach
+      </div>
+      @endif
     </div>
   </section>
 

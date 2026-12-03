@@ -299,8 +299,11 @@ h1,h2,h3,h4{font-weight:var(--weight-bold);line-height:var(--leading-tight);lett
 .gallery-empty__title{font-size:var(--text-lg);color:var(--color-text)}
 .gallery-empty__desc{font-size:var(--text-sm);color:var(--color-muted);max-width:34ch}
 /* Video showcase — area besar, sementara kosong */
-.showcase-video{max-width:960px;margin-inline:auto}
-.showcase-video__frame{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:var(--space-3);aspect-ratio:16/9;background:linear-gradient(160deg,var(--color-elevated),var(--color-card));border:1px solid var(--color-border);border-radius:var(--radius-card);overflow:hidden;padding:var(--space-8) var(--space-6);box-shadow:var(--shadow-card);transition:border-color var(--duration-base) var(--ease-out),box-shadow var(--duration-base) var(--ease-out)}
+.showcase-video{max-width:960px;margin-inline:auto;display:flex;flex-direction:column;gap:var(--space-6)}
+.showcase-video__item{display:flex;flex-direction:column;gap:var(--space-3)}
+.showcase-video__frame{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:var(--space-3);aspect-ratio:16/9;background:linear-gradient(160deg,var(--color-elevated),var(--color-card));border:1px solid var(--color-border);border-radius:var(--radius-card);overflow:hidden;padding:var(--space-8) var(--space-6);box-shadow:var(--shadow-card);transition:border-color var(--duration-base) var(--ease-out),box-shadow var(--duration-base) var(--ease-out)}
+.showcase-video__frame iframe,.showcase-video__frame video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.showcase-video__caption{font-size:var(--text-sm);color:var(--color-muted);text-align:center}
 .showcase-video__frame:hover{border-color:rgba(232,163,61,.4);box-shadow:var(--ring-starter)}
 .showcase-video__icon{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:rgba(232,163,61,.1);border:1px solid rgba(232,163,61,.32);color:var(--color-amber);margin-bottom:var(--space-2);transition:transform var(--duration-base) var(--ease-out),box-shadow var(--duration-base) var(--ease-out)}
 .showcase-video__frame:hover .showcase-video__icon{transform:scale(1.05);box-shadow:0 0 0 8px rgba(232,163,61,.06)}
