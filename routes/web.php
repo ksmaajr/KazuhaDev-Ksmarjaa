@@ -67,6 +67,11 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
         Route::patch('/keys/{ticket}/expiry', [ShortlinkAdminController::class, 'expiry'])->name('expiry');
         Route::get('/settings', [ShortlinkAdminController::class, 'settings'])->name('settings');
         Route::patch('/settings', [ShortlinkAdminController::class, 'save'])->name('save');
+        Route::get('/packages', [\\App\\Http\\Controllers\\ShortlinkPackageAdminController::class, 'index'])->name('packages');
+        Route::post('/packages', [\\App\\Http\\Controllers\\ShortlinkPackageAdminController::class, 'store'])->name('packages.store');
+        Route::put('/packages/{package}', [\\App\\Http\\Controllers\\ShortlinkPackageAdminController::class, 'update'])->name('packages.update');
+        Route::post('/packages/{package}/toggle', [\\App\\Http\\Controllers\\ShortlinkPackageAdminController::class, 'toggle'])->name('packages.toggle');
+        Route::delete('/packages/{package}', [\\App\\Http\\Controllers\\ShortlinkPackageAdminController::class, 'destroy'])->name('packages.destroy');
     });
     Route::get('/discord/account', [DiscordAccountController::class, 'show'])->name('discord.account.admin');
     Route::post('/discord/account', [DiscordAccountController::class, 'authorizeLink'])->middleware('throttle:8,1')->name('discord.account.admin.authorize');
