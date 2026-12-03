@@ -397,7 +397,7 @@ class PaymentSafetyTest extends TestCase
         $this->put('/payment-settings', ['mode' => 'sandbox', 'enabled' => '1', 'sandbox_webhook_token' => 'readiness-test-webhook-token'])->assertSessionHasNoErrors();
         $this->assertTrue(PaymentSettings::ready());
         $this->get('/payment-settings')->assertOk()->assertSee('Konfigurasi pembayaran siap.')->assertSee('Kredensial lengkap')->assertDontSee('readiness-test-api-key')->assertDontSee('readiness-test-webhook-token');
-        $this->get('/checkout/'.$order->number)->assertOk()->assertSee('name="method"', false)->assertSee('Semua aplikasi pembayaran QRIS')->assertSee('QRIS Instant')->assertSee('name="accept_terms"', false);
+        $this->get('/checkout/'.$order->number)->assertOk()->assertSee('name="method"', false)->assertSee('QRIS Indonesia')->assertSee('PayPal')->assertSee('SEGERA HADIR')->assertDontSee('QRIS Instant')->assertDontSee('SumoPod')->assertSee('name="accept_terms"', false);
         $this->assertSame('pending', $order->fresh()->status);
         $this->assertNull($order->fresh()->gateway_payment_id);
         $this->assertDatabaseCount('financial_transactions', 0);
