@@ -692,3 +692,19 @@
     gap: 8px;
     justify-items: start;
 }
+
+.shortlink-ad-notice[hidden],
+[data-shortlink-ad-content][hidden] {
+    display: none;
+}
+
+.shortlink-ad-notice {
+    width: min(100%, 480px);
+    margin: clamp(24px, 8vh, 80px) auto;
+}
+
+.shortlink-ad-notice h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 750;
+}

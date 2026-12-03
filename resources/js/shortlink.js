@@ -23,10 +23,12 @@ function checkAdAvailability(section) {
   adChecks.set(section, 'checking');
 
   const notice = section.querySelector('[data-shortlink-ad-notice]');
+  const content = section.querySelector('[data-shortlink-ad-content]');
   const checking = section.querySelector('[data-shortlink-ad-checking]');
   const blocked = section.querySelector('[data-shortlink-ad-blocked]');
   const actions = section.querySelectorAll('[data-shortlink-ad-action]');
   notice.hidden = false;
+  content.hidden = true;
   checking.hidden = false;
   blocked.hidden = true;
   actions.forEach(button => { button.disabled = true; });
@@ -54,6 +56,7 @@ function checkAdAvailability(section) {
     bait.remove();
     adChecks.set(section, passed ? 'passed' : 'blocked');
     notice.hidden = passed;
+    content.hidden = !passed;
     checking.hidden = true;
     blocked.hidden = passed;
     actions.forEach(button => { button.disabled = !passed; });
