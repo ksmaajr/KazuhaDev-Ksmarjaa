@@ -31,19 +31,25 @@
 @endif
 <div class="shot-grid">
 @foreach($screenshots as $shot)
-<article class="panel shot-card">
+<article class="shot-card">
   <div class="shot-thumb">
     @if($shot->is_active && $shot->imageUrl())
       <img src="{{ $shot->imageUrl() }}" alt="{{ $shot->title ?: 'Screenshot game' }}" loading="lazy">
     @else
-      <span class="shot-placeholder">Gambar privat · {{ $shot->is_active ? 'belum ada file' : 'disembunyikan' }}</span>
+      <span class="shot-placeholder"><x-icon name="image" size="20"/> Gambar privat · {{ $shot->is_active ? 'belum ada file' : 'disembunyikan' }}</span>
     @endif
   </div>
-  <div class="shot-meta"><strong>{{ $shot->title ?: 'Tanpa judul' }}</strong><span class="shot-status {{ $shot->is_active ? 'is-on' : 'is-off' }}">{{ $shot->is_active ? 'TAMPIL' : 'DISEMBUNYIKAN' }}</span>@if($shot->is_placeholder)<span class="shot-temp">Ilustrasi sementara</span>@endif</div>
+  <div class="shot-body">
+    <div class="shot-meta"><strong>{{ $shot->title ?: 'Tanpa judul' }}</strong></div>
+    <div class="shot-badges">
+      <span class="shot-status {{ $shot->is_active ? 'is-on' : 'is-off' }}">{{ $shot->is_active ? 'Tampil' : 'Disembunyikan' }}</span>
+      @if($shot->is_placeholder)<span class="shot-temp">Ilustrasi sementara</span>@endif
+    </div>
+  </div>
   <div class="shot-actions">
     <button class="btn secondary" type="button" data-open-dialog="edit-screenshot-{{ $shot->id }}"><x-icon name="settings" size="15"/> Edit</button>
     <form method="post" action="{{ route('screenshots.toggle',$shot) }}">@csrf<button class="btn secondary" type="submit">{{ $shot->is_active ? 'Sembunyikan' : 'Tampilkan' }}</button></form>
-    <form method="post" action="{{ route('screenshots.destroy',$shot) }}" onsubmit="return confirm('Hapus screenshot ini?')">@csrf @method('DELETE')<button class="btn secondary" type="submit">Hapus</button></form>
+    <form method="post" action="{{ route('screenshots.destroy',$shot) }}" onsubmit="return confirm('Hapus screenshot ini?')">@csrf @method('DELETE')<button class="btn secondary is-danger" type="submit">Hapus</button></form>
   </div>
 </article>
 @endforeach
