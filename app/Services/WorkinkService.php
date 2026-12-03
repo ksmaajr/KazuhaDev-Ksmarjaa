@@ -49,13 +49,13 @@ class WorkinkService
     }
 
     /** @return array{id: string, url: string}|array{error: string} */
-    public function createAccessLink(string $apiKey): array
+    public function createAccessLink(string $apiKey, string $packageName, int $sessionMinutes): array
     {
         try {
             $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(8)
                 ->withHeaders(['X-Api-Key' => $apiKey])
                 ->post(self::LINK_API_URL, [
-                    'title' => config('app.name').' Free Access',
+                    'title' => config('app.name').' - Free Access | '.$packageName.' ('.$this->formatDuration($sessionMinutes).')',
                     'destination' => 'https://work.ink/token',
                 ]);
         } catch (ConnectionException) {
@@ -99,6 +99,21 @@ class WorkinkService
         ]);
 
         return ['error' => 'unexpected_response'];
+    }
+
+    private function formatDuration(int $minutes): string
+    {
+        if ($minutes % 1440 === 0) {
+            $days = intdiv($minutes, 1440);
+            return $days.' '.($days === 1 ? 'day' : 'days');
+        }
+
+        if ($minutes % 60 === 0) {
+            $hours = intdiv($minutes, 60);
+            return $hours.' '.($hours === 1 ? 'hour' : 'hours');
+        }
+
+        return $minutes.' minutes';
     }
 
     public function override(string $link, string $destination): ?string
