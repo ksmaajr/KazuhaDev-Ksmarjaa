@@ -28,7 +28,7 @@ class ShortlinkPackageAdminController extends Controller
         if (! $settings?->provider_api_key) {
             throw ValidationException::withMessages(['provider_api_key' => 'Configure the Work.ink API key in Provider Settings first.']);
         }
-        $link = $provider->createAccessLink($settings->provider_api_key);
+        $link = $provider->createAccessLink($settings->provider_api_key, $data['name'], (int) $data['session_minutes']);
         if (isset($link['error'])) {
             throw ValidationException::withMessages(['name' => 'Work.ink could not create a package link. Check provider settings and try again.']);
         }
