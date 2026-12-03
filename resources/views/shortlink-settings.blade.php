@@ -18,8 +18,20 @@
             </section>
             <section class="panel shortlink-card" id="shortlink-checkpoints">
                 <h2>Checkpoints</h2>
-                <label><x-shortlink-text en="Checkpoints required for the key" id="Jumlah checkpoint untuk key"/><input type="number" required name="ticket_checkpoints" min="1" max="20" value="{{ old('ticket_checkpoints', $settings?->ticket_checkpoints ?? 1) }}"></label>
-                <label><x-shortlink-text en="Additional checkpoints for download" id="Checkpoint tambahan untuk unduhan"/><input type="number" required name="download_checkpoints" min="0" max="20" value="{{ old('download_checkpoints', $settings?->download_checkpoints ?? 0) }}"></label>
+                @foreach([
+                    ['ticket_checkpoints', 'Checkpoints required for the key', 'Jumlah checkpoint untuk key', 1, 1],
+                    ['download_checkpoints', 'Additional checkpoints for download', 'Checkpoint tambahan untuk unduhan', 0, 0],
+                ] as [$field, $en, $id, $min, $default])
+                    @php($value = max($min, min(20, (int) old($field, $settings?->{$field} ?? $default))))
+                    <div class="shortlink-range" data-shortlink-range>
+                        <div class="shortlink-card-title">
+                            <label for="shortlink-{{ $field }}"><x-shortlink-text :en="$en" :id="$id"/></label>
+                            <output for="shortlink-{{ $field }}">{{ $value }}</output>
+                        </div>
+                        <input type="range" id="shortlink-{{ $field }}" name="{{ $field }}" min="{{ $min }}" max="20" step="1" value="{{ $value }}">
+                        <div class="shortlink-card-title" aria-hidden="true"><small>{{ $min }}</small><small>20</small></div>
+                    </div>
+                @endforeach
                 <p><x-shortlink-text en="A value of zero unlocks the download when the key is issued." id="Nilai nol membuka unduhan saat key terbit."/></p>
             </section>
             <section class="panel shortlink-card" id="shortlink-keys">

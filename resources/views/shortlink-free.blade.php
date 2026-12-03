@@ -80,7 +80,13 @@
                             @csrf
                             <button class="btn primary shortlink-action" type="submit">
                                 <x-icon name="arrow" size="16"/>
-                                <span data-shortlink-ready><x-shortlink-text en="Continue to Work.ink" id="Lanjut ke Work.ink"/></span>
+                                <span data-shortlink-ready>
+                                    @if($completed > 0)
+                                        <x-shortlink-text :en="'Continue to checkpoint '.($completed + 1)" :id="'Lanjut ke checkpoint '.($completed + 1)"/>
+                                    @else
+                                        <x-shortlink-text en="Continue to Work.ink" id="Lanjut ke Work.ink"/>
+                                    @endif
+                                </span>
                                 <span data-shortlink-busy hidden><x-shortlink-text en="Opening Work.ink…" id="Membuka Work.ink…"/></span>
                             </button>
                         </form>

@@ -28,6 +28,10 @@ document.addEventListener('change', event => {
   if (period) updatePeriod(period);
 });
 document.addEventListener('input', event => {
+  const range = event.target.closest('[data-shortlink-range]');
+  if (range && event.target.type === 'range') {
+    range.querySelector('output').value = event.target.value;
+  }
   const settings = event.target.closest('[data-shortlink-settings]');
   if (settings) updateSettings(settings);
 });

@@ -238,7 +238,7 @@
     min-width: 0;
 }
 
-.shortlink-card input:not([type='checkbox']),
+.shortlink-card input:not([type='checkbox'], [type='range']),
 .shortlink-card select {
     width: 100%;
     min-height: 42px;
@@ -247,6 +247,23 @@
     border-radius: 8px;
     background: var(--field);
     color: var(--text);
+}
+
+.shortlink-range input[type='range'] {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.shortlink-range output {
+    padding: 2px 9px;
+    border-radius: 6px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 .shortlink-card .shortlink-checkbox {
