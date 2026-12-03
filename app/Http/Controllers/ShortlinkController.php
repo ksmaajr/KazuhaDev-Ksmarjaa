@@ -28,7 +28,7 @@ class ShortlinkController extends Controller
 
         $session = $this->session($request);
         $active = $this->active($session);
-        $packages = $active ? collect() : \\App\\Models\\ShortlinkPackage::query()
+        $packages = $active ? collect() : \App\Models\ShortlinkPackage::query()
             ->where('enabled', true)->orderBy('sort_order')->orderBy('id')->get();
         $configuration = $active ? $session->configuration : [];
         $selectedPackage = $active ? null : null;
@@ -64,7 +64,7 @@ class ShortlinkController extends Controller
             $session = $existing ? ShortlinkSession::lockForUpdate()->find($existing->id) : null;
             $newSessionMinutes = null;
             if (! $this->active($session)) {
-                $package = \\App\\Models\\ShortlinkPackage::where('enabled', true)
+                $package = \App\Models\ShortlinkPackage::where('enabled', true)
                     ->when($validated['package_id'] ?? null, fn ($query, $id) => $query->whereKey($id))
                     ->lockForUpdate()->first();
                 if (! $package || ! WorkinkService::isDownloadUrl($package->download_url ?? '')
