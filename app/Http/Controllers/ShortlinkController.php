@@ -28,13 +28,36 @@ class ShortlinkController extends Controller
 
         $session = $this->session($request);
         $active = $this->active($session);
+
+        // A browser may still carry a session cookie from before its package was
+        // deleted. Treat that session as revoked instead of showing stale access.
+        if ($active && ! \App\Models\ShortlinkPackage::whereKey($session->configuration['package_id'] ?? null)->exists()) {
+            DB::transaction(function () use ($session): void {
+                $locked = ShortlinkSession::lockForUpdate()->find($session->id);
+                if (! $locked) {
+                    return;
+                }
+
+                $locked->update(['revoked_at' => now()]);
+                $locked->ticket()->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            });
+
+            $session->refresh();
+            $active = false;
+        }
+
         $packages = $active ? collect() : \App\Models\ShortlinkPackage::query()
             ->where('enabled', true)->orderBy('sort_order')->orderBy('id')->get();
         $configuration = $active ? $session->configuration : [];
         $origin = WorkinkService::downloadOrigin($active
             ? ($configuration['download_url'] ?? '')
             : ($settings->download_url ?? ''));
-        $available = $origin !== null && ($active || $packages->isNotEmpty());
+        $validPackages = $packages->filter(fn ($package) =>
+            WorkinkService::isLink($package->provider_link_url ?? '')
+            && WorkinkService::downloadOrigin($package->download_url ?? $settings->download_url ?? '') !== null
+        );
+        $available = $origin !== null && ($active || $validPackages->isNotEmpty());
+        $packages = $validPackages;
         $request->attributes->set('shortlink_download_origin', $origin);
         $completed = $active ? $session->checkpoints()->whereNotNull('verified_at')->count() : 0;
         $ticket = $active ? $session->ticket : null;
@@ -86,7 +109,7 @@ class ShortlinkController extends Controller
                         'download_checkpoints' => $package->download_checkpoints,
                         'ticket_minutes' => $package->ticket_minutes,
                         'default_name' => $package->default_name,
-                        'download_url' => $settings->download_url, 
+                        'download_url' => $settings->download_url,
                         'application_name' => $package->application_name,
                         'application_version' => $package->application_version,
                         'download_button' => $settings->download_button ?: 'Download',
