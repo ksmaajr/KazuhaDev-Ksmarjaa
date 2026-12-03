@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\LicenseKey;
 use App\Models\ShortlinkActivity;
 use App\Models\ShortlinkDownloadTicket;
+use App\Models\ShortlinkPackage;
 use App\Models\ShortlinkSession;
 use App\Models\ShortlinkSetting;
 use App\Models\User;
