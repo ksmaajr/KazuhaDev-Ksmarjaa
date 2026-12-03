@@ -949,3 +949,102 @@
         content: none;
     }
 }
+
+
+/* Public Free Access empty state and quick guide */
+.shortlink-empty-state {
+    position: relative;
+    isolation: isolate;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: center;
+    gap: clamp(18px, 4vw, 38px);
+    overflow: hidden;
+    min-height: 250px;
+    padding: clamp(22px, 5vw, 42px);
+    border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+    background: radial-gradient(ellipse at 16% 50%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 48%), var(--panel);
+    animation: shortlink-empty-enter .65s cubic-bezier(.2,.75,.25,1) both;
+}
+.shortlink-empty-visual {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(100%, 210px);
+    aspect-ratio: 1;
+    justify-self: center;
+}
+.shortlink-empty-icon {
+    z-index: 1;
+    display: grid;
+    width: 88px;
+    height: 88px;
+    place-items: center;
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
+    border-radius: 27px;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 18%, var(--panel)), var(--field));
+    box-shadow: 0 18px 50px color-mix(in srgb, var(--accent) 14%, transparent), inset 0 1px 0 #ffffff18;
+    animation: shortlink-empty-float 4s ease-in-out infinite;
+}
+.shortlink-empty-orbit {
+    position: absolute;
+    inset: 13%;
+    border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+    border-radius: 50%;
+    animation: shortlink-empty-spin 18s linear infinite;
+}
+.shortlink-empty-orbit::before {
+    position: absolute;
+    top: 12%;
+    left: 13%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 18px var(--accent);
+    content: '';
+}
+.shortlink-empty-orbit-two { inset: 0; transform: rotate(58deg) scaleX(.64); animation-duration: 24s; animation-direction: reverse; }
+.shortlink-empty-orbit-two::before { top: auto; right: 8%; bottom: 18%; left: auto; width: 5px; height: 5px; opacity: .65; }
+.shortlink-empty-spark { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent); animation: shortlink-empty-twinkle 2.8s ease-in-out infinite; }
+.shortlink-empty-spark-one { top: 18%; right: 13%; }
+.shortlink-empty-spark-two { bottom: 20%; left: 12%; animation-delay: -1.3s; }
+.shortlink-empty-copy { display: grid; justify-items: start; gap: 12px; max-width: 520px; }
+.shortlink-empty-eyebrow,.shortlink-howto-kicker { display: inline-flex; align-items: center; gap: 9px; color: var(--accent); font-size: .7rem; font-weight: 800; letter-spacing: .16em; }
+.shortlink-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 13%, transparent); animation: shortlink-empty-pulse 2s ease-in-out infinite; }
+.shortlink-empty-copy h2 { font-size: clamp(1.35rem, 3.6vw, 2rem); line-height: 1.16; letter-spacing: -.035em; }
+.shortlink-empty-copy > p { max-width: 48ch; color: var(--muted); line-height: 1.7; }
+.shortlink-empty-status { display: inline-flex; align-items: center; gap: 8px; margin-top: 3px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: color-mix(in srgb, var(--field) 75%, transparent); font-size: .78rem; font-weight: 650; }
+.shortlink-empty-status svg { color: var(--accent); }
+.shortlink-howto { gap: 18px; animation: shortlink-empty-enter .7s .12s cubic-bezier(.2,.75,.25,1) both; }
+.shortlink-howto-heading { display: grid; gap: 6px; }
+.shortlink-howto-heading h2 { font-size: clamp(1.15rem, 2.5vw, 1.45rem); letter-spacing: -.025em; }
+.shortlink-howto-heading p { color: var(--muted); font-size: .88rem; }
+.shortlink-howto-steps { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.shortlink-howto-steps li { position: relative; display: grid; grid-template-columns: 30px 42px minmax(0,1fr); align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); animation: shortlink-howto-step .55s both; }
+.shortlink-howto-steps li:nth-child(2) { animation-delay: .12s; }
+.shortlink-howto-steps li:nth-child(3) { animation-delay: .24s; }
+.shortlink-howto-number { color: var(--muted); font-size: .72rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.shortlink-howto-icon { display: grid; width: 42px; height: 42px; place-items: center; color: var(--accent); border: 1px solid var(--line); border-radius: 13px; background: var(--field); }
+.shortlink-howto-steps strong { display: block; font-size: .9rem; }
+.shortlink-howto-steps p { margin: 3px 0 0; color: var(--muted); font-size: .8rem; line-height: 1.55; }
+.shortlink-howto-footnote { display: flex; align-items: flex-start; gap: 8px; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: .76rem; line-height: 1.5; }
+.shortlink-howto-footnote svg { flex: 0 0 auto; margin-top: 2px; color: var(--accent); }
+@keyframes shortlink-empty-enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes shortlink-empty-float { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-9px) rotate(3deg); } }
+@keyframes shortlink-empty-spin { to { transform: rotate(360deg); } }
+@keyframes shortlink-empty-twinkle { 0%,100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.35); } }
+@keyframes shortlink-empty-pulse { 0%,100% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); } 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 3%, transparent); } }
+@keyframes shortlink-howto-step { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
+@media (max-width: 620px) {
+    .shortlink-empty-state { grid-template-columns: minmax(0,1fr); gap: 8px; text-align: center; }
+    .shortlink-empty-visual { width: 148px; }
+    .shortlink-empty-icon { width: 68px; height: 68px; border-radius: 21px; }
+    .shortlink-empty-copy { justify-items: center; margin-inline: auto; }
+    .shortlink-empty-copy > p { font-size: .9rem; }
+    .shortlink-howto-steps li { grid-template-columns: 24px 38px minmax(0,1fr); gap: 9px; }
+    .shortlink-howto-icon { width: 38px; height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .shortlink-empty-state,.shortlink-empty-icon,.shortlink-empty-orbit,.shortlink-empty-spark,.shortlink-status-dot,.shortlink-howto,.shortlink-howto-steps li { animation: none !important; }
+}
