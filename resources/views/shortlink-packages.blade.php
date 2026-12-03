@@ -53,7 +53,14 @@
 <label>Versi aplikasi</label><input name="application_version" maxlength="60" placeholder="Contoh: 1.0.0">
 </section>
 <section class="lk-form-section"><div class="lk-section-title"><span><x-icon name="shield-check" size="16"/></span><div><h3>Verifikasi & durasi</h3><p>Atur jumlah checkpoint dan masa akses.</p></div></div>
-<div class="lk-fields"><div><label>Ticket checkpoints</label><input type="number" name="ticket_checkpoints" min="1" max="20" value="1" required></div><div><label>Download checkpoints</label><input type="number" name="download_checkpoints" min="0" max="20" value="0" required></div><div><label>Durasi sesi (menit)</label><input type="number" name="session_minutes" min="5" max="10080" value="1440" required></div><div><label>Masa berlaku key (menit)</label><input type="number" name="ticket_minutes" min="5" max="10080" value="1440" required></div></div>
+<div class="lk-fields checkpoint-slider-fields">
+<div class="checkpoint-slider-field"><label for="create-ticket-checkpoints">Ticket checkpoints <output for="create-ticket-checkpoints">1</output></label><input id="create-ticket-checkpoints" type="range" name="ticket_checkpoints" min="1" max="20" step="1" value="1" data-checkpoint-slider required><small>Verifikasi sebelum key diterbitkan</small></div>
+<div class="checkpoint-slider-field"><label for="create-download-checkpoints">Download checkpoints <output for="create-download-checkpoints">0</output></label><input id="create-download-checkpoints" type="range" name="download_checkpoints" min="0" max="20" step="1" value="0" data-checkpoint-slider required><small>Verifikasi sebelum file diunduh</small></div>
+</div>
+<div class="duration-picker-stack">
+<x-duration-picker id="create-session-duration" name="session_duration" label="Durasi sesi Work.ink" :seconds="86400" :restore="true" :min-minutes="5" :max-hours="168" :days="[1,3,7]"/>
+<x-duration-picker id="create-ticket-duration" name="ticket_duration" label="Masa berlaku key Free Access" :seconds="86400" :restore="true" :min-minutes="5" :max-hours="168" :days="[1,3,7]"/>
+</div>
 </section>
 
 </div>
@@ -71,11 +78,31 @@
 <label>Versi aplikasi</label><input name="application_version" maxlength="60" value="{{ $package->application_version }}">
 </section>
 <section class="lk-form-section"><div class="lk-section-title"><span><x-icon name="shield-check" size="16"/></span><div><h3>Verifikasi & durasi</h3><p>Atur jumlah checkpoint dan masa akses.</p></div></div>
-<div class="lk-fields"><div><label>Ticket checkpoints</label><input type="number" name="ticket_checkpoints" min="1" max="20" value="{{ $package->ticket_checkpoints }}" required></div><div><label>Download checkpoints</label><input type="number" name="download_checkpoints" min="0" max="20" value="{{ $package->download_checkpoints }}" required></div><div><label>Durasi sesi (menit)</label><input type="number" name="session_minutes" min="5" max="10080" value="{{ $package->session_minutes }}" required></div><div><label>Masa berlaku key (menit)</label><input type="number" name="ticket_minutes" min="5" max="10080" value="{{ $package->ticket_minutes }}" required></div></div>
+<div class="lk-fields checkpoint-slider-fields">
+<div class="checkpoint-slider-field"><label for="edit-ticket-checkpoints-{{ $package->id }}">Ticket checkpoints <output for="edit-ticket-checkpoints-{{ $package->id }}">{{ $package->ticket_checkpoints }}</output></label><input id="edit-ticket-checkpoints-{{ $package->id }}" type="range" name="ticket_checkpoints" min="1" max="20" step="1" value="{{ $package->ticket_checkpoints }}" data-checkpoint-slider required><small>Verifikasi sebelum key diterbitkan</small></div>
+<div class="checkpoint-slider-field"><label for="edit-download-checkpoints-{{ $package->id }}">Download checkpoints <output for="edit-download-checkpoints-{{ $package->id }}">{{ $package->download_checkpoints }}</output></label><input id="edit-download-checkpoints-{{ $package->id }}" type="range" name="download_checkpoints" min="0" max="20" step="1" value="{{ $package->download_checkpoints }}" data-checkpoint-slider required><small>Verifikasi sebelum file diunduh</small></div>
+</div>
+<div class="duration-picker-stack">
+<x-duration-picker :id="'edit-session-duration-'.$package->id" name="session_duration" label="Durasi sesi Work.ink" :seconds="$package->session_minutes * 60" :restore="true" :min-minutes="5" :max-hours="168" :days="[1,3,7]"/>
+<x-duration-picker :id="'edit-ticket-duration-'.$package->id" name="ticket_duration" label="Masa berlaku key Free Access" :seconds="$package->ticket_minutes * 60" :restore="true" :min-minutes="5" :max-hours="168" :days="[1,3,7]"/>
+</div>
 </section>
 
 </div>
 <footer class="modal-actions lk-modal-footer"><span><x-icon name="shield" size="15"/> Free Access configuration</span><div><button type="button" class="btn secondary" data-close-dialog>Batal</button><button type="submit" class="btn primary"><x-icon name="check" size="17"/> Simpan perubahan</button></div></footer>
 </form></dialog>
 @endforeach
+<style>
+.checkpoint-slider-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.checkpoint-slider-field{display:grid;gap:12px;min-width:0;padding:16px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:16px;background:rgba(255,255,255,.025)}
+.checkpoint-slider-field label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+.checkpoint-slider-field output{display:grid;place-items:center;min-width:38px;height:34px;padding:0 10px;border-radius:10px;background:rgba(215,173,96,.16);color:var(--gold,#d7ad60);font-weight:700}
+.checkpoint-slider-field input[type=range]{width:100%;accent-color:var(--gold,#d7ad60);cursor:pointer}
+.checkpoint-slider-field small{color:var(--muted,#aab0ba);font-size:12px}
+.duration-picker-stack{display:grid;gap:18px;margin-top:20px}
+@media(max-width:640px){.checkpoint-slider-fields{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script>
+document.querySelectorAll('[data-checkpoint-slider]').forEach((slider)=>{const output=document.querySelector('output[for="'+slider.id+'"]');const sync=()=>{if(output)output.value=slider.value;};slider.addEventListener('input',sync);sync();});
+</script>
 </x-shortlink-admin>
