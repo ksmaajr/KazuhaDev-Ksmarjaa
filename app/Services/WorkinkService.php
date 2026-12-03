@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+
+class WorkinkService
+{
+    public const BASE_URL = 'https://work.ink/_api/v2';
+
+    public static function isLink(string $url): bool
+    {
+        $parts = parse_url($url);
+
+        return ($parts['scheme'] ?? '') === 'https'
+            && ($parts['host'] ?? '') === 'work.ink'
+            && ! isset($parts['user'])
+            && ! isset($parts['port'])
+            && ! isset($parts['query'])
+            && ! isset($parts['fragment'])
+            && preg_match('~^/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/?$~D', $parts['path'] ?? '') === 1;
+    }
+
+    public static function isDownloadUrl(string $url): bool
+    {
+        $parts = parse_url($url);
+        $host = strtolower($parts['host'] ?? '');
+        $allowed = config('shortlink.download_hosts', []);
+
+        return filter_var($url, FILTER_VALIDATE_URL) !== false
+            && ($parts['scheme'] ?? '') === 'https'
+            && ! isset($parts['user'])
+            && ! str_contains($url, '\\')
+            && in_array($host, $allowed, true);
+    }
+
+    public function override(string $link, string $destination): ?string
+    {
+        if (! self::isLink($link)) {
+            return null;
+        }
+
+        try {
+            $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(6)
+                ->get(self::BASE_URL.'/override', ['destination' => $destination]);
+
+            $sr = $response->json('sr');
+
+            return $response->successful() && is_string($sr) && $sr !== '' && strlen($sr) <= 4096
+                ? $link.'?'.http_build_query(['sr' => $sr], encoding_type: PHP_QUERY_RFC3986)
+                : null;
+        } catch (ConnectionException) {
+            return null;
+        }
+    }
+
+    public function verify(string $token, string $apiKey, string $linkId): string
+    {
+        try {
+            $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(6)
+                ->withHeaders(['X-Api-Key' => $apiKey])
+                ->get(self::BASE_URL.'/token/verify/'.rawurlencode($token));
+        } catch (ConnectionException) {
+            return 'provider_unavailable';
+        }
+
+        if (in_array($response->status(), [401, 403], true)) {
+            return 'provider_unauthorized';
+        }
+
+        if (! $response->successful() || ! is_bool($response->json('valid'))) {
+            return 'provider_unavailable';
+        }
+
+        $actualLink = $response->json('info.linkId');
+        $expiry = $response->json('info.expiresAfter');
+
+        if ($response->json('valid') !== true
+            || (! is_int($actualLink) && ! is_string($actualLink))
+            || (string) $actualLink !== $linkId
+            || ! is_int($expiry)
+            || $expiry <= now()->getTimestampMs()) {
+            return 'verification_failed';
+        }
+
+        return 'checkpoint_completed';
+    }
+}

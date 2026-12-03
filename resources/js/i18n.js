@@ -213,6 +213,9 @@
   function apply() {
     var l = current() === 'id' ? 'id' : 'en';
     document.documentElement.lang = l;
+    document.querySelectorAll('[data-shortlink-en][data-shortlink-id]').forEach(element => {
+      element.textContent = element.getAttribute('data-shortlink-' + l);
+    });
     var els = document.querySelectorAll('[data-i18n],[data-i18n-ph],[data-i18n-title],[data-i18n-aria],[data-i18n-confirm],[data-i18n-confirm-title],[data-i18n-confirm-action],[data-i18n-confirm-hint]');
     Array.prototype.forEach.call(els, function (el) {
       var k = el.getAttribute('data-i18n');
