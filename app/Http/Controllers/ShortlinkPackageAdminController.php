@@ -65,16 +65,29 @@ class ShortlinkPackageAdminController extends Controller
 
     private function validated(Request $request, ?ShortlinkPackage $package = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'enabled' => ['sometimes', 'boolean'],
             'ticket_checkpoints' => ['required', 'integer', 'between:1,20'],
             'download_checkpoints' => ['required', 'integer', 'between:0,20'],
-            'session_minutes' => ['required', 'integer', 'between:5,10080'],
-            'ticket_minutes' => ['required', 'integer', 'between:5,10080'],
+            'session_duration.hours' => ['required', 'integer', 'between:0,168'],
+            'session_duration.minutes' => ['required', 'integer', 'between:0,59'],
+            'ticket_duration.hours' => ['required', 'integer', 'between:0,168'],
+            'ticket_duration.minutes' => ['required', 'integer', 'between:0,59'],
             'default_name' => ['required', 'string', 'max:100'],
             'application_name' => ['nullable', 'string', 'max:100'],
             'application_version' => ['nullable', 'string', 'max:60'],
         ]);
+
+        foreach (['session_duration' => 'session_minutes', 'ticket_duration' => 'ticket_minutes'] as $field => $column) {
+            $minutes = ((int) $data[$field]['hours'] * 60) + (int) $data[$field]['minutes'];
+            if ($minutes < 5 || $minutes > 10080) {
+                throw ValidationException::withMessages([$field.'.minutes' => 'Durasi harus antara 5 menit dan 168 jam.']);
+            }
+            $data[$column] = $minutes;
+            unset($data[$field]);
+        }
+
+        return $data;
     }
 }
