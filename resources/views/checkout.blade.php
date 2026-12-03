@@ -1,4 +1,4 @@
-<x-public-layout title="Checkout">
+<x-public-layout title="Checkout" ctx="checkout">
 @php
     $isPaid = $order->status === 'paid';
     $isCancelled = $order->status === 'cancelled';
@@ -79,16 +79,11 @@
         <main class="ck-zone ck-pay" aria-label="Payment">
             <div class="ck-pay-inner">
 
+                @if($renew)
                 <div class="ck-nav">
-                    <a class="ck-back" href="{{ $renew?route('member.renew'):route('shop') }}"><x-icon name="arrow" size="15"/><span class="i18n" data-en="{{ $renew?'Renewal options':'Back to packages' }}" data-id="{{ $renew?'Pilihan perpanjangan':'Kembali ke paket' }}">{{ $renew?'Renewal options':'Back to packages' }}</span></a>
-                    <div class="ck-nav-right">
-                        <a class="ck-memberlink" href="{{ route('member.login') }}"><x-icon name="user" size="14"/> <span class="i18n" data-en="Member" data-id="Member">Member</span></a>
-                        <div class="ck-lang" role="group" aria-label="Language">
-                            <button type="button" class="ck-lang-btn" data-set-lang="en">EN</button>
-                            <button type="button" class="ck-lang-btn" data-set-lang="id">ID</button>
-                        </div>
-                    </div>
+                    <a class="ck-back" href="{{ route('member.renew') }}"><x-icon name="arrow" size="15"/><span class="i18n" data-en="Renewal options" data-id="Pilihan perpanjangan">Renewal options</span></a>
                 </div>
+                @endif
 
                 <ol class="ck-steps" aria-label="Payment steps">
                     <li class="ck-step is-done"><span class="ck-count"><x-icon name="check" size="12"/></span><span class="ck-step-txt i18n" data-en="Invoice created" data-id="Invoice dibuat">Invoice created</span></li>
@@ -227,6 +222,23 @@
 .czo .invoice-shell.receipt-card{background:transparent;border:0;box-shadow:none;border-radius:0;overflow:visible;padding:0}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
+/* ── checkout page header & footer (rendered by layout, scoped to checkout) ── */
+.ck-page-header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;max-width:1240px;margin-inline:auto;padding:4px 20px 24px}
+.ck-brand-link{display:inline-flex;align-items:center;gap:11px;text-decoration:none;color:var(--ck-text)}
+.ck-brand-mark{width:38px;height:38px;object-fit:cover;border-radius:10px;box-shadow:0 3px 12px rgba(173,102,207,.25)}
+.ck-brand-copy{display:grid;gap:3px}
+.ck-brand-copy strong{font-size:19px;line-height:1;font-weight:800;letter-spacing:-.045em;color:var(--ck-text)}
+.ck-brand-copy small{font-size:8.5px;line-height:1.2;letter-spacing:1.6px;color:var(--ck-muted);font-weight:650}
+.ck-site-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ck-text-link{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border-radius:10px;color:var(--ck-muted);font-size:13px;font-weight:650;text-decoration:none;transition:color .18s,background .18s}
+.ck-text-link:hover{color:var(--ck-lavender);background:var(--ck-surf-2)}
+.ck-secondary-cta{min-height:40px;padding:8px 14px;border-radius:10px;font-weight:700;font-size:13px}
+.ck-site-nav .theme-switch{min-height:40px;margin:0}
+.ck-page-footer{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;max-width:1240px;margin-inline:auto;padding:18px 20px 0;border-top:1px solid var(--ck-line-soft);color:var(--ck-muted)}
+.ck-page-footer p{margin:0;font-size:12.5px}
+.ck-license-note{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.ck-license-note svg{color:var(--ck-accent);flex-shrink:0}
+
 .ck-shell{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);gap:28px;align-items:start}
 
 /* ── left zone ── */
@@ -278,9 +290,6 @@
 .ck-back{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--ck-muted);text-decoration:none;transition:color .18s}
 .ck-back svg{transform:rotate(180deg)}
 .ck-back:hover{color:var(--ck-lavender)}
-.ck-nav-right{display:flex;align-items:center;gap:10px}
-.ck-memberlink{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ck-text);text-decoration:none;padding:7px 12px;border:1px solid var(--ck-line);border-radius:10px;transition:border-color .18s,color .18s}
-.ck-memberlink:hover{color:var(--ck-lavender);border-color:var(--ck-accent)}
 .ck-lang{display:inline-flex;border:1px solid var(--ck-line);border-radius:999px;padding:3px;background:var(--ck-surf-2)}
 .ck-lang-btn{border:0;background:transparent;color:var(--ck-muted);font-size:11.5px;font-weight:800;padding:5px 12px;border-radius:999px;cursor:pointer;transition:background .18s,color .18s}
 .ck-lang-btn.is-active{background:var(--ck-accent);color:#221638}
@@ -365,8 +374,9 @@
 .ck-text-btn:hover{color:var(--ck-lavender)}
 
 @media(max-width:980px){.ck-shell{grid-template-columns:1fr;gap:20px}}
-@media(max-width:560px){.czo{padding:0 14px 32px}.ck-summary{padding:20px}.ck-pairs{grid-template-columns:1fr}.ck-pay{padding:2px}.ck-nav{gap:10px}.ck-key-actions{flex-direction:column}}
-@media(prefers-reduced-motion:reduce){.ck-confirm-dot{animation:none}.ck-btn,.ck-method,.ck-back,.ck-memberlink,.ck-copy,.ck-lang-btn,.ck-text-btn,.ck-cancel summary{transition:none}}
+@media(max-width:760px){.ck-page-header{gap:12px;padding:0 14px 18px}}
+@media(max-width:560px){.czo{padding:0 14px 32px}.ck-summary{padding:20px}.ck-pairs{grid-template-columns:1fr}.ck-pay{padding:2px}.ck-nav{gap:10px}.ck-key-actions{flex-direction:column}.ck-site-nav{width:100%;justify-content:space-between;border-top:1px solid var(--ck-line-soft);padding-top:10px}.ck-page-footer{flex-direction:column;align-items:flex-start;gap:6px;padding:14px 14px 0}}
+@media(prefers-reduced-motion:reduce){.ck-confirm-dot{animation:none}.ck-btn,.ck-method,.ck-back,.ck-copy,.ck-lang-btn,.ck-text-btn,.ck-cancel summary,.ck-text-link{transition:none}}
 </style>
 
 <script>
