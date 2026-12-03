@@ -10,11 +10,11 @@
     }
     $total = (int) $hours * 60 + (int) $minutes;
 @endphp
-<fieldset class="duration-picker" data-duration-picker data-min-minutes="{{ $minMinutes }}" data-max-hours="{{ $maxHours }}">
+<fieldset class="duration-picker" data-duration-picker @if($name) data-no-ui-icon @endif data-min-minutes="{{ $minMinutes }}" data-max-hours="{{ $maxHours }}">
     <legend>{{ $label }}</legend>
     <div class="duration-presets" role="group" aria-label="Pilihan durasi cepat">
         @foreach($days as $day)
-            <button type="button" data-duration-hours="{{ $day * 24 }}" class="preset {{ $total === $day * 1440 ? 'chosen' : '' }}" aria-pressed="{{ $total === $day * 1440 ? 'true' : 'false' }}">@if($name)<x-shortlink-text :en="$day.' days'" :id="$day.' hari'"/>@else{{ $day }} hari @endif</button>
+            <button type="button" data-duration-hours="{{ $day * 24 }}" class="preset {{ $total === $day * 1440 ? 'chosen' : '' }}" aria-pressed="{{ $total === $day * 1440 ? 'true' : 'false' }}">@if($name)<x-shortlink-text :en="$day === 1 ? '1 day' : $day.' days'" :id="$day.' hari'"/>@else{{ $day }} hari @endif</button>
         @endforeach
     </div>
     <div class="duration-fields">

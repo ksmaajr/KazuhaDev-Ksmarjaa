@@ -1,5 +1,5 @@
 <x-shortlink-admin title="Settings" description="Configure Work.ink verification and FREE download access." description-id="Atur verifikasi Work.ink dan akses unduhan GRATIS.">
-    <form method="post" action="{{ route('shortlink.save') }}" class="shortlink-settings-form" data-shortlink-settings data-confirm="Save the configuration? Changes to the provider or download URL end existing Free Access sessions.">
+    <form method="post" action="{{ route('shortlink.save') }}" class="shortlink-settings-form" data-no-ui-icon data-shortlink-settings data-confirm="Save the configuration? Changes to the provider or download URL end existing Free Access sessions.">
         @csrf @method('PATCH')
         <nav class="shortlink-section-nav" aria-label="Settings sections" data-no-ui-icon>
             @foreach(['provider' => 'Provider','checkpoints' => 'Checkpoints','keys' => 'Access Keys','download' => 'Download','session' => 'Session','security' => 'Security'] as $section => $label)
@@ -58,13 +58,25 @@
             </section>
             <section class="panel shortlink-card" id="shortlink-security">
                 <h2>Security</h2>
-                <p><x-shortlink-text en="Approved HTTPS download hosts" id="Host HTTPS unduhan yang diizinkan"/></p>
-                <code>{{ $downloadHosts ? implode(', ', $downloadHosts) : 'SHORTLINK_DOWNLOAD_HOSTS' }}</code>
-                <p><x-shortlink-text en="Credentials are encrypted. Verification requests are rate limited and each provider token is accepted once." id="Kredensial dienkripsi. Permintaan verifikasi dibatasi dan setiap token provider hanya diterima sekali."/></p>
+                <div class="shortlink-host-policy">
+                    <h3><x-shortlink-text en="Approved download hosts" id="Host unduhan yang diizinkan"/></h3>
+                    @if($downloadHosts)
+                        <ul class="shortlink-host-list">
+                            @foreach($downloadHosts as $host)
+                                <li><code>{{ $host }}</code></li>
+                            @endforeach
+                        </ul>
+                    @else
+                        <p><x-shortlink-text en="No hosts configured. Set this variable in the server environment:" id="Belum ada host yang diatur. Isi variabel ini di environment server:"/></p>
+                        <code>SHORTLINK_DOWNLOAD_HOSTS</code>
+                    @endif
+                </div>
             </section>
         </div>
-        <div class="panel shortlink-card shortlink-save">
-            <span hidden data-shortlink-dirty role="status"><x-shortlink-text en="Unsaved changes" id="Perubahan belum disimpan"/></span>
+        <div class="shortlink-save">
+            <div class="shortlink-save-status" role="status">
+                <span hidden data-shortlink-dirty><x-shortlink-text en="Unsaved changes" id="Belum disimpan"/></span>
+            </div>
             <button type="submit" class="btn primary"><x-icon name="check" size="16"/> <x-shortlink-text en="Save settings" id="Simpan pengaturan"/></button>
         </div>
     </form>
