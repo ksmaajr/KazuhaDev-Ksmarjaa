@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\ShortlinkPackage;
 use App\Models\ShortlinkSetting;
 use App\Services\WorkinkService;
-use App\Services\ShortlinkDiscordService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,12 +28,6 @@ class ShortlinkPackageAdminController extends Controller
         if (! $settings?->provider_api_key) {
             throw ValidationException::withMessages(['provider_api_key' => 'Configure the Work.ink API key in Provider Settings first.']);
         }
-        if (! WorkinkService::isDownloadUrl($data['download_url'])) {
-            throw ValidationException::withMessages(['download_url' => 'Enter a valid HTTPS download URL without embedded credentials.']);
-        }
-        if (! empty($data['discord_invite_url']) && ! ShortlinkDiscordService::inviteCode($data['discord_invite_url'])) {
-            throw ValidationException::withMessages(['discord_invite_url' => 'Use a valid Discord invite URL.']);
-        }
         $link = $provider->createAccessLink($settings->provider_api_key);
         if (isset($link['error'])) {
             throw ValidationException::withMessages(['name' => 'Work.ink could not create a package link. Check provider settings and try again.']);
@@ -50,12 +43,6 @@ class ShortlinkPackageAdminController extends Controller
     public function update(Request $request, ShortlinkPackage $package): RedirectResponse
     {
         $data = $this->validated($request, $package);
-        if (! WorkinkService::isDownloadUrl($data['download_url'])) {
-            throw ValidationException::withMessages(['download_url' => 'Enter a valid HTTPS download URL without embedded credentials.']);
-        }
-        if (! empty($data['discord_invite_url']) && ! ShortlinkDiscordService::inviteCode($data['discord_invite_url'])) {
-            throw ValidationException::withMessages(['discord_invite_url' => 'Use a valid Discord invite URL.']);
-        }
         $package->update($data);
 
         return back()->with('success', 'Free Access package saved.');
@@ -86,11 +73,8 @@ class ShortlinkPackageAdminController extends Controller
             'session_minutes' => ['required', 'integer', 'between:5,10080'],
             'ticket_minutes' => ['required', 'integer', 'between:5,10080'],
             'default_name' => ['required', 'string', 'max:100'],
-            'download_url' => ['required', 'url:https', 'max:2048'],
             'application_name' => ['nullable', 'string', 'max:100'],
             'application_version' => ['nullable', 'string', 'max:60'],
-            'download_button' => ['required', 'string', 'max:40'],
-            'discord_invite_url' => ['nullable', 'url:https', 'max:255'],
         ]);
     }
 }
