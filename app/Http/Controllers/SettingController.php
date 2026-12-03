@@ -50,6 +50,6 @@ class SettingController extends Controller
 
         Setting::updateOrCreate(['name' => 'site_logo'], ['value' => $request->file('logo')->store('brand', 'local')]);
 
-        return back()->with('success', 'Logo website diperbarui.');
+        return redirect()->route('settings.logo-edit')->with('success', 'Logo website diperbarui.');
     }
 }
