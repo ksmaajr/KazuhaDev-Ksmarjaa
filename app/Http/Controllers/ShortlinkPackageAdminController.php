@@ -32,7 +32,7 @@ class ShortlinkPackageAdminController extends Controller
         if (isset($link['error'])) {
             throw ValidationException::withMessages(['name' => 'Work.ink could not create a package link. Check provider settings and try again.']);
         }
-        $data['provider_link_url'] = $link['url'];
+        if (! WorkinkService::isDownloadUrl($data['download_url'])) {\n            throw ValidationException::withMessages(['download_url' => 'Enter a valid HTTPS download URL without embedded credentials.']);\n        }\n        if (! empty($data['discord_invite_url']) && ! ShortlinkDiscordService::inviteCode($data['discord_invite_url'])) {\n            throw ValidationException::withMessages(['discord_invite_url' => 'Use a valid Discord invite URL.']);\n        }\n        $data['provider_link_url'] = $link['url'];
         $data['provider_link_id'] = $link['id'];
         $data['sort_order'] = (ShortlinkPackage::max('sort_order') ?? -1) + 1;
         ShortlinkPackage::create($data);
