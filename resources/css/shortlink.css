@@ -1048,3 +1048,27 @@
 @media (prefers-reduced-motion: reduce) {
     .shortlink-empty-state,.shortlink-empty-icon,.shortlink-empty-orbit,.shortlink-empty-spark,.shortlink-status-dot,.shortlink-howto,.shortlink-howto-steps li { animation: none !important; }
 }
+
+/* Discord community updates and floating invite */
+.shortlink-discord-community { position: relative; display: grid; grid-template-columns: 112px minmax(0,1fr); align-items: center; gap: clamp(18px,4vw,30px); overflow: hidden; margin-top: 18px; border-color: color-mix(in srgb,#5865f2 35%,var(--line)); background: radial-gradient(ellipse at 8% 50%,#5865f21c,transparent 48%),var(--panel); animation: shortlink-discord-enter .65s .18s both; }
+.shortlink-discord-art { position: relative; display: grid; place-items: center; min-height: 112px; }
+.shortlink-discord-glow { position: absolute; width: 94px; height: 94px; border-radius: 50%; background: #5865f2; opacity: .14; filter: blur(22px); animation: shortlink-discord-glow 3.2s ease-in-out infinite; }
+.shortlink-discord-logo { position: relative; display: grid; width: 76px; height: 76px; place-items: center; border: 1px solid #8790ff66; border-radius: 24px; color: white; background: linear-gradient(145deg,#7884ff,#4752c4); box-shadow: 0 14px 38px #5865f244,inset 0 1px 0 #ffffff55; animation: shortlink-discord-float 4s ease-in-out infinite; }
+.shortlink-discord-logo svg { width: 40px; height: 40px; }
+.shortlink-discord-copy { display: grid; justify-items: start; gap: 9px; }
+.shortlink-discord-kicker { color: #929bff; font-size: .68rem; font-weight: 850; letter-spacing: .16em; }
+.shortlink-discord-copy h2 { font-size: clamp(1.15rem,2.8vw,1.55rem); line-height: 1.2; letter-spacing: -.03em; }
+.shortlink-discord-copy p { max-width: 55ch; color: var(--muted); font-size: .88rem; line-height: 1.65; }
+.shortlink-discord-cta { display: inline-flex; align-items: center; gap: 9px; margin-top: 4px; }
+.shortlink-discord-float { position: fixed; z-index: 80; right: max(20px,env(safe-area-inset-right)); bottom: max(22px,env(safe-area-inset-bottom)); display: grid; width: 58px; height: 58px; place-items: center; border: 1px solid #aab0ff88; border-radius: 20px; color: #fff; background: linear-gradient(145deg,#7884ff,#4752c4); box-shadow: 0 10px 32px #5865f255,0 3px 10px #0003; transition: transform .22s ease,box-shadow .22s ease; animation: shortlink-discord-float-in .65s .3s both,shortlink-discord-bob 3.5s 1s ease-in-out infinite; }
+.shortlink-discord-float svg { position: relative; z-index: 2; width: 29px; height: 29px; }
+.shortlink-discord-float:hover { transform: translateY(-4px) scale(1.05); box-shadow: 0 15px 38px #5865f277; }
+.shortlink-discord-float-pulse { position: absolute; inset: -5px; border: 1px solid #7884ff99; border-radius: 24px; animation: shortlink-discord-pulse 2.5s ease-out infinite; }
+@keyframes shortlink-discord-enter { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+@keyframes shortlink-discord-float-in { from { opacity:0; transform:translateY(16px) scale(.8); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes shortlink-discord-float { 0%,100% { transform:translateY(0) rotate(-3deg); } 50% { transform:translateY(-7px) rotate(3deg); } }
+@keyframes shortlink-discord-bob { 0%,100% { translate:0 0; } 50% { translate:0 -5px; } }
+@keyframes shortlink-discord-glow { 0%,100% { opacity:.1; transform:scale(.85); } 50% { opacity:.24; transform:scale(1.12); } }
+@keyframes shortlink-discord-pulse { 0% { opacity:.7; transform:scale(.92); } 100% { opacity:0; transform:scale(1.35); } }
+@media (max-width:620px) { .shortlink-discord-community { grid-template-columns:minmax(0,1fr); gap:10px; text-align:center; } .shortlink-discord-art { min-height:88px; } .shortlink-discord-logo { width:66px; height:66px; border-radius:21px; } .shortlink-discord-logo svg { width:35px;height:35px; } .shortlink-discord-copy { justify-items:center; } .shortlink-discord-copy p { font-size:.84rem; } .shortlink-discord-float { width:54px;height:54px;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));border-radius:18px; } }
+@media (prefers-reduced-motion:reduce) { .shortlink-discord-community,.shortlink-discord-glow,.shortlink-discord-logo,.shortlink-discord-float,.shortlink-discord-float-pulse { animation:none!important; } }
