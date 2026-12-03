@@ -6,14 +6,10 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            input: ['resources/css/app.css', 'resources/css/landing.css', 'resources/css/auth.css', 'resources/js/app.js', 'resources/js/landing.js', 'resources/js/auth.js'],
             refresh: true,
             fonts: [
                 bunny('Plus Jakarta Sans', {
-                    weights: [400, 500, 600, 700],
-                    optimizedFallbacks: false,
-                }),
-                bunny('Manrope', {
                     weights: [400, 500, 600, 700],
                     optimizedFallbacks: false,
                 }),

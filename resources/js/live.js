@@ -31,8 +31,8 @@ if(endpoint){
  };
  const render=data=>{
   const list=document.querySelector('[data-notification-items]');if(!list)return;list.replaceChildren();
-  data.items.forEach(item=>{const row=document.createElement('button');row.type='button';row.dataset.recordUrl=item.details_url;row.setAttribute('aria-label','Lihat detail: '+item.title);row.className='notification-item'+(item.id>read?' unread':'');const dot=document.createElement('i'),body=document.createElement('div'),title=document.createElement('strong'),message=document.createElement('p');title.textContent=item.title;message.textContent=item.message;body.append(title,message);row.append(dot,body);list.append(row);});
-  if(!data.items.length){const empty=document.createElement('p');empty.className='notification-empty';empty.textContent='Belum ada notifikasi.';list.append(empty);}
+  data.items.forEach(item=>{const row=document.createElement('button');row.type='button';row.dataset.recordUrl=item.details_url;row.setAttribute('aria-label',KZI18N.tr('notify_view',KZI18N.current())+item.title);row.className='notification-item'+(item.id>read?' unread':'');const dot=document.createElement('i'),body=document.createElement('div'),title=document.createElement('strong'),message=document.createElement('p');title.textContent=item.title;message.textContent=item.message;body.append(title,message);row.append(dot,body);list.append(row);});
+  if(!data.items.length){const empty=document.createElement('p');empty.className='notification-empty';empty.textContent=KZI18N.tr('notify_empty',KZI18N.current());list.append(empty);}
   const count=document.querySelector('[data-notification-count]');if(count){count.hidden=data.unread===0;count.textContent=data.unread>99?'99+':String(data.unread);}
  };
  const poll=async()=>{
