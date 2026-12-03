@@ -7,6 +7,15 @@
     if ($restore) {
         $hours = $name ? old($name.'.hours', $hours) : old('hours', old('days') !== null ? (int) old('days') * 24 : $hours);
         $minutes = old($name ? $name.'.minutes' : 'minutes', $minutes);
+
+        // A failed submission may return empty strings from old input. Never
+        // render empty required duration fields; fall back to the package value.
+        if ($hours === null || $hours === '' || ! is_numeric($hours)) {
+            $hours = intdiv($seconds, 3600);
+        }
+        if ($minutes === null || $minutes === '' || ! is_numeric($minutes)) {
+            $minutes = intdiv($seconds % 3600, 60);
+        }
     }
     $total = (int) $hours * 60 + (int) $minutes;
 @endphp
