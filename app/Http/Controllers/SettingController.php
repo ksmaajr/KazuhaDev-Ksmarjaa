@@ -14,7 +14,7 @@ class SettingController extends Controller
 {
     public function edit(): View
     {
-        return view('settings', ['publicUrl' => Setting::valueFor('public_url', config('app.url')), 'interval' => Setting::valueFor('heartbeat_interval', '60'), 'whatsapp' => Setting::valueFor('whatsapp_number')]);
+        return view('settings', ['publicUrl' => Setting::valueFor('public_url', config('app.url')), 'interval' => Setting::valueFor('heartbeat_interval', '60'), 'whatsapp' => Setting::valueFor('whatsapp_number'), 'logoPath' => Setting::valueFor('site_logo')]);
     }
 
     public function update(UpdateSettingRequest $request): RedirectResponse
