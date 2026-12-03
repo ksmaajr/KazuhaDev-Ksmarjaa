@@ -77,22 +77,22 @@
                         <p><x-shortlink-text en="Select a package to view its verification progress and unlock your download." id="Pilih paket untuk memulai verifikasi dan membuka unduhan."/></p>
                         <div class="shortlink-package-list">
                             @foreach($packages as $package)
-                                    <article class="shortlink-package-option" style="--package-index: {{ $loop->index }}">
+                                    <article class="shortlink-package-option" style="--package-index: {{ $loop->index }}" aria-label="{{ $package->name }} free access package">
                                         <div class="shortlink-package-option-topline">
-                                            <span class="shortlink-package-tag"><span></span> FREE ACCESS PASS</span>
-                                            <span class="shortlink-package-number">OPTION {{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                                            <span class="shortlink-package-tag"><span></span> AVAILABLE · FREE PLAN</span>
+                                            <span class="shortlink-package-number">PASS {{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
                                         </div>
                                         <div class="shortlink-package-option-main">
                                             <span class="shortlink-package-icon"><x-icon name="package" size="22"/></span>
                                             <div class="shortlink-package-option-copy">
                                                 <strong>{{ $package->name }}</strong>
-                                                <span>Instant access · No payment required</span>
+                                                <span>Instant access <span aria-hidden="true">·</span> No payment required</span>
                                             </div>
                                             <span class="shortlink-package-spark" aria-hidden="true"><x-icon name="sparkles" size="19"/></span>
                                         </div>
                                         <div class="shortlink-package-metrics">
-                                            <div class="shortlink-package-metric">
-                                                <span class="shortlink-package-metric-icon"><x-icon name="shield" size="15"/></span>
+                                            <div class="shortlink-package-metric shortlink-package-metric-verification">
+                                                <span class="shortlink-package-metric-icon"><x-icon name="shield-check" size="15"/></span>
                                                 <span><small>VERIFICATION</small><strong>{{ (int) $package->ticket_checkpoints + (int) $package->download_checkpoints }} {{ ((int) $package->ticket_checkpoints + (int) $package->download_checkpoints) === 1 ? 'step' : 'steps' }}</strong></span>
                                             </div>
                                             <div class="shortlink-package-metric">
@@ -108,7 +108,7 @@
                                             @csrf
                                             <input type="hidden" name="package_id" value="{{ $package->id }}">
                                             <button class="btn primary shortlink-action shortlink-package-choose" type="submit" data-shortlink-ad-action disabled>
-                                                <span><x-shortlink-text en="Get free access" id="Dapatkan akses gratis"/></span>
+                                                <span><x-shortlink-text en="Select this package" id="Pilih paket ini"/></span>
                                                 <x-icon name="arrow-up-right" size="17"/>
                                             </button>
                                         </form>
