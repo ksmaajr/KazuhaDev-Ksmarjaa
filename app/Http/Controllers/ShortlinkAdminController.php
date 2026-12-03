@@ -156,7 +156,17 @@ class ShortlinkAdminController extends Controller
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
             'provider_api_key' => ['nullable', 'string', 'max:512', 'regex:/^[!-~]+$/D'],
+            'download_url' => ['required_if:enabled,1', 'nullable', 'url:https', 'max:2048'],
+            'download_button' => ['required', 'string', 'max:40'],
+            'discord_invite_url' => ['nullable', 'url:https', 'max:255'],
         ]);
+
+        if (! empty($data['download_url']) && ! WorkinkService::isDownloadUrl($data['download_url'])) {
+            throw ValidationException::withMessages(['download_url' => 'Enter a valid HTTPS download URL without embedded credentials.']);
+        }
+        if (! empty($data['discord_invite_url']) && ! ShortlinkDiscordService::inviteCode($data['discord_invite_url'])) {
+            throw ValidationException::withMessages(['discord_invite_url' => 'Use a valid Discord invite URL.']);
+        }
 
         DB::transaction(function () use ($data): void {
             ShortlinkSetting::query()->insertOrIgnore(['id' => 1, 'created_at' => now(), 'updated_at' => now()]);
@@ -165,6 +175,9 @@ class ShortlinkAdminController extends Controller
             $apiKey = filled($data['provider_api_key'] ?? null) ? $data['provider_api_key'] : $storedKey;
             $keyChanged = $apiKey !== $storedKey;
             $settings->enabled = (bool) $data['enabled'];
+            $settings->download_url = $data['download_url'] ?? null;
+            $settings->download_button = $data['download_button'];
+            $settings->discord_invite_url = $data['discord_invite_url'] ?? null;
             if ($keyChanged) {
                 $settings->provider_api_key = $apiKey;
             }
