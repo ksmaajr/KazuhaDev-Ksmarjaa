@@ -1072,3 +1072,30 @@
 @keyframes shortlink-discord-pulse { 0% { opacity:.7; transform:scale(.92); } 100% { opacity:0; transform:scale(1.35); } }
 @media (max-width:620px) { .shortlink-discord-community { grid-template-columns:minmax(0,1fr); gap:10px; text-align:center; } .shortlink-discord-art { min-height:88px; } .shortlink-discord-logo { width:66px; height:66px; border-radius:21px; } .shortlink-discord-logo svg { width:35px;height:35px; } .shortlink-discord-copy { justify-items:center; } .shortlink-discord-copy p { font-size:.84rem; } .shortlink-discord-float { width:54px;height:54px;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));border-radius:18px; } }
 @media (prefers-reduced-motion:reduce) { .shortlink-discord-community,.shortlink-discord-glow,.shortlink-discord-logo,.shortlink-discord-float,.shortlink-discord-float-pulse { animation:none!important; } }
+
+/* Public Free Access: narrow phones, safe areas and fluid content. */
+.shortlink-public,.shortlink-public .shortlink-card,.shortlink-public .shortlink-package-option{min-width:0;max-width:100%}
+.shortlink-public .shortlink-package,.shortlink-public .shortlink-key,
+.shortlink-public .shortlink-result,.shortlink-public .shortlink-next-step{min-width:0}
+.shortlink-public .shortlink-package strong,.shortlink-public .shortlink-package .ov-muted,
+.shortlink-public .shortlink-key code,.shortlink-public .shortlink-howto-steps p{overflow-wrap:anywhere}
+.shortlink-public .shortlink-action{max-width:100%;white-space:normal;text-align:center}
+.shortlink-public .shortlink-discord-float{right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
+@media(max-width:420px){
+ .shortlink-public-grid{gap:12px}
+ .shortlink-public .shortlink-card{padding:clamp(14px,4vw,20px)}
+ .shortlink-public .shortlink-progress-heading{gap:10px}
+ .shortlink-public .shortlink-progress-count{flex:0 0 62px;width:62px;height:62px}
+ .shortlink-public .shortlink-next-step{align-items:flex-start;flex-wrap:wrap}
+ .shortlink-public .shortlink-next-step .btn{width:100%}
+ .shortlink-public .shortlink-success-checks{padding-left:18px}
+ .shortlink-public .shortlink-key-row{grid-template-columns:minmax(0,1fr)}
+ .shortlink-public .shortlink-key-row .btn{justify-self:stretch;width:100%}
+ .shortlink-public .shortlink-howto-steps li{grid-template-columns:22px 34px minmax(0,1fr);gap:8px}
+ .shortlink-public .shortlink-discord-float{width:50px;height:50px;border-radius:16px}
+}
+@media(max-width:340px){
+ .shortlink-public .shortlink-progress-heading{align-items:flex-start}
+ .shortlink-public .shortlink-progress-count{flex-basis:54px;width:54px;height:54px;font-size:12px}
+ .shortlink-public .shortlink-package-icon{width:40px;height:40px}
+}
