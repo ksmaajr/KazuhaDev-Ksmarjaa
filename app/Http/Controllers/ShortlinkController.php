@@ -60,6 +60,7 @@ class ShortlinkController extends Controller
         $packages = $validPackages;
         $request->attributes->set('shortlink_download_origin', $origin);
         $settingsDownloadUrl = $settings->download_url ?? '';
+        $discordInviteUrl = $settings->discord_invite_url ?? '';
         $completed = $active ? $session->checkpoints()->whereNotNull('verified_at')->count() : 0;
         $ticket = $active ? $session->ticket : null;
         $discordRequired = $active && ! $ticket && $this->needsDiscord($session, $completed);
@@ -67,7 +68,7 @@ class ShortlinkController extends Controller
         $ticketActive = $ticket && ! $ticket->revoked_at && $ticket->expires_at->isFuture();
 
         return response()->view('shortlink-free', compact(
-            'available', 'active', 'session', 'packages', 'configuration', 'completed', 'ticket', 'ticketActive', 'discordRequired', 'settingsDownloadUrl'
+            'available', 'active', 'session', 'packages', 'configuration', 'completed', 'ticket', 'ticketActive', 'discordRequired', 'settingsDownloadUrl', 'discordInviteUrl'
         ));
     }
 
