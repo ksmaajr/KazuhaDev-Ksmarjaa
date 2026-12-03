@@ -42,7 +42,7 @@
 </section>
 </div>
 <dialog id="create-free-package" class="modal lk-create pk-editor" aria-labelledby="free-pk-create-title" data-no-ui-icon>
-<form method="post" action="{{ route('shortlink.packages.store') }}">
+<form method="post" action="{{ route('shortlink.packages.store') }}" data-native-submit>
 @csrf
 <header class="lk-modal-header"><span class="lk-modal-symbol"><x-icon name="package" size="23"/></span><div><div class="lk-kicker">FREE ACCESS / NEW PACKAGE</div><h2 id="free-pk-create-title">Tambah paket Free Access</h2><p>Buat paket gratis dengan aturan akses tersendiri.</p></div><button type="button" class="icon-btn" data-close-dialog aria-label="Tutup"><x-icon name="close"/></button></header>
 <div class="lk-modal-content">
@@ -68,7 +68,7 @@
 </form></dialog>
 @foreach($packages as $package)
 <dialog id="edit-free-package-{{ $package->id }}" class="modal lk-create pk-editor" aria-labelledby="free-pk-edit-title-{{ $package->id }}" data-no-ui-icon>
-<form method="post" action="{{ route('shortlink.packages.update',$package) }}">@csrf @method('PUT')
+<form method="post" action="{{ route('shortlink.packages.update',$package) }}" data-native-submit>@csrf @method('PUT')
 <header class="lk-modal-header"><span class="lk-modal-symbol"><x-icon name="edit" size="23"/></span><div><div class="lk-kicker">FREE ACCESS / EDIT PACKAGE</div><h2 id="free-pk-edit-title-{{ $package->id }}">Edit {{ $package->name }}</h2><p>Perubahan hanya berlaku untuk sesi Free Access baru.</p></div><button type="button" class="icon-btn" data-close-dialog aria-label="Tutup"><x-icon name="close"/></button></header>
 <div class="lk-modal-content">
 <section class="lk-form-section"><div class="lk-section-title"><span><x-icon name="package" size="16"/></span><div><h3>Identitas paket</h3><p>Nama paket dan identitas penerima.</p></div></div>
