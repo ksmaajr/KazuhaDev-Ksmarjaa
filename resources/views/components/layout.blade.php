@@ -15,7 +15,6 @@
 <div class="workspace"><span class="workspace-avatar"><x-icon name="shield" size="18"/></span><div><strong>License workspace</strong><small>{{ app()->environment('local') ? 'Local environment' : 'Server environment' }}</small></div><span class="admin-workspace-tag">ADMIN</span></div>
 <button type="button" class="icon-btn sidebar-close" data-sidebar-close aria-label="Tutup sidebar"><x-icon name="close" size="17"/></button>
 <nav aria-label="Menu utama"><div class="nav-caption">WORKSPACE</div><a href="{{ route('dashboard') }}" class="nav-item {{ request()->routeIs('dashboard')?'selected':'' }}"><x-icon name="grid" size="18"/><span>Overview</span></a>
-<x-sidebar-group id="shortlink" title="ShortLink" icon="link" :aliases="['shortlink.keys' => ['shortlink.ticket']]" :items="[['shortlink.overview','grid','Overview'],['shortlink.keys','key','Access Keys'],['shortlink.settings','settings','Settings']]"/>
 <x-sidebar-group id="licenses" title="Licensing" icon="key" :items="[['licenses','key','License Keys']]"/>
 <x-sidebar-group id="sales" title="Sales & Payments" icon="shopping" :items="[['orders.index','receipt','License Orders'],['products.index','package','Product Packages'],['finance.index','wallet','Finance & Reports'],['payments.settings','settings','Payment Gateway']]"/>
 <x-sidebar-group id="integration" title="Games & API" icon="code" :items="[['games.index','gamepad','Game Configuration'],['api.console','code','API Console'],['settings','settings','API Settings']]"/>
@@ -23,7 +22,9 @@
 <x-sidebar-group id="discord-operations" title="Discord Operations" icon="message" :items="[['tools.updates.index','gamepad','Tools Updates'],['discord.support.index','ticket','Support Tickets'],['discord.publications.create','megaphone','Publications'],['discord.join.index','users','Join Applications'],['discord.settings','settings','Bot Settings'],['discord.account.admin','link','Admin Account Link']]"/>
 <div class="nav-caption">SYSTEM</div>
 <x-sidebar-group id="administration" title="Administration" icon="shield" :items="[['admins.index','users','Administrators'],['activity','activity','Activity History']]"/>
-<div class="nav-caption">PORTAL</div><a href="{{ route('member.login') }}" class="nav-item"><x-icon name="device" size="18"/><span>Portal member</span><x-icon name="arrow" size="13"/></a><a href="{{ route('shop') }}" class="nav-item"><x-icon name="shopping" size="18"/><span>Toko publik</span><x-icon name="arrow" size="13"/></a></nav>
+<div class="nav-caption">PORTAL</div><a href="{{ route('member.login') }}" class="nav-item"><x-icon name="device" size="18"/><span>Portal member</span><x-icon name="arrow" size="13"/></a>
+<x-sidebar-group id="shortlink" title="ShortLink" icon="link" :aliases="['shortlink.keys' => ['shortlink.ticket']]" :items="[['shortlink.overview','grid','Overview'],['shortlink.keys','key','Access Keys'],['shortlink.settings','settings','Settings']]"/>
+<a href="{{ route('shop') }}" class="nav-item"><x-icon name="shopping" size="18"/><span>Toko publik</span><x-icon name="arrow" size="13"/></a></nav>
 <div class="sidebar-bottom">
 <div class="profile"><div class="avatar">{{ strtoupper(substr(auth()->user()->name,0,1)) }}</div><div><strong>{{ auth()->user()->name }}</strong><small>Administrator</small></div><form action="{{ route('logout') }}" method="post">@csrf<button class="icon-btn" title="Keluar dari workspace" aria-label="Keluar dari workspace"><x-icon name="logout" size="18"/></button></form></div>
 </div>
