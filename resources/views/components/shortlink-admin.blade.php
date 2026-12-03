@@ -8,7 +8,9 @@
                 <p><x-shortlink-text :en="$description" :id="$descriptionId"/></p>
             </div>
             <div class="ov-actions"><x-shortlink-language/>
-                <a class="btn secondary" href="{{ route('shortlink.free') }}"><x-icon name="globe" size="16"/> Free Access</a>
+                @if(\App\Models\ShortlinkSetting::find(1)?->enabled)
+                    <a class="btn secondary" href="{{ route('shortlink.free') }}"><x-icon name="globe" size="16"/> Free Access</a>
+                @endif
             </div>
         </header>
         <nav class="shortlink-tabs" aria-label="ShortLink">

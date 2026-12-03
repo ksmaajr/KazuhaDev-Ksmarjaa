@@ -34,7 +34,7 @@ class ShortlinkTest extends TestCase
 
     public function test_disabled_module_does_not_open_provider_or_download(): void
     {
-        $this->get(route('shortlink.free'))->assertOk()->assertSee('Free Access is unavailable');
+        $this->get(route('shortlink.free'))->assertNotFound();
         $this->post(route('shortlink.start'))->assertSessionHas('shortlink_status', 'disabled');
         $this->post(route('shortlink.download'))->assertSessionHas('shortlink_status', 'download_locked');
         Http::assertNothingSent();
@@ -152,6 +152,8 @@ class ShortlinkTest extends TestCase
         $data['provider_api_key'] = '';
         $this->patch(route('shortlink.save'), $data)->assertRedirect();
         $this->assertNotNull(ShortlinkSession::sole()->revoked_at);
+        $this->get(route('shortlink.free'))->assertNotFound();
+        $this->get(route('shortlink.overview'))->assertOk()->assertDontSee(route('shortlink.free'));
         $this->assertSame('test-api-key', $setting->fresh()->provider_api_key);
         $this->post(route('shortlink.download'))->assertSessionHas('shortlink_status', 'download_locked');
     }

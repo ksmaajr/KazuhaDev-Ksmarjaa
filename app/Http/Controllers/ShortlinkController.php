@@ -23,8 +23,10 @@ class ShortlinkController extends Controller
     public function show(Request $request): Response
     {
         $settings = ShortlinkSetting::find(1);
+        abort_unless($settings?->enabled, 404);
+
         $session = $this->session($request);
-        $available = $settings?->enabled && WorkinkService::isDownloadUrl($settings->download_url ?? '');
+        $available = WorkinkService::isDownloadUrl($settings->download_url ?? '');
         $active = $available && $this->active($session);
         $configuration = $active ? $session->configuration : $settings?->only([
             'ticket_checkpoints', 'download_checkpoints', 'ticket_minutes', 'package_name',

@@ -11,6 +11,7 @@
                 <h2>Provider</h2>
                 <input type="hidden" name="enabled" value="0">
                 <label class="shortlink-checkbox"><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $settings?->enabled))> <x-shortlink-text en="Enable Free Access" id="Aktifkan Free Access"/></label>
+                <p><x-shortlink-text en="Turn off Free Access to hide the public page and end active sessions." id="Matikan Free Access untuk menyembunyikan halaman publik dan mengakhiri sesi aktif."/></p>
                 <label>Work.ink API key <input type="password" name="provider_api_key" maxlength="512" autocomplete="new-password" placeholder="{{ $settings?->provider_api_key ? '••••••••••••' : '' }}"></label>
                 <p><x-shortlink-text en="Leave the key blank to keep the saved credential." id="Kosongkan key untuk memakai kredensial yang tersimpan."/></p>
                 <label>Work.ink URL <input type="url" name="provider_link_url" value="{{ old('provider_link_url', $settings?->provider_link_url) }}" placeholder="https://work.ink/123/example"></label>
