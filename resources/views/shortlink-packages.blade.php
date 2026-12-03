@@ -103,6 +103,6 @@
 @media(max-width:640px){.checkpoint-slider-fields{grid-template-columns:minmax(0,1fr)}}
 </style>
 <script>
-document.querySelectorAll('[data-checkpoint-slider]').forEach((slider)=>{const output=document.querySelector('output[for="'+slider.id+'"]');const sync=()=>{if(output)output.value=slider.value;};slider.addEventListener('input',sync);sync();});
+document.querySelectorAll('[data-checkpoint-slider]').forEach((slider)=>{const output=document.querySelector('output[for="'+slider.id+'"]');const sync=()=>{if(output)output.textContent=slider.value;};slider.addEventListener('input',sync);sync();});
 </script>
 </x-shortlink-admin>
