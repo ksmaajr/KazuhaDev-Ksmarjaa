@@ -376,7 +376,7 @@
 
 @media(max-width:980px){.ck-shell{grid-template-columns:1fr;gap:20px}}
 @media(max-width:760px){.ck-page-header{gap:12px;padding:0 14px 18px}}
-@media(max-width:560px){.czo{padding:0 14px 32px}.ck-summary{padding:20px}.ck-pairs{grid-template-columns:1fr}.ck-pay{padding:2px}.ck-nav{gap:10px}.ck-key-actions{flex-direction:column}.ck-site-nav{width:100%;justify-content:space-between;border-top:1px solid var(--ck-line-soft);padding-top:10px}.ck-page-footer{flex-direction:column;align-items:flex-start;gap:6px;padding:18px 14px 6px}}
+@media(max-width:560px){.czo{padding:0 14px 32px}.ck-summary{padding:20px}.ck-pairs{grid-template-columns:1fr}.ck-pay{padding:2px}.ck-nav{gap:10px}.ck-key-actions{flex-direction:column}.ck-site-nav{width:100%;justify-content:space-between;border-top:1px solid var(--ck-line-soft);padding-top:10px}.ck-page-footer{flex-direction:column;align-items:flex-start;gap:10px;padding:18px 14px 6px}.ck-confirm{flex-wrap:wrap;gap:8px 12px}.ck-confirm .ck-text-btn{margin-left:auto}.ck-terms-consent,.ck-terms-details{min-width:0}.ck-method{gap:12px;padding:13px 14px}}
 @media(prefers-reduced-motion:reduce){.ck-confirm-dot{animation:none}.ck-btn,.ck-method,.ck-back,.ck-copy,.ck-lang-btn,.ck-text-btn,.ck-cancel summary,.ck-text-link{transition:none}}
 </style>
 
