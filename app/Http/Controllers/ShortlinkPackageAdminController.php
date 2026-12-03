@@ -52,7 +52,7 @@ class ShortlinkPackageAdminController extends Controller
     {
         $package->update(['enabled' => ! $package->enabled]);
 
-        return back()->with('success', 'Package visibility updated.');
+        return redirect()->route('shortlink.packages')->with('success', 'Package visibility updated.');
     }
 
     public function destroy(ShortlinkPackage $package): RedirectResponse
