@@ -8,6 +8,7 @@ use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
 use App\Models\Screenshot;
 use App\Models\Setting;
+use App\Models\Video;
 use App\Services\PurchaseService;
 use App\Services\SumoPodService;
 use App\Support\ListFilters;
@@ -18,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -45,7 +47,16 @@ class StorefrontController extends Controller
 
         $logoUrl = Setting::valueFor('site_logo') ? route('settings.logo') : asset('images/brand/IMG_3671.PNG');
 
-        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout, 'logoUrl' => $logoUrl]);
+        $videos = collect();
+        try {
+            if (Schema::hasTable('videos')) {
+                $videos = Video::active()->ordered()->get();
+            }
+        } catch (\Throwable) {
+            $videos = collect();
+        }
+
+        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout, 'logoUrl' => $logoUrl, 'videos' => $videos]);
     }
 
     public function index(Request $request): View
