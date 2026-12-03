@@ -55,7 +55,7 @@
 @endforeach
 </div>
 <x-pagination :paginator="$screenshots"/>
-<dialog id="create-screenshot" class="modal"><form method="post" enctype="multipart/form-data" action="{{ route('screenshots.store') }}">@csrf
+<dialog id="create-screenshot" class="modal"><form method="post" enctype="multipart/form-data" action="{{ route('screenshots.store') }}" data-native-submit>@csrf
 <div class="modal-heading"><div><span class="eyebrow">GALERI LANDING</span><h2>Tambah screenshot</h2></div><button class="icon-btn" type="button" data-close-dialog aria-label="Tutup"><x-icon name="close"/></button></div>
 <label for="shot-title-new">Judul <small>(opsional)</small></label><input name="title" id="shot-title-new" maxlength="120" value="{{ old('title') }}">
 <label for="shot-image-new">Gambar *</label><div class="upload-box"><div class="upload-preview" data-upload-preview="new"><span class="upload-preview-empty">Belum ada gambar dipilih</span></div><label class="btn secondary upload-trigger" for="shot-image-new"><x-icon name="image" size="15"/> Pilih gambar</label><input type="file" name="image" id="shot-image-new" accept="image/png,image/jpeg,image/webp" required data-upload-input="new"></div>
@@ -63,7 +63,7 @@
 <div class="modal-actions"><button class="btn secondary" type="button" data-close-dialog>Batal</button><button class="btn primary">Simpan</button></div>
 </form></dialog>
 @foreach($screenshots as $shot)
-<dialog id="edit-screenshot-{{ $shot->id }}" class="modal"><form method="post" enctype="multipart/form-data" action="{{ route('screenshots.update',$shot) }}">@csrf @method('PUT')
+<dialog id="edit-screenshot-{{ $shot->id }}" class="modal"><form method="post" enctype="multipart/form-data" action="{{ route('screenshots.update',$shot) }}" data-native-submit>@csrf @method('PUT')
 <div class="modal-heading"><div><span class="eyebrow">EDIT SCREENSHOT</span><h2>Edit screenshot</h2></div><button class="icon-btn" type="button" data-close-dialog aria-label="Tutup"><x-icon name="close"/></button></div>
 <label for="shot-title-{{ $shot->id }}">Judul <small>(opsional)</small></label><input name="title" id="shot-title-{{ $shot->id }}" maxlength="120" value="{{ old('title', $shot->title) }}">
 <label for="shot-image-{{ $shot->id }}">Ganti gambar <small>(opsional)</small></label><div class="upload-box"><div class="upload-preview" data-upload-preview="{{ $shot->id }}">@if($shot->imageUrl())<img src="{{ $shot->imageUrl() }}" alt="" loading="lazy">@else<span class="upload-preview-empty">Belum ada gambar</span>@endif</div><label class="btn secondary upload-trigger" for="shot-image-{{ $shot->id }}"><x-icon name="image" size="15"/> Pilih gambar</label><input type="file" name="image" id="shot-image-{{ $shot->id }}" accept="image/png,image/jpeg,image/webp" data-upload-input="{{ $shot->id }}"></div>
