@@ -44,7 +44,11 @@ class SumoPodWebhookController extends Controller
         $data = $request->validate(['data.payment_id' => ['required', 'string', 'max:100'], 'data.order_id' => ['required', 'string', 'max:40'], 'data.amount' => ['required', 'integer', 'min:1'], 'data.fee' => ['required_if:event_type,payment.completed', 'integer', 'min:0'], 'data.net_amount' => ['required_if:event_type,payment.completed', 'integer', 'min:0'], 'data.paid_at' => ['required_if:event_type,payment.completed', 'date'], 'data.status' => ['required', 'string'], 'data.currency' => ['sometimes', 'in:IDR']])['data'];
         DB::transaction(function () use ($request, $payload, $data, $mode, $service): void {
             $order = PurchaseOrder::where('number', $data['order_id'])->lockForUpdate()->firstOrFail();
-            abort_unless($order->gateway_mode === $mode && $order->amount === (int) $data['amount'], 409, 'Payment does not match order.');
+            $grossAmount = (int) $data['amount'];
+            $feeAmount = isset($data['fee']) ? (int) $data['fee'] : 0;
+            $baseAmountMatches = $grossAmount === (int) $order->amount
+                || ($feeAmount > 0 && $grossAmount - $feeAmount === (int) $order->amount);
+            abort_unless($order->gateway_mode === $mode && $baseAmountMatches, 409, 'Payment does not match order.');
             if ($order->gateway_payment_id === null && in_array($order->gateway_status, ['creating', 'uncertain'])) {
                 $order->update(['gateway_payment_id' => $data['payment_id']]);
             }
@@ -53,7 +57,11 @@ class SumoPodWebhookController extends Controller
                 return;
             }
             if ($payload['event_type'] === 'payment.completed') {
-                abort_unless($order->status === 'pending' && $data['status'] === 'completed' && (int) $data['fee'] + (int) $data['net_amount'] === $order->amount, 409, 'Payment totals or state mismatch.');
+                $fee = (int) $data['fee'];
+                $net = (int) $data['net_amount'];
+                $totalsMatch = ($grossAmount === (int) $order->amount && $fee + $net === (int) $order->amount)
+                    || ($grossAmount - $fee === (int) $order->amount && $net === (int) $order->amount);
+                abort_unless($order->status === 'pending' && $data['status'] === 'completed' && $totalsMatch, 409, 'Payment totals or state mismatch.');
                 abort_if(CarbonImmutable::parse($data['paid_at'])->gt(now()->addMinutes(5)), 422, 'Invalid payment timestamp.');
                 if ($mode === 'sandbox') {
                     $license = null;
@@ -68,7 +76,7 @@ class SumoPodWebhookController extends Controller
                             'hours' => intdiv($seconds, 3600),
                             'minutes' => intdiv($seconds % 3600, 60),
                             'game_ids' => $order->game_ids ?? [],
-                        ], null, $request->ip());
+                        ], null, $request->ip(), null, 'paid', $order->product_name);
                     }
                     $order->update(['status' => 'paid', 'gateway_status' => 'completed', 'gateway_fee' => (int) $data['fee'], 'paid_at' => CarbonImmutable::parse($data['paid_at'])->utc(), 'verified_at' => now(), 'payment_reference' => 'sandbox:'.$data['payment_id'], 'issued_license_id' => $license?->id, 'payment_notes' => 'Simulasi sandbox; hanya lisensi demo, tanpa pendapatan riil.']);
                     LicenseEvent::create(['license_key_id' => $order->owner_license_id, 'action' => 'payment_test_completed', 'metadata' => ['order_number' => $order->number, 'mode' => 'sandbox']]);
