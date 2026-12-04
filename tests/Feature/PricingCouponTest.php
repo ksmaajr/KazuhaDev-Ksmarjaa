@@ -6,6 +6,7 @@ use App\Models\Coupon;
 use App\Models\Game;
 use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
+use App\Models\User;
 use App\Services\CouponService;
 use App\Services\PricingService;
 use App\Services\PurchaseService;
@@ -227,5 +228,21 @@ class PricingCouponTest extends TestCase
         $this->assertTrue(ProductAppearance::isValid('#aabbcc'));
         $this->assertFalse(ProductAppearance::isValid('url(evil);background:red'));
         $this->assertSame('purple', ProductAppearance::normalize('not-a-color'));
+    }
+
+    public function test_admin_can_view_coupon_pages(): void
+    {
+        $this->coupon();
+        $this->actingAs(User::factory()->create())->withoutVite()
+            ->get(route('coupons.index'))->assertOk()->assertSee('Kupon')->assertSee($this->coupon(['code' => 'SUMMER30'])->code);
+    }
+
+    public function test_admin_can_create_coupon(): void
+    {
+        $this->actingAs(User::factory()->create())->post(route('coupons.store'), [
+            'code' => 'halo10', 'type' => 'percent', 'value_percent' => 10,
+            'applies_to' => 'all', 'available_for' => 'both', 'is_active' => '1',
+        ])->assertRedirect(route('coupons.index'))->assertSessionHas('success');
+        $this->assertDatabaseHas('coupons', ['code' => 'HALO10', 'value_percent' => 10]);
     }
 }
