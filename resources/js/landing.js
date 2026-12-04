@@ -311,7 +311,7 @@ gsap.registerPlugin(ScrollTrigger);
 
       gsap.from(el, {
         ...from,
-        duration: 0.65,
+        duration: 0.95,
         delay,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
@@ -468,9 +468,9 @@ gsap.registerPlugin(ScrollTrigger);
       gsap.from(chunks, {
         yPercent: 100,
         opacity: 0,
-        duration: 0.6,
+        duration: 0.95,
         ease: 'power3.out',
-        stagger: 0.04,
+        stagger: 0.06,
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: heading,
@@ -512,9 +512,9 @@ gsap.registerPlugin(ScrollTrigger);
           gsap.to(els, {
             autoAlpha: 1,
             y: 0,
-            duration: 0.7,
+            duration: 1.0,
             ease: 'power3.out',
-            stagger: 0.1,
+            stagger: 0.13,
             clearProps: 'transform,opacity',
             overwrite: true,
           });
