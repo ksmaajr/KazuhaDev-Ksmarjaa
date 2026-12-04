@@ -27,22 +27,17 @@
 
             <section class="ck-block ck-product">
                 <h2 class="ck-name">{{ $order->product_name }}</h2>
-                <p class="ck-meta">
-                    <span class="ck-meta-key i18n" data-en="Duration" data-id="Durasi">Duration</span>
-                    <span class="i18n" data-en="{{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}" data-id="{{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'id') }}">{{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}</span>
-                    <span class="ck-meta-sep" aria-hidden="true"></span>
-                    <span class="ck-meta-key i18n" data-en="Type" data-id="Jenis">Type</span>
-                    <span class="i18n" data-en="{{ $renew?'Renewal':'New key purchase' }}" data-id="{{ $renew?'Perpanjangan':'Pembelian key baru' }}">{{ $renew?'Renewal':'New key purchase' }}</span>
-                </p>
+                <dl class="ck-list">
+                    <div class="ck-row"><dt class="i18n" data-en="Duration" data-id="Durasi">Duration</dt><dd class="i18n" data-en="{{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}" data-id="{{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'id') }}">{{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}</dd></div>
+                    <div class="ck-row"><dt class="i18n" data-en="Type" data-id="Jenis">Type</dt><dd class="i18n" data-en="{{ $renew?'Renewal':'New key purchase' }}" data-id="{{ $renew?'Perpanjangan':'Pembelian key baru' }}">{{ $renew?'Renewal':'New key purchase' }}</dd></div>
+                    @if(!empty($order->game_snapshot))
+                    <div class="ck-row ck-row-games"><dt class="i18n" data-en="Game" data-id="Game">Game</dt><dd class="ck-games">@foreach($order->game_snapshot as $game)<span class="ck-game-chip"><x-icon name="check" size="13"/> {{ $game['name'] ?? $game['code'] ?? 'Game' }}</span>@endforeach</dd></div>
+                    @endif
+                    @if($order->target_key_hint)
+                    <div class="ck-row"><dt class="i18n" data-en="Target key" data-id="Key tujuan">Target key</dt><dd><code>{{ $order->target_key_hint }}</code></dd></div>
+                    @endif
+                </dl>
                 <p class="ck-activation i18n" data-en="{{ $renew?'Validity extends after verified payment.':'The license activates on first activation.' }}" data-id="{{ $renew?'Masa berlaku diperpanjang setelah pembayaran terverifikasi.':'Lisensi aktif sejak aktivasi pertama.' }}">{{ $renew?'Validity extends after verified payment.':'The license activates on first activation.' }}</p>
-                @if($order->target_key_hint)
-                <p class="ck-target"><span class="i18n" data-en="Target key" data-id="Key tujuan">Target key</span> <code>{{ $order->target_key_hint }}</code></p>
-                @endif
-                @if(!empty($order->game_snapshot))
-                <ul class="ck-game-list">
-                    @foreach($order->game_snapshot as $game)<li class="ck-game-chip"><x-icon name="check" size="13"/> {{ $game['name'] ?? $game['code'] ?? 'Game' }}</li>@endforeach
-                </ul>
-                @endif
             </section>
 
             <div class="ck-total">
@@ -220,7 +215,7 @@
 <style>
 .czo{--ck-surf:#2a2140;--ck-surf-2:#322848;--ck-line:#3d3456;--ck-line-soft:#34304d;--ck-text:#f4effa;--ck-muted:#b9abc9;--ck-accent:#a985ff;--ck-accent-strong:#b99dff;--ck-accent-bg:#3a2c55;--ck-lavender:#ccb9ee;--ck-ok:#6fe0ae;--ck-danger:#ef8c8c;--ck-warn:#e8b76a;--ck-shadow:0 16px 44px -22px rgba(18,10,32,.6)}
 :root[data-theme="light"] .czo{--ck-surf:#ffffff;--ck-surf-2:#f7f4fb;--ck-line:#ddd5e7;--ck-line-soft:#e9e3f1;--ck-text:#241e2c;--ck-muted:#6a5e78;--ck-accent:#7c4dd4;--ck-accent-strong:#6c3fc0;--ck-accent-bg:#f0e9fb;--ck-lavender:#8468cf;--ck-ok:#1f9160;--ck-danger:#c84242;--ck-warn:#a56f24;--ck-shadow:0 16px 40px -24px rgba(60,44,90,.3)}
-.czo{margin-inline:auto;max-width:1240px;padding:0 20px 48px;font-family:var(--font-sans,var(--font-ui,inherit));color:var(--ck-text);background:radial-gradient(1100px 480px at 18% -8%,rgba(169,133,255,.10),transparent 62%)}
+.czo{margin-inline:auto;max-width:1240px;padding:0 20px 48px;font-family:var(--font-sans,var(--font-ui,inherit));color:var(--ck-text);background:transparent}
 .czo *,.czo *::before,.czo *::after{box-sizing:border-box}
 .czo button,.czo input,.czo a{font-family:inherit}
 .czo :focus-visible{outline:2px solid var(--ck-accent);outline-offset:2px;border-radius:6px}
@@ -231,7 +226,7 @@
 /* ── checkout page header & footer (rendered by layout, scoped to checkout) ── */
 .ck-page-header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;max-width:1240px;margin-inline:auto;padding:4px 20px 24px}
 .ck-brand-link{display:inline-flex;align-items:center;gap:11px;text-decoration:none;color:var(--ck-text)}
-.ck-brand-mark{width:38px;height:38px;object-fit:cover;border-radius:10px;box-shadow:0 3px 12px rgba(173,102,207,.25)}
+.ck-brand-mark{width:38px;height:38px;object-fit:cover;border-radius:10px}
 .ck-brand-copy{display:grid;gap:3px}
 .ck-brand-copy strong{font-size:19px;line-height:1;font-weight:800;letter-spacing:-.045em;color:var(--ck-text)}
 .ck-brand-copy small{font-size:8.5px;line-height:1.2;letter-spacing:1.6px;color:var(--ck-muted);font-weight:650}
@@ -246,11 +241,11 @@
 .ck-license-note{display:inline-flex;align-items:center;gap:7px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
 .ck-license-note svg{color:var(--ck-accent);flex-shrink:0}
 
-.ck-shell{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);gap:28px;align-items:start}
+.ck-shell{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);gap:32px;align-items:start}
 .ck-zone{min-width:0}
 
 /* ── left zone ── */
-.ck-summary{background:linear-gradient(170deg,var(--ck-surf),color-mix(in srgb,var(--ck-surf) 93%,#000 7%));border:1px solid var(--ck-line);border-radius:16px;padding:24px;box-shadow:var(--ck-shadow);display:flex;flex-direction:column}
+.ck-summary{background:var(--ck-surf);border:1px solid var(--ck-line);border-radius:12px;padding:20px;display:flex;flex-direction:column}
 .ck-head{display:flex;flex-direction:column;gap:10px;padding-bottom:18px;border-bottom:1px solid var(--ck-line-soft)}
 .ck-sum-title{margin:0;font-size:17px;line-height:1.25;letter-spacing:-.015em;font-weight:760;color:var(--ck-text)}
 .ck-ref{display:flex;align-items:center;gap:10px}
@@ -268,8 +263,9 @@
 .ck-target{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin:0;font-size:12.5px;color:var(--ck-muted)}
 .ck-target code{font-size:12.5px;font-weight:700;color:var(--ck-text);overflow-wrap:anywhere}
 .ck-game-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-.ck-game-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ck-line);background:var(--ck-surf-2);color:var(--ck-text);border-radius:999px;padding:5px 11px;font-size:12.5px}
-.ck-game-chip svg{color:var(--ck-ok)}
+.ck-game-chip{display:inline-flex;align-items:center;gap:5px;color:var(--ck-text);font-size:13px}
+.ck-game-chip svg{color:var(--ck-ok);flex-shrink:0}
+.ck-row-games .ck-games{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:0}
 .ck-total{display:flex;flex-direction:column;gap:12px;padding-top:20px;border-top:1px solid var(--ck-line)}
 .ck-total-label{font-size:13px;font-weight:650;color:var(--ck-muted)}
 .ck-total-main{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;justify-content:space-between}
@@ -283,8 +279,7 @@
 .ck-badge-sandbox{color:var(--ck-muted);background:var(--ck-surf-2);border:1px solid var(--ck-line);font-weight:600}
 .ck-h{margin:0;font-size:13px;font-weight:720;color:var(--ck-lavender)}
 .ck-list{display:flex;flex-direction:column;margin:0}
-.ck-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:8px 0;font-size:13.5px}
-.ck-row+.ck-row{border-top:1px solid var(--ck-line-soft)}
+.ck-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:6px 0;font-size:13.5px}
 .ck-row dt{color:var(--ck-muted);flex-shrink:0}
 .ck-row dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere;min-width:0;color:var(--ck-text)}
 .ck-row dd.is-ok{color:var(--ck-ok)}.ck-row dd.is-no{color:var(--ck-danger)}.ck-row dd.is-wait,.ck-row dd.is-pend{color:var(--ck-warn)}
@@ -297,7 +292,7 @@
 .ck-note-inline{margin:0 0 4px}
 
 /* ── right zone ── */
-.ck-pay{padding:6px 4px}
+.ck-pay{padding:0 2px;align-self:start}
 .ck-pay-inner{max-width:540px;margin-inline:auto;display:flex;flex-direction:column;gap:24px}
 .ck-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .ck-back{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--ck-muted);text-decoration:none;transition:color .18s}
@@ -352,7 +347,7 @@
 .ck-field-error{color:var(--ck-danger);font-size:12.5px;margin-top:6px}
 
 .ck-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;font-size:14.5px;font-weight:700;padding:13px 18px;border:1px solid transparent;cursor:pointer;text-decoration:none;transition:background .18s,border-color .18s,box-shadow .18s,opacity .18s;white-space:normal}
-.ck-btn-primary{background:var(--ck-accent);color:#221638;min-height:50px;box-shadow:0 12px 26px -14px var(--ck-accent)}
+.ck-btn-primary{background:var(--ck-accent);color:#221638;min-height:50px}
 .ck-btn-primary:hover{background:var(--ck-accent-strong)}
 .ck-btn-ghost{background:transparent;border-color:var(--ck-line);color:var(--ck-text)}
 .ck-btn-ghost:hover{border-color:var(--ck-accent);color:var(--ck-lavender)}
@@ -388,7 +383,7 @@
 
 @media(max-width:980px){.ck-shell{grid-template-columns:1fr;gap:20px}}
 @media(max-width:760px){.ck-page-header{gap:12px;padding:0 14px 18px}}
-@media(max-width:560px){.czo{padding:0 14px 32px}.ck-summary{padding:18px}.ck-row{flex-direction:column;align-items:flex-start;gap:2px}.ck-row dd{text-align:left}.ck-total-main{align-items:flex-start}.ck-pay{padding:2px}.ck-nav{gap:10px}.ck-key-actions{flex-direction:column}.ck-site-nav{width:100%;justify-content:space-between;border-top:1px solid var(--ck-line-soft);padding-top:10px}.ck-page-footer{flex-direction:column;align-items:flex-start;gap:10px;padding:18px 14px 6px}.ck-confirm{flex-wrap:wrap;gap:8px 12px}.ck-confirm .ck-text-btn{margin-left:auto}.ck-terms-consent,.ck-terms-details{min-width:0}.ck-method{gap:12px;padding:13px 14px}}
+@media(max-width:560px){.czo{padding:0 16px 32px}.ck-summary{padding:18px}.ck-row{flex-direction:column;align-items:flex-start;gap:2px}.ck-row dd{text-align:left}.ck-row-games .ck-games{align-items:flex-start}.ck-total-main{align-items:flex-start}.ck-pay{padding:0}.ck-nav{gap:10px}.ck-key-actions{flex-direction:column}.ck-site-nav{width:100%;justify-content:space-between;border-top:1px solid var(--ck-line-soft);padding-top:10px}.ck-page-footer{flex-direction:column;align-items:flex-start;gap:10px;padding:18px 14px 6px}.ck-confirm{flex-wrap:wrap;gap:8px 12px}.ck-confirm .ck-text-btn{margin-left:auto}.ck-terms-consent,.ck-terms-details{min-width:0}.ck-method{gap:12px;padding:13px 14px}}
 @media(prefers-reduced-motion:reduce){.ck-confirm-dot{animation:none}.ck-btn,.ck-method,.ck-back,.ck-copy,.ck-lang-btn,.ck-text-btn,.ck-cancel summary,.ck-text-link{transition:none}}
 </style>
 
