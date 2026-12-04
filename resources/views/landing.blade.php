@@ -78,6 +78,20 @@
       </button>
       <div class="hero__scrim"></div>
     </div>
+    <div class="hero-marquee" aria-hidden="true">
+      <div class="hero-marquee__track">
+        <span>KAZUHADEV</span>
+        <span>RULES OF SURVIVAL</span>
+        <span>EXTERNAL</span>
+        <span>UNDETECTED</span>
+        <span>INSTANT ACTIVATION</span>
+        <span>KAZUHADEV</span>
+        <span>RULES OF SURVIVAL</span>
+        <span>EXTERNAL</span>
+        <span>UNDETECTED</span>
+        <span>INSTANT ACTIVATION</span>
+      </div>
+    </div>
   </section>
   <section class="stats" id="statistik" aria-labelledby="statistik-title">
     <div class="container stats__inner">
