@@ -78,7 +78,7 @@
             <div class="ck-pkg">
                 <h2 class="ck-name">{{ $order->product_name }}</h2>
                 <p class="ck-meta">
-                    <span class="i18n" data-en="Duration: {{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}" data-id="Durasi: {{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'id') }}">Duration: {{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}</span>
+                    <span class="i18n" data-en="Duration: {{ $order->is_lifetime ? 'Lifetime' : \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}" data-id="Durasi: {{ $order->is_lifetime ? 'Lifetime' : \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'id') }}">Duration: {{ $order->is_lifetime ? 'Lifetime' : \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}</span>
                     <span class="ck-meta-sep" aria-hidden="true">·</span>
                     <span class="i18n" data-en="{{ $renew?'Renewal':'New key purchase' }}" data-id="{{ $renew?'Perpanjangan':'Pembelian key baru' }}">{{ $renew?'Renewal':'New key purchase' }}</span>
                     @if(!empty($order->game_snapshot))
@@ -93,7 +93,7 @@
             </div>
             <div class="ck-total">
                 <span class="ck-total-label i18n" data-en="Total" data-id="Total">Total</span>
-                <strong class="ck-amount"><small>Rp</small> {{ number_format($order->amount,0,',','.') }}</strong>
+                <strong class="ck-amount">{{ $fmt($order->amount) }}</strong>
                 <span class="ck-badge ck-badge-{{ $statusKey }}">
                     <i aria-hidden="true"></i>
                     <span class="i18n" data-en="{{ $amountEn }}" data-id="{{ $amountId }}">{{ $amountEn }}</span>
@@ -191,6 +191,9 @@
     @elseif($isCancelled)
         <a class="ck-btn ck-btn-ghost ck-btn-full" href="{{ route('shop') }}"><x-icon name="shopping" size="16"/> <span class="i18n" data-en="Back to packages" data-id="Kembali ke paket">Back to packages</span></a>
     @elseif($selecting)
+        @if($order->currency !== 'IDR')
+        <div class="ck-notice"><x-icon name="info" size="20"/><div><strong class="i18n" data-en="USD payment not auto-available" data-id="Pembayaran USD belum tersedia otomatis">USD payment not auto-available</strong><p class="i18n" data-en="Auto payment methods currently support IDR only. Contact admin with your invoice number to settle this order." data-id="Metode pembayaran otomatis saat ini hanya mendukung IDR. Hubungi admin dengan nomor invoice untuk menyelesaikan pesanan ini.">Auto payment methods currently support IDR only. Contact admin with your invoice number to settle this order.</p></div></div>
+        @else
         <form class="ck-payarea" method="post" action="{{ route('checkout.payment',$order) }}" data-once>
             @csrf
             <fieldset class="ck-methods">
@@ -226,12 +229,13 @@
             </div>
             <button type="submit" class="ck-btn ck-btn-primary ck-btn-full"><x-icon name="wallet" size="16"/> <span class="i18n" data-en="Continue to payment" data-id="Lanjutkan ke pembayaran">Continue to payment</span> <x-icon name="arrow" size="17"/></button>
         </form>
+        @endif
     @endif
 
 </div>
     <style>
-    .cko{--ck-bg:#0e0b15;--ck-surf:#171022;--ck-surf-2:#1d1529;--ck-line:oklch(72% .04 310 / .16);--ck-line-soft:oklch(72% .04 310 / .09);--ck-text:#ece7f5;--ck-muted:#a89dc1;--ck-accent:#b18cff;--ck-ok:#58d68d;--ck-warn:#f0b45b;--ck-danger:#f0848a;
-      margin-inline:auto;max-width:840px;padding:0 24px 56px;font-family:var(--font-sans,var(--font-ui,inherit));color:var(--ck-text);display:flex;flex-direction:column;gap:32px}
+    .checkout-shell,.cko{--ck-bg:#0e0b15;--ck-surf:#171022;--ck-surf-2:#1d1529;--ck-line:oklch(72% .04 310 / .16);--ck-line-soft:oklch(72% .04 310 / .09);--ck-text:#ece7f5;--ck-muted:#a89dc1;--ck-accent:#b18cff;--ck-ok:#58d68d;--ck-warn:#f0b45b;--ck-danger:#f0848a}
+    .cko{margin-inline:auto;max-width:840px;padding:0 24px 56px;font-family:var(--font-sans,var(--font-ui,inherit));color:var(--ck-text);display:flex;flex-direction:column;gap:32px}
     .cko a{color:var(--ck-accent);text-decoration:none}
     .cko code{font-family:var(--font-mono,ui-monospace,monospace);font-size:.92em}
     /* stepper */
@@ -357,8 +361,25 @@
     .ck-back{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ck-muted)}
     .ck-back:hover{color:var(--ck-accent)}
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-    .checkout-shell{background:var(--ck-bg)!important}
+    .checkout-shell{background:var(--ck-bg)!important;color:var(--ck-text)}
+    .ck-page-header{max-width:840px;width:100%;margin:0 auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--ck-line-soft)}
+    .ck-brand-link{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ck-text);flex-shrink:0}
+    .ck-brand-mark{width:36px;height:36px;border-radius:10px;object-fit:cover}
+    .ck-brand-copy{display:flex;flex-direction:column;line-height:1.1}
+    .ck-brand-copy strong{font-size:15px;font-weight:700;letter-spacing:-.02em;color:var(--ck-text)}
+    .ck-brand-copy small{font-size:10px;letter-spacing:.12em;color:var(--ck-muted);font-weight:600;margin-top:2px}
+    .ck-site-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .ck-text-link{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:9px;color:var(--ck-muted);font-size:13px;font-weight:600;text-decoration:none;transition:color .15s,background .15s}
+    .ck-text-link:hover{color:var(--ck-text);background:var(--ck-surf)}
+    .ck-secondary-cta{padding:8px 12px;font-size:13px;min-height:36px}
+    .ck-lang{display:inline-flex;align-items:center;background:var(--ck-surf);border:1px solid var(--ck-line);border-radius:9px;padding:2px}
+    .ck-lang-btn{border:0;background:transparent;color:var(--ck-muted);font-size:11px;font-weight:700;padding:5px 9px;border-radius:7px;cursor:pointer;transition:color .15s,background .15s}
+    .ck-lang-btn.is-active,.ck-lang-btn:hover{background:var(--ck-surf-2);color:var(--ck-text)}
+    .ck-page-footer{max-width:840px;width:100%;margin:auto auto 0;padding:20px 24px 32px;border-top:1px solid var(--ck-line-soft);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--ck-muted);font-size:12px}
+    .ck-footer-copy,.ck-license-note{margin:0;display:inline-flex;align-items:center;gap:6px}
     @media(max-width:720px){
+      .ck-page-header{padding:14px 16px;flex-wrap:wrap}
+      .ck-page-footer{padding:18px 16px 28px}
       .cko{max-width:100%;padding:0 16px 48px;gap:26px}
       .ck-title{font-size:22px}
       .ck-summary-main{flex-direction:column;gap:14px}
