@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="csrf-token" content="{{ csrf_token() }}"><title>Member · KazuhaDev.</title><link rel="icon" href="{{ asset('kz-brand.webp') }}" type="image/webp"><x-theme-head/>@vite(['resources/css/app.css','resources/js/app.js'])<style>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="csrf-token" content="{{ csrf_token() }}"><title>Member · KazuhaDev.</title><link rel="icon" href="{{ asset('favicon.png') }}" type="image/png"><x-theme-head/>@vite(['resources/css/app.css','resources/js/app.js'])<style>
 .member-studio{font-family:'Manrope','Plus Jakarta Sans','Segoe UI Variable','Segoe UI',system-ui,sans-serif}
 .member-studio .member-app-shell .member-main{max-width:1440px;padding:28px clamp(16px,3vw,40px) 24px}
 .member-studio .ms-content{display:grid;gap:20px;min-width:0}

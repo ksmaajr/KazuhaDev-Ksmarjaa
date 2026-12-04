@@ -2,7 +2,7 @@
 @php($isCheckout = $ctx === 'checkout')
 @php($memberSessionLicense = \App\Models\LicenseKey::find(session('member_license_id')))
 @php($memberSessionLicense = $memberSessionLicense && !$memberSessionLicense->revoked_at ? $memberSessionLicense : null)
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $title }} · KazuhaDev.</title><link rel="icon" href="{{ asset('kz-brand.webp') }}" type="image/webp"><x-theme-head/>@vite(['resources/css/app.css','resources/js/app.js'])<style>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $title }} · KazuhaDev.</title><link rel="icon" href="{{ asset('favicon.png') }}" type="image/png"><x-theme-head/>@vite(['resources/css/app.css','resources/js/app.js'])<style>
 .storefront-body .store-header-v2{position:relative;display:flex;align-items:center;justify-content:space-between;gap:20px;max-width:1110px;margin:16px auto 0;padding:14px 20px;min-height:76px;height:auto;border:1px solid var(--line);border-radius:18px;background:linear-gradient(110deg,#b580c60e,transparent 52%),var(--panel);box-shadow:0 8px 26px #00000012}
 .storefront-body .store-header-v2 .brand{display:flex;align-items:center;gap:11px;flex-shrink:0}
 .storefront-body .store-header-v2 .brand-mark{width:44px;height:44px;object-fit:cover;border-radius:12px}

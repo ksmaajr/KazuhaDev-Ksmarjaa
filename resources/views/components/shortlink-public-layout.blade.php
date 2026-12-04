@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Free Access · KazuhaDev.</title>
-    <link rel="icon" href="{{ asset('kz-brand.webp') }}" type="image/webp">
+    <link rel="icon" href="{{ asset('favicon.png') }}" type="image/png">
     <x-theme-head/>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
