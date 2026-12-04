@@ -79,7 +79,8 @@ class ShortlinkDiscordService
                 return 'discord_unavailable';
             }
 
-            return $member->json('pending') === true ? 'discord_pending' : 'discord_joined';
+            // Membership alone is the requirement. No screening or role is required.
+            return 'discord_joined';
         } catch (ConnectionException|RuntimeException) {
             return 'discord_unavailable';
         }
