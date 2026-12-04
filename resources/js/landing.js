@@ -482,9 +482,11 @@ gsap.registerPlugin(ScrollTrigger);
   }
 
   /* Reveal grup — kartu/figur tampil berurutan saat masuk viewport (katalog, showcase, langkah).
-     Pakai ScrollTrigger.batch: satu trigger per item (bukan satu wrapper panjang), sehingga
-     hanya elemen yang benar-benar mendekati viewport yang tampil, per baris/batch kecil.
-     Setelah reveal, trigger di-kill agar elemen tetap terlihat (sekali, tidak memudar). */
+     Initial state diterapkan SEKARANG pada elemen yang berhasil diinisialisasi (bukan saat trigger),
+     sehingga kartu di bawah lipatan tersembunyi & siap reveal — tidak muncul lebih dulu.
+     Pakai ScrollTrigger.batch: satu trigger per item (bukan satu wrapper panjang), sehingga hanya
+     item yang mendekati viewport yang tampil, per baris/batch kecil. Setelah reveal, trigger
+     di-kill agar elemen tetap terlihat (sekali, tidak memudar). */
   function initRevealGroup() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const groups = $$('[data-reveal-group]');
@@ -499,20 +501,24 @@ gsap.registerPlugin(ScrollTrigger);
         return;
       }
 
-      // Fade + naik ringan, durasi ±550ms, stagger kecil, sekali & tetap terlihat.
+      // Initial state: sembunyikan + posisikan di bawah, hanya utk elemen terinisialisasi.
+      // (Tidak ada CSS global; aman bila JS gagal → konten tetap terlihat.)
+      gsap.set(items, { autoAlpha: 0, y: 28 });
+
+      // Trigger per item → animasikan KE keadaan terlihat saat mendekati viewport.
       ScrollTrigger.batch(items, {
-        start: 'top 87%',
+        start: 'top 83%',
         onEnter: (els, triggers) => {
-          gsap.from(els, {
-            autoAlpha: 0,
-            y: 18,
-            duration: 0.55,
+          gsap.to(els, {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.7,
             ease: 'power3.out',
-            stagger: 0.08,
+            stagger: 0.1,
             clearProps: 'transform,opacity',
             overwrite: true,
           });
-          // Sekali jalan → jangan trigger ulang; elemen tetap terlihat.
+          // Sekali jalan → jangan trigger ulang; elemen tetap terlihat & interaktif.
           triggers.forEach((t) => t.kill());
         },
       });
