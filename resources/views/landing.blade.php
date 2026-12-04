@@ -164,7 +164,7 @@
             </div>
             <div class="pkg__foot">
               <div class="pkg__price-row">
-                <span class="pkg__price">Rp {{ number_format($product->price, 0, ',', '.') }}</span>
+                <span class="pkg__price">{{ \App\Support\StorefrontPricing::label($product->price, $usdRate ?? null) }}</span>
               </div>
               <p class="pkg__activation"><x-icon name="shield" size="13"/> {{ __('From first activation') }}</p>
               <button type="button" class="btn btn--primary btn--block" data-open-dialog="checkout-product-{{ $product->id }}">{{ __('Choose Package') }} <x-icon name="arrow" size="16"/></button>
@@ -198,7 +198,7 @@
             </div>
             <div class="checkout-summary">
               <span>{{ $product->name }}<small>{{ $durLabel($product) }}</small></span>
-              <strong>Rp {{ number_format($product->price, 0, ',', '.') }}</strong>
+              <strong>{{ \App\Support\StorefrontPricing::label($product->price, $usdRate ?? null) }}</strong>
             </div>
             @if($isErrorTarget && $errors->any())
               <div class="form-alert"><x-icon name="info" size="16"/><span>{{ __('Please review the details below before continuing.') }}</span></div>
