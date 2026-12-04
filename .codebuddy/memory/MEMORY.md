@@ -1,0 +1,6 @@
+- [Dev mode tanpa build](feedback_dev_no_build.md) — saat mode dev aktif, jangan npm run build; andalkan hot reload
+- [Baca skill dulu sebelum proses request](feedback_read_skills_first.md) — baca skill relevan di C:\xampp\htdocs\skills sebelum menulis/mengubah kode
+- [Cakupan penuh i18n member](feedback_i18n_coverage.md) — semua string terlihat (tombol header/ariacrumb/sidebar) wajib dianotasi
+- [Auto-commit & deploy ke VPS](feedback_auto_commit.md) — perubahan kode lokal yang baru wajib commit+push ke repo DAN deploy ke VPS live
+- [Landing catalog card design](feedback_landing_cards.md) — kartu paket: quiet hierarchy, harga lavender, CTA violet, tanpa pink/gradient, tier hanya dari data
+- [Checkout design direction](feedback_checkout_design.md) — halaman konfirmasi terpusat, bukan invoice panjang kiri; status menunggu terpusat, bg ungu kehitaman
