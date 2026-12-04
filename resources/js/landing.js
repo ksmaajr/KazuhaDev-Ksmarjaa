@@ -522,44 +522,196 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   function initHeroCarousel() {
     const root = $('[data-hero-carousel]');
     if (!root) return;
+    const track = $('.hero__carousel', root);
     const slides = $$('[data-slide]', root);
-    if (slides.length < 2) return;
+    if (!track || slides.length === 0) return;
+
     const prev = $('[data-carousel-prev]', root);
     const next = $('[data-carousel-next]', root);
+    const dots = $$('[data-dot]', root);
     const dotsWrap = $('[data-carousel-dots]', root);
+    const playBtn = $('[data-carousel-play]', root);
+
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let current = 0;
-    let timer = null;
+    const single = slides.length < 2;
+    const INTERVAL = parseInt(root.getAttribute('data-autoplay-interval') || '6000', 10);
+    const DUR = reducedMotion ? 0 : 700;
+    const EASE = 'cubic-bezier(.22,.61,.36,1)';
+
+    // Loop mulus: klon slide terakhir di depan + slide pertama di belakang.
+    const lastClone = slides[slides.length - 1].cloneNode(true);
+    const firstClone = slides[0].cloneNode(true);
+    lastClone.classList.add('is-clone');
+    firstClone.classList.add('is-clone');
+    [lastClone, firstClone].forEach((c) => {
+      c.setAttribute('aria-hidden', 'true');
+      c.inert = true;
+      c.removeAttribute('data-slide');
+    });
+    track.insertBefore(lastClone, track.firstChild);
+    track.appendChild(firstClone);
+    const total = slides.length + 2;
+    let index = 1; // posisi slide asli pertama
+    let moveToken = 0;
+
+    let playing = false;
+    let userPaused = false;
+    let raf = null;
+    let intervalStart = 0;
+
+    const setTransition = (on) => {
+      track.style.transition = on && !reducedMotion ? `transform ${DUR}ms ${EASE}` : 'none';
+    };
+    const setTranslate = (i) => { track.style.transform = `translateX(-${i * 100}%)`; };
+    const realIndex = () => index - 1;
+
+    const updateActive = () => {
+      const ri = realIndex();
+      slides.forEach((s, idx) => {
+        const active = idx === ri;
+        s.classList.toggle('is-active', active);
+        s.inert = !active;
+        if (active) s.removeAttribute('aria-hidden');
+        else s.setAttribute('aria-hidden', 'true');
+      });
+      dots.forEach((d, idx) => {
+        d.classList.toggle('is-active', idx === ri);
+        const f = d.querySelector('.hero__dot-fill');
+        if (f) f.style.transform = 'scaleX(0)';
+      });
+    };
 
     const goTo = (i) => {
-      current = (i + slides.length) % slides.length;
-      slides.forEach((slide, idx) => slide.classList.toggle('is-active', idx === current));
-      dots.forEach((dot, idx) => dot.classList.toggle('is-active', idx === current));
+      const t = ++moveToken;
+      setTransition(true);
+      index = ((i % total) + total) % total;
+      setTranslate(index);
+      updateActive();
+      if (index === 0 || index === total - 1) {
+        const target = index === 0 ? slides.length : 1;
+        setTimeout(() => {
+          if (t !== moveToken) return;
+          setTransition(false);
+          setTranslate(target);
+          index = target;
+          updateActive();
+          requestAnimationFrame(() => {
+            if (t === moveToken) setTransition(true);
+          });
+        }, DUR);
+      }
     };
-    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
-    const start = () => {
-      if (reducedMotion) return;
-      if (timer) stop();
-      timer = setInterval(() => goTo(current + 1), 5000);
-    };
-    const restart = () => { stop(); start(); };
 
-    const dots = slides.map((_, idx) => {
-      const dot = document.createElement('button');
-      dot.type = 'button';
-      dot.className = 'hero__dot' + (idx === 0 ? ' is-active' : '');
-      dot.setAttribute('aria-label', 'Go to slide ' + (idx + 1));
-      dot.addEventListener('click', () => { goTo(idx); restart(); });
-      if (dotsWrap) dotsWrap.appendChild(dot);
-      return dot;
+    const renderProgress = () => {
+      if (!playing || reducedMotion) return;
+      const frac = Math.min(1, (performance.now() - intervalStart) / INTERVAL);
+      const fill = dots[realIndex()]?.querySelector('.hero__dot-fill');
+      if (fill) fill.style.transform = `scaleX(${frac})`;
+    };
+
+    const tick = (now) => {
+      if (!playing) return;
+      renderProgress();
+      if (now - intervalStart >= INTERVAL) {
+        goTo(index + 1);
+        intervalStart = performance.now();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+
+    const startAuto = () => {
+      if (single || reducedMotion || userPaused || playing) return;
+      playing = true;
+      intervalStart = performance.now();
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(tick);
+    };
+
+    const stopAuto = () => {
+      playing = false;
+      cancelAnimationFrame(raf);
+      raf = null;
+      dots.forEach((d) => {
+        const f = d.querySelector('.hero__dot-fill');
+        if (f) f.style.transform = 'scaleX(0)';
+      });
+    };
+
+    const manual = (fn) => {
+      fn();
+      if (!userPaused && !reducedMotion && !single) {
+        stopAuto();
+        startAuto();
+      }
+    };
+
+    if (prev) prev.addEventListener('click', () => manual(() => goTo(index - 1)));
+    if (next) next.addEventListener('click', () => manual(() => goTo(index + 1)));
+
+    dots.forEach((d) => {
+      d.addEventListener('click', () => {
+        const i = Number(d.getAttribute('data-dot')) + 1;
+        manual(() => goTo(i));
+      });
     });
 
-    if (prev) prev.addEventListener('click', () => { goTo(current - 1); restart(); });
-    if (next) next.addEventListener('click', () => { goTo(current + 1); restart(); });
-    root.addEventListener('mouseenter', stop);
-    root.addEventListener('mouseleave', start);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
-    start();
+    if (playBtn) {
+      const icPause = $('.hero__play-ic--pause', playBtn);
+      const icPlay = $('.hero__play-ic--play', playBtn);
+      const syncPlayUi = () => {
+        playBtn.setAttribute('aria-pressed', String(userPaused));
+        playBtn.setAttribute('aria-label', userPaused ? (playBtn.dataset.playLabel || 'Play autoplay') : (playBtn.dataset.pauseLabel || 'Pause autoplay'));
+        if (icPause) icPause.hidden = userPaused;
+        if (icPlay) icPlay.hidden = !userPaused;
+      };
+      playBtn.addEventListener('click', () => {
+        userPaused = !userPaused;
+        if (userPaused) stopAuto();
+        else startAuto();
+        syncPlayUi();
+      });
+      syncPlayUi();
+    }
+
+    root.addEventListener('mouseenter', stopAuto);
+    root.addEventListener('mouseleave', startAuto);
+    root.addEventListener('focusin', stopAuto);
+    root.addEventListener('focusout', (e) => {
+      if (!e.relatedTarget || !root.contains(e.relatedTarget)) startAuto();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopAuto();
+      else startAuto();
+    });
+
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); manual(() => goTo(index - 1)); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); manual(() => goTo(index + 1)); }
+    });
+
+    let touchX = null;
+    root.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+    root.addEventListener('touchend', (e) => {
+      if (touchX === null) return;
+      const dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 44) manual(dx < 0 ? () => goTo(index + 1) : () => goTo(index - 1));
+      touchX = null;
+    }, { passive: true });
+
+    // Init
+    setTransition(false);
+    setTranslate(index);
+    updateActive();
+
+    if (single) {
+      stopAuto();
+      if (dotsWrap) dotsWrap.hidden = true;
+      if (prev) prev.hidden = true;
+      if (next) next.hidden = true;
+      if (playBtn) playBtn.hidden = true;
+    } else {
+      startAuto();
+    }
   }
 
   /* Galeri showcase — grid editorial (lih. landing.css), klik-foto → lightbox */

@@ -42,26 +42,39 @@
         </h1>
         <p class="hero__desc">{{ __('Official Rules of Survival licenses with instant delivery, one key per PC, and real support on Discord. Pick your duration and start playing.') }}</p>
         <div class="hero__cta">
-          <a href="#katalog" class="btn btn--amber">{{ __('View Packages') }} <x-icon name="arrow" size="16"/></a>
+          <a href="#katalog" class="btn btn--primary">{{ __('View Packages') }} <x-icon name="arrow" size="16"/></a>
         </div>
         <p class="hero__note"><x-icon name="check" size="16"/> {{ __('Unactivated keys have no expiry — safe to store.') }}</p>
       </div>
     </div>
-    <div class="hero-marquee" aria-hidden="true"><div class="hero-marquee__track"><span>Rules Of Survival</span><span aria-hidden="true">—</span><span>Rules Of Survival</span><span aria-hidden="true">—</span></div></div>
     @php
-        $heroSlides = [($featureGame && $featureGame->artworkUrl('banner')) ? $featureGame->artworkUrl('banner') : asset('images/hero/ros-hdqwalls.jpg'), asset('images/hero/ros-hdqwalls.jpg')];
+        $heroArt = asset('images/hero/ros-hdqwalls.jpg');
+        $heroSlides = [
+            ['src' => $heroArt, 'pos' => '50% 32%'],
+            ['src' => $heroArt, 'pos' => '82% 54%'],
+        ];
     @endphp
-    <div class="hero__media" data-hero-carousel role="region" aria-roledescription="carousel" aria-label="{{ __('Hero gallery') }}">
+    <div class="hero__media" data-hero-carousel role="region" aria-roledescription="carousel" aria-label="{{ __('Hero gallery') }}" data-autoplay-interval="6000">
       <div class="hero__carousel">
-        @foreach($heroSlides as $i => $src)
-        <div class="hero__slide {{ $i === 0 ? 'is-active' : '' }}" data-slide="{{ $i }}" role="group" aria-roledescription="slide" aria-label="{{ __('Image') }} {{ $i + 1 }} {{ __('of') }} {{ count($heroSlides) }}">
-          <img class="hero__media-img" src="{{ $src }}" alt="" loading="{{ $i === 0 ? 'eager' : 'lazy' }}" fetchpriority="{{ $i === 0 ? 'high' : 'auto' }}">
+        @foreach($heroSlides as $i => $slide)
+        <div class="hero__slide {{ $i === 0 ? 'is-active' : '' }}" data-slide="{{ $i }}" role="group" aria-roledescription="slide" aria-label="{{ __('View') }} {{ $i + 1 }} {{ __('of') }} {{ count($heroSlides) }}" @if($i !== 0) aria-hidden="true" inert @endif>
+          <img class="hero__media-img" src="{{ $slide['src'] }}" alt="" width="3840" height="2160" loading="{{ $i === 0 ? 'eager' : 'lazy' }}" fetchpriority="{{ $i === 0 ? 'high' : 'auto' }}" style="object-position:{{ $slide['pos'] }}">
         </div>
         @endforeach
       </div>
       <button type="button" class="hero__nav hero__nav--prev" data-carousel-prev aria-label="{{ __('Previous image') }}"><x-icon name="chevron" size="20"/></button>
       <button type="button" class="hero__nav hero__nav--next" data-carousel-next aria-label="{{ __('Next image') }}"><x-icon name="chevron" size="20"/></button>
-      <div class="hero__dots" data-carousel-dots></div>
+      <div class="hero__dots" data-carousel-dots>
+        @foreach($heroSlides as $i => $slide)
+        <button type="button" class="hero__dot {{ $i === 0 ? 'is-active' : '' }}" data-dot="{{ $i }}" aria-label="{{ __('Go to view') }} {{ $i + 1 }}">
+          <span class="hero__dot-fill"></span>
+        </button>
+        @endforeach
+      </div>
+      <button type="button" class="hero__play" data-carousel-play aria-label="{{ __('Pause autoplay') }}" data-pause-label="{{ __('Pause autoplay') }}" data-play-label="{{ __('Play autoplay') }}" aria-pressed="false">
+        <span class="hero__play-ic hero__play-ic--pause"><x-icon name="pause" size="18"/></span>
+        <span class="hero__play-ic hero__play-ic--play" hidden><x-icon name="play" size="18"/></span>
+      </button>
       <div class="hero__fog hero__fog--a"></div>
       <div class="hero__fog hero__fog--b"></div>
       <div class="hero__scrim"></div>
