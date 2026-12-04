@@ -84,7 +84,7 @@ class PurchaseService
             if ($locked->purpose === 'renewal') {
                 $license = $this->applyRenewal($locked, $actor, $ip, false);
             } else {
-                [$license] = app(LicenseService::class)->issue(['label' => $locked->product_name.' · '.$locked->number, 'member_name' => $locked->member_name, 'hours' => intdiv($locked->duration_seconds ?? $locked->days * 86400, 3600), 'minutes' => intdiv(($locked->duration_seconds ?? $locked->days * 86400) % 3600, 60), 'game_ids' => $locked->game_ids], $actor, $ip);
+                [$license] = app(LicenseService::class)->issue(['label' => $locked->product_name.' · '.$locked->number, 'member_name' => $locked->member_name, 'hours' => intdiv($locked->duration_seconds ?? $locked->days * 86400, 3600), 'minutes' => intdiv(($locked->duration_seconds ?? $locked->days * 86400) % 3600, 60), 'game_ids' => $locked->game_ids], $actor, $ip, null, 'paid', $locked->product_name);
             }
             $paidAt = isset($payment['gateway_paid_at']) ? CarbonImmutable::parse($payment['gateway_paid_at'])->utc() : (isset($payment['paid_at']) ? CarbonImmutable::createFromFormat('Y-m-d\TH:i', $payment['paid_at'], 'Asia/Jakarta')->utc() : now());
             FinancialTransaction::create(['reference' => $locked->number, 'order_id' => $locked->id, 'created_by' => $actor, 'direction' => 'income', 'source' => ! empty($payment['gateway_verified']) ? 'gateway' : 'manual', 'external_reference' => $reference, 'amount' => $locked->amount, 'fee' => (int) ($payment['fee'] ?? 0), 'description' => ($locked->purpose === 'renewal' ? 'Perpanjangan ' : 'Pembelian ').$locked->product_name, 'paid_at' => $paidAt]);
@@ -132,6 +132,33 @@ class PurchaseService
         }, 3);
     }
 
+
+    public function expireUnpaid(PurchaseOrder $order): bool
+    {
+        return DB::transaction(function () use ($order): bool {
+            $locked = PurchaseOrder::whereKey($order->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending' || $locked->created_at->gt(now()->subHours(24))) {
+                return false;
+            }
+            if (! $locked->canBeCancelled() || FinancialTransaction::where('order_id', $locked->id)->exists()) {
+                return false;
+            }
+            $locked->update([
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+                'cancelled_by' => null,
+                'cancellation_reason' => 'Automatically cancelled because the invoice expired after 24 hours.',
+            ]);
+            LicenseEvent::create([
+                'license_key_id' => $locked->owner_license_id,
+                'action' => 'order_expired',
+                'metadata' => ['order_number' => $locked->number, 'retention_hours' => 24, 'gateway_mode' => $locked->gateway_mode],
+            ]);
+
+            return true;
+        }, 3);
+    }
+
     public function cancel(PurchaseOrder $order, ?int $actor, ?string $ip, ?string $reason = null): void
     {
         DB::transaction(function () use ($order, $actor, $ip, $reason): void {
@@ -142,11 +169,11 @@ class PurchaseService
             if ($locked->status !== 'pending') {
                 throw ValidationException::withMessages(['order' => 'Pesanan lunas tidak dapat dibatalkan melalui menu ini.']);
             }
-            if (! $locked->canBeCancelled()) {
-                throw ValidationException::withMessages(['order' => 'Invoice gateway masih harus direkonsiliasi. Tunggu status pembayaran atau kedaluwarsa dari gateway.']);
+            if (! $locked->canBeCancelled() || FinancialTransaction::where('order_id', $locked->id)->exists()) {
+                throw ValidationException::withMessages(['order' => 'This order can no longer be cancelled because payment has already been recorded.']);
             }
             $locked->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => $actor, 'cancellation_reason' => $reason]);
-            LicenseEvent::create(['license_key_id' => $locked->owner_license_id, 'user_id' => $actor, 'action' => 'order_cancelled', 'ip_address' => $ip, 'metadata' => ['order_number' => $locked->number]]);
+            LicenseEvent::create(['license_key_id' => $locked->owner_license_id, 'user_id' => $actor, 'action' => 'order_cancelled', 'ip_address' => $ip, 'metadata' => ['order_number' => $locked->number, 'gateway_payment_id' => $locked->gateway_payment_id, 'gateway_mode' => $locked->gateway_mode]]);
         });
     }
 }
