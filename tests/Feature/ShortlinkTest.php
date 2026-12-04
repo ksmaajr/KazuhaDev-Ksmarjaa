@@ -48,20 +48,22 @@ class ShortlinkTest extends TestCase
         $this->start();
         $this->get($this->returnUrl('step-one'))->assertSessionHas('shortlink_status', 'saved');
         $ticket = ShortlinkDownloadTicket::sole();
-        $this->assertStringStartsWith('FREE-', $ticket->encrypted_ticket);
-        $this->assertDatabaseCount((new LicenseKey)->getTable(), 0);
+        $this->assertNull($ticket->encrypted_ticket);
+        $this->assertNotNull($ticket->license_key_id);
+        $this->assertDatabaseHas('license_keys', ['id' => $ticket->license_key_id, 'source' => 'free']);
+        $this->assertDatabaseCount((new LicenseKey)->getTable(), 1);
         $this->assertDatabaseCount('financial_transactions', 0);
         $this->postJson(route('api.validate'), [
-            'key' => $ticket->encrypted_ticket, 'game_code' => 'preview-game', 'hwid' => 'example-device',
+            'key' => 'FREE-NOT-A-LICENSE-KEY', 'game_code' => 'preview-game', 'hwid' => 'example-device',
         ])->assertUnprocessable()->assertJsonValidationErrors('key');
-        $this->get(route('shortlink.free'))->assertOk()->assertSee($ticket->encrypted_ticket)->assertSee('Download locked');
+        $this->get(route('shortlink.free'))->assertOk()->assertSee('Download locked')->assertSee('KF-')->assertDontSee('FREE-');
         $this->get($this->returnUrl('step-one'))->assertSessionHas('shortlink_status', 'saved');
         $this->post(route('shortlink.download'))->assertSessionHas('shortlink_status', 'download_locked');
 
         $this->start();
         $this->get($this->returnUrl('step-one'))->assertSessionHas('shortlink_status', 'verification_failed');
         $this->get($this->returnUrl('step-two'))->assertSessionHas('shortlink_status', 'saved');
-        $this->get(route('shortlink.free'))->assertOk()->assertSee($ticket->encrypted_ticket)->assertDontSee('Download locked');
+        $this->get(route('shortlink.free'))->assertOk()->assertDontSee('FREE-')->assertDontSee('Download locked');
         $this->post(route('shortlink.download'))->assertRedirect(self::DOWNLOAD);
         $this->assertDatabaseCount('shortlink_download_tickets', 1);
         $this->assertDatabaseHas('shortlink_activities', ['event' => 'download_clicked']);

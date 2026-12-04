@@ -6,6 +6,8 @@ use App\Models\ShortlinkActivity;
 use App\Models\ShortlinkCheckpoint;
 use App\Models\ShortlinkSession;
 use App\Models\ShortlinkSetting;
+use App\Models\Game;
+use App\Services\LicenseService;
 use App\Services\ShortlinkDiscordService;
 use App\Services\WorkinkService;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -58,17 +60,18 @@ class ShortlinkController extends Controller
         );
         $available = $origin !== null && ($active || $validPackages->isNotEmpty());
         $packages = $validPackages;
+        $packageGames = Game::whereIn('id', $packages->flatMap(fn ($package) => $package->game_ids ?? [])->unique()->values())->get()->keyBy('id');
         $request->attributes->set('shortlink_download_origin', $origin);
         $settingsDownloadUrl = $settings->download_url ?? '';
         $discordInviteUrl = $settings->discord_invite_url ?? '';
         $completed = $active ? $session->checkpoints()->whereNotNull('verified_at')->count() : 0;
-        $ticket = $active ? $session->ticket : null;
+        $ticket = $active ? $session->ticket()->with('licenseKey')->first() : null;
         $discordRequired = $active && ! $ticket && $this->needsDiscord($session, $completed);
         $request->attributes->set('shortlink_discord_required', $discordRequired);
         $ticketActive = $ticket && ! $ticket->revoked_at && $ticket->expires_at->isFuture();
 
         return response()->view('shortlink-free', compact(
-            'available', 'active', 'session', 'packages', 'configuration', 'completed', 'ticket', 'ticketActive', 'discordRequired', 'settingsDownloadUrl', 'discordInviteUrl'
+            'available', 'active', 'session', 'packages', 'packageGames', 'configuration', 'completed', 'ticket', 'ticketActive', 'discordRequired', 'settingsDownloadUrl', 'discordInviteUrl'
         ));
     }
 
@@ -110,6 +113,7 @@ class ShortlinkController extends Controller
                         'ticket_checkpoints' => $package->ticket_checkpoints,
                         'download_checkpoints' => $package->download_checkpoints,
                         'ticket_minutes' => $package->ticket_minutes,
+                        'game_ids' => array_values(array_map('intval', $package->game_ids ?? [Game::where('code', 'rules-of-survival')->value('id')])) ,
                         'default_name' => $package->default_name,
                         'download_url' => $settings->download_url,
                         'application_name' => $package->application_name,
@@ -352,17 +356,31 @@ class ShortlinkController extends Controller
 
     private function issueTicket(ShortlinkSession $session): void
     {
+        if ($session->ticket()->exists()) {
+            return;
+        }
         $config = $session->configuration;
-        $key = 'FREE-'.Str::random(32);
+        $games = array_values(array_filter(array_map('intval', $config['game_ids'] ?? [])));
+        if (! $games || Game::whereIn('id', $games)->count() !== count($games)) {
+            throw new \RuntimeException('Free Access package has no valid game configuration.');
+        }
+        [$license, $plain] = app(LicenseService::class)->issueFreeAccess([
+            'label' => $config['package_name'].' · Free Access',
+            'member_name' => $config['default_name'],
+            'duration_seconds' => (int) $config['ticket_minutes'] * 60,
+            'game_ids' => $games,
+        ], $config['package_name'], $session->id);
+        $marker = Str::random(48);
         $session->ticket()->create([
-            'ticket_digest' => hash('sha256', $key),
-            'encrypted_ticket' => $key,
-            'key_hint' => 'FREE-…'.substr($key, -6),
+            'ticket_digest' => hash('sha256', $marker),
+            'encrypted_ticket' => null,
+            'key_hint' => 'ACCESS-VERIFIED',
             'name' => $config['default_name'],
             'package_name' => $config['package_name'],
-            'expires_at' => now()->addMinutes($config['ticket_minutes']),
+            'license_key_id' => $license->id,
+            'expires_at' => $session->expires_at,
         ]);
-        $this->record($session, 'ticket_issued');
+        $this->record($session, 'license_issued');
     }
 
     private function total(ShortlinkSession $session): int

@@ -171,10 +171,10 @@ class DiscordInteractionController extends Controller
         $text = match ($command) {
             'join-status' => $join->status($user),
             'website' => route('home'),
-            'games' => route('shop'),
+            'games' => route('home'),
             'status' => DB::selectOne('select 1') !== null ? 'Portal KazuhaDev online · database reachable.' : 'Database status is unavailable.',
             'support' => 'Use Discord Support Center and keep your license key and credentials private.',
-            'help' => '/website · /shop · /packages · /games · /status · /support · /join · /join-status',
+            'help' => '/website · / · /packages · /games · /status · /support · /join · /join-status',
         };
 
         return $this->reply($text);

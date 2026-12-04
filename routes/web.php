@@ -45,10 +45,11 @@ Route::prefix('free-access')->name('shortlink.')->group(function (): void {
     Route::post('/download', [ShortlinkController::class, 'download'])->middleware('throttle:12,1,shortlink-download')->name('download');
 });
 Route::get('/', [StorefrontController::class, 'landing'])->name('home');
-Route::get('/shop', [StorefrontController::class, 'index'])->name('shop');
 Route::post('/checkout', [StorefrontController::class, 'checkout'])->middleware('throttle:10,1')->name('checkout.store');
 Route::get('/payment/success', [StorefrontController::class, 'paymentReturn'])->middleware('throttle:60,1')->name('payment.success');
 Route::get('/payment/cancel', [StorefrontController::class, 'paymentReturn'])->middleware('throttle:60,1')->name('payment.cancel');
+Route::get('/payments/paypal/return/{order:number}', [StorefrontController::class, 'paypalReturn'])->middleware('throttle:30,1')->name('payments.paypal.return');
+Route::get('/payments/paypal/cancel/{order:number}', [StorefrontController::class, 'paypalCancel'])->middleware('throttle:30,1')->name('payments.paypal.cancel');
 Route::get('/checkout/{order:number}', [StorefrontController::class, 'receipt'])->name('checkout.receipt');
 Route::get('/checkout/{order:number}/status', [StorefrontController::class, 'status'])->middleware('throttle:60,1')->name('checkout.status');
 Route::post('/checkout/{order:number}/payment', [StorefrontController::class, 'payment'])->middleware('throttle:10,1')->name('checkout.payment');
@@ -86,7 +87,10 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
     Route::post('/discord-settings/test', [DiscordSettingsController::class, 'test'])->middleware('throttle:4,1')->name('discord.settings.test');
     Route::post('/discord-settings/commands', [DiscordSettingsController::class, 'commands'])->middleware('throttle:4,1')->name('discord.settings.commands');
     Route::get('/payment-settings', [PaymentSettingsController::class, 'edit'])->name('payments.settings');
-    Route::put('/payment-settings', [PaymentSettingsController::class, 'update'])->name('payments.settings.update');
+    Route::put('/payment-settings', [PaymentSettingsController::class, 'update'])->defaults('gateway', 'sumopod')->name('payments.settings.update');
+    Route::get('/payment-settings/{gateway}', [PaymentSettingsController::class, 'configure'])->where('gateway', '[a-z0-9_-]+')->name('payments.gateway.configure');
+    Route::put('/payment-settings/{gateway}', [PaymentSettingsController::class, 'update'])->where('gateway', '[a-z0-9_-]+')->name('payments.gateway.update');
+    Route::post('/payment-settings/paypal/test', [PaymentSettingsController::class, 'testPaypal'])->middleware('throttle:6,1')->name('payments.paypal.test');
     Route::get('/finance', [FinanceController::class, 'index'])->name('finance.index');
     Route::get('/finance/export', [FinanceController::class, 'export'])->middleware('throttle:10,1')->name('finance.export');
     Route::post('/finance', [FinanceController::class, 'store'])->name('finance.store');

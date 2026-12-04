@@ -18,6 +18,7 @@ class ShortlinkPackageAdminController extends Controller
     {
         return view('shortlink-packages', [
             'packages' => ShortlinkPackage::orderBy('sort_order')->orderBy('id')->get(),
+            'games' => \App\Models\Game::orderBy('name')->get(),
         ]);
     }
 
@@ -96,6 +97,8 @@ class ShortlinkPackageAdminController extends Controller
             'ticket_duration.hours' => ['required', 'integer', 'between:0,168'],
             'ticket_duration.minutes' => ['required', 'integer', 'between:0,59'],
             'default_name' => ['required', 'string', 'max:100'],
+            'game_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'game_ids.*' => ['required', 'integer', 'distinct', 'exists:games,id'],
             'application_name' => ['nullable', 'string', 'max:100'],
             'application_version' => ['nullable', 'string', 'max:60'],
         ]);
