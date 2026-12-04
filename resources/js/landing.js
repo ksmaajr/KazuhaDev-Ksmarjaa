@@ -314,13 +314,11 @@ gsap.registerPlugin(ScrollTrigger);
         duration: 0.95,
         delay,
         ease: 'power3.out',
-        clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: el,
           start: 'top 90%',
-          end: 'bottom 35%',
-          // Muncul sekali lalu tetap terlihat (tidak memudar saat dilewati).
-          toggleActions: 'play none none none',
+          end: 'bottom 10%',
+          toggleActions: 'play reverse play reverse',
         },
       });
     });
@@ -471,11 +469,11 @@ gsap.registerPlugin(ScrollTrigger);
         duration: 0.95,
         ease: 'power3.out',
         stagger: 0.06,
-        clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: heading,
           start: 'top 88%',
-          toggleActions: 'play none none none',
+          end: 'bottom 12%',
+          toggleActions: 'play reverse play reverse',
         },
       });
     });
@@ -505,21 +503,47 @@ gsap.registerPlugin(ScrollTrigger);
       // (Tidak ada CSS global; aman bila JS gagal → konten tetap terlihat.)
       gsap.set(items, { autoAlpha: 0, y: 28 });
 
-      // Trigger per item → animasikan KE keadaan terlihat saat mendekati viewport.
+      // Trigger per item → animasikan saat masuk/keluar viewport (atas & bawah).
       ScrollTrigger.batch(items, {
-        start: 'top 83%',
-        onEnter: (els, triggers) => {
+        start: 'top 88%',
+        end: 'bottom 12%',
+        onEnter: (els) => {
           gsap.to(els, {
             autoAlpha: 1,
             y: 0,
-            duration: 1.0,
+            duration: 0.9,
             ease: 'power3.out',
-            stagger: 0.13,
-            clearProps: 'transform,opacity',
+            stagger: 0.1,
             overwrite: true,
           });
-          // Sekali jalan → jangan trigger ulang; elemen tetap terlihat & interaktif.
-          triggers.forEach((t) => t.kill());
+        },
+        onLeave: (els) => {
+          gsap.to(els, {
+            autoAlpha: 0,
+            y: -20,
+            duration: 0.45,
+            ease: 'power2.in',
+            overwrite: true,
+          });
+        },
+        onEnterBack: (els) => {
+          gsap.to(els, {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.9,
+            ease: 'power3.out',
+            stagger: 0.1,
+            overwrite: true,
+          });
+        },
+        onLeaveBack: (els) => {
+          gsap.to(els, {
+            autoAlpha: 0,
+            y: 28,
+            duration: 0.45,
+            ease: 'power2.in',
+            overwrite: true,
+          });
         },
       });
     });
