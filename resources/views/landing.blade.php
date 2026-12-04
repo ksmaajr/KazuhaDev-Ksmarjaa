@@ -45,10 +45,6 @@
         </div>
         <p class="hero__note"><x-icon name="check" size="16"/> {{ __('Your access period starts when you first activate your key.') }}</p>
       </div>
-      <button type="button" class="hero__rotate-toggle" data-hero-rotate-toggle aria-label="{{ __('Pause rotating phrases') }}" data-pause-label="{{ __('Pause rotating phrases') }}" data-play-label="{{ __('Play rotating phrases') }}" aria-pressed="false">
-        <span class="hero__rotate-toggle-ic hero__rotate-toggle-ic--pause"><x-icon name="pause" size="16"/></span>
-        <span class="hero__rotate-toggle-ic hero__rotate-toggle-ic--play" hidden><x-icon name="play" size="16"/></span>
-      </button>
     </div>
     @php
         $heroSlides = [
@@ -67,17 +63,16 @@
       </div>
       <button type="button" class="hero__nav hero__nav--prev" data-carousel-prev aria-label="{{ __('Previous image') }}"><x-icon name="chevron" size="20"/></button>
       <button type="button" class="hero__nav hero__nav--next" data-carousel-next aria-label="{{ __('Next image') }}"><x-icon name="chevron" size="20"/></button>
-      <div class="hero__dots" data-carousel-dots>
-        @foreach($heroSlides as $i => $slide)
-        <button type="button" class="hero__dot {{ $i === 0 ? 'is-active' : '' }}" data-dot="{{ $i }}" aria-label="{{ __('Go to view') }} {{ $i + 1 }}">
-          <span class="hero__dot-fill"></span>
-        </button>
-        @endforeach
+      <div class="hero__controls">
+        <div class="hero__dots" data-carousel-dots>
+          @foreach($heroSlides as $i => $slide)
+          <button type="button" class="hero__dot {{ $i === 0 ? 'is-active' : '' }}" data-dot="{{ $i }}" aria-label="{{ __('Go to view') }} {{ $i + 1 }}">
+            <span class="hero__dot-fill"></span>
+          </button>
+          @endforeach
+        </div>
+        <button type="button" class="hero__anim-toggle" data-hero-anim-toggle aria-pressed="false" data-pause-label="{{ __('Pause animations') }}" data-play-label="{{ __('Play animations') }}">{{ __('Pause animations') }}</button>
       </div>
-      <button type="button" class="hero__play" data-carousel-play aria-label="{{ __('Pause autoplay') }}" data-pause-label="{{ __('Pause autoplay') }}" data-play-label="{{ __('Play autoplay') }}" aria-pressed="false">
-        <span class="hero__play-ic hero__play-ic--pause"><x-icon name="pause" size="18"/></span>
-        <span class="hero__play-ic hero__play-ic--play" hidden><x-icon name="play" size="18"/></span>
-      </button>
       <div class="hero__scrim"></div>
     </div>
     <div class="hero-marquee" aria-hidden="true">

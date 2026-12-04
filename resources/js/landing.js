@@ -573,6 +573,42 @@ gsap.registerPlugin(ScrollTrigger);
     });
   }
 
+  /* State pause bersama untuk semua animasi hero (carousel bg + frasa berganti).
+     Satu kontrol manual mengubah manualPaused; tiap animasi mendaftarkan callback
+     dan tetap menghormati status manual saat hover/tab/viewport berganti. */
+  const heroPause = {
+    manual: false,
+    callbacks: [],
+    on(cb) { this.callbacks.push(cb); },
+    apply() { this.callbacks.forEach((cb) => cb()); },
+    set(paused) {
+      if (this.manual === paused) return;
+      this.manual = paused;
+      this.apply();
+    },
+  };
+
+  /* Kontrol teks tunggal "Jeda animasi / Pause animations" dekat indikator hero.
+     Menjeda & melanjutkan semua animasi hero (carousel bg + frasa berganti)
+     melalui heroPause. Status manual dihormati oleh masing-masing animasi. */
+  function initHeroAnimToggle() {
+    const btn = $('[data-hero-anim-toggle]');
+    if (!btn) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const update = () => {
+      const paused = heroPause.manual;
+      btn.setAttribute('aria-pressed', String(paused));
+      btn.textContent = paused ? (btn.dataset.playLabel || 'Play animations') : (btn.dataset.pauseLabel || 'Pause animations');
+    };
+
+    btn.addEventListener('click', () => heroPause.set(!heroPause.manual));
+    heroPause.on(update);
+
+    if (reduce) btn.hidden = true;
+    else update();
+  }
+
   /* Hero rotating phrase (baris kedua judul): setiap frasa tampil 3 detik,
      lalu naik singkat + fade 300ms; timer independen dari carousel bg.
      Pause otomatis saat hero keluar viewport / tab tidak aktif, + kontrol manual. */
@@ -582,7 +618,6 @@ gsap.registerPlugin(ScrollTrigger);
     const items = $$('.hero__rotate-item', root);
     if (items.length < 2) return;
     const hero = $('.hero');
-    const toggle = $('[data-hero-rotate-toggle]');
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const HOLD = 3;
     const DUR = 0.3;
@@ -590,7 +625,6 @@ gsap.registerPlugin(ScrollTrigger);
     // Reduced motion: satu frasa statis (yang lain disembunyikan CSS), tanpa animasi.
     if (reduce) {
       gsap.set(items[0], { opacity: 1, y: 0 });
-      if (toggle) toggle.hidden = true;
       return;
     }
 
@@ -617,30 +651,15 @@ gsap.registerPlugin(ScrollTrigger);
       }, HOLD * 1000);
     };
 
-    let userPaused = false;
     let heroVisible = true;
     let tabVisible = !document.hidden;
 
-    const setPlaying = (playing) => {
-      if (playing) schedule(); else clearTimeout(timer);
-      if (toggle) {
-        toggle.setAttribute('aria-pressed', String(playing));
-        toggle.setAttribute('aria-label', playing ? toggle.dataset.pauseLabel : toggle.dataset.playLabel);
-        const pauseIc = toggle.querySelector('.hero__rotate-toggle-ic--pause');
-        const playIc = toggle.querySelector('.hero__rotate-toggle-ic--play');
-        if (pauseIc) pauseIc.hidden = !playing;
-        if (playIc) playIc.hidden = playing;
-      }
+    const sync = () => {
+      if (heroPause.manual || !heroVisible || !tabVisible) clearTimeout(timer);
+      else schedule();
     };
 
-    const sync = () => setPlaying(!userPaused && heroVisible && tabVisible);
-
-    if (toggle) {
-      toggle.addEventListener('click', () => {
-        userPaused = !userPaused;
-        sync();
-      });
-    }
+    heroPause.on(sync);
 
     if (hero && 'IntersectionObserver' in window) {
       const io = new IntersectionObserver((entries) => {
@@ -670,7 +689,6 @@ gsap.registerPlugin(ScrollTrigger);
     const next = $('[data-carousel-next]', root);
     const dots = $$('[data-dot]', root);
     const dotsWrap = $('[data-carousel-dots]', root);
-    const playBtn = $('[data-carousel-play]', root);
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const single = slides.length < 2;
@@ -695,7 +713,6 @@ gsap.registerPlugin(ScrollTrigger);
     let moveToken = 0;
 
     let playing = false;
-    let userPaused = false;
     let raf = null;
     let intervalStart = 0;
 
@@ -760,7 +777,7 @@ gsap.registerPlugin(ScrollTrigger);
     };
 
     const startAuto = () => {
-      if (single || reducedMotion || userPaused || playing) return;
+      if (single || reducedMotion || heroPause.manual || playing) return;
       playing = true;
       intervalStart = performance.now();
       cancelAnimationFrame(raf);
@@ -779,7 +796,7 @@ gsap.registerPlugin(ScrollTrigger);
 
     const manual = (fn) => {
       fn();
-      if (!userPaused && !reducedMotion && !single) {
+      if (!heroPause.manual && !reducedMotion && !single) {
         stopAuto();
         startAuto();
       }
@@ -795,23 +812,10 @@ gsap.registerPlugin(ScrollTrigger);
       });
     });
 
-    if (playBtn) {
-      const icPause = $('.hero__play-ic--pause', playBtn);
-      const icPlay = $('.hero__play-ic--play', playBtn);
-      const syncPlayUi = () => {
-        playBtn.setAttribute('aria-pressed', String(userPaused));
-        playBtn.setAttribute('aria-label', userPaused ? (playBtn.dataset.playLabel || 'Play autoplay') : (playBtn.dataset.pauseLabel || 'Pause autoplay'));
-        if (icPause) icPause.hidden = userPaused;
-        if (icPlay) icPlay.hidden = !userPaused;
-      };
-      playBtn.addEventListener('click', () => {
-        userPaused = !userPaused;
-        if (userPaused) stopAuto();
-        else startAuto();
-        syncPlayUi();
-      });
-      syncPlayUi();
-    }
+    heroPause.on(() => {
+      if (heroPause.manual) stopAuto();
+      else startAuto();
+    });
 
     root.addEventListener('mouseenter', stopAuto);
     root.addEventListener('mouseleave', startAuto);
@@ -848,7 +852,6 @@ gsap.registerPlugin(ScrollTrigger);
       if (dotsWrap) dotsWrap.hidden = true;
       if (prev) prev.hidden = true;
       if (next) next.hidden = true;
-      if (playBtn) playBtn.hidden = true;
     } else {
       startAuto();
     }
@@ -957,6 +960,7 @@ gsap.registerPlugin(ScrollTrigger);
     safe(initRevealGroup);
     safe(initStepsConnect);
     safe(initKineticTypography);
+    safe(initHeroAnimToggle);
     safe(initHeroRotate);
     safe(initHeroCarousel);
     safe(initLightbox);
