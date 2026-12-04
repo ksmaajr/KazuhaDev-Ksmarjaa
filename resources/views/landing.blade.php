@@ -34,16 +34,12 @@
   <section class="hero" id="beranda" aria-labelledby="hero-title">
     <div class="container hero__inner">
       <div class="hero__content">
-        <span class="hero__eyebrow"><x-icon name="gamepad" size="12"/> {{ __('Rules of Survival Cheats') }}</span>
+        <span class="hero__eyebrow"><x-icon name="gamepad" size="12"/> {{ __('Game Access') }}</span>
         <h1 class="hero__title" id="hero-title" data-hero-title>
-          <span class="hero__line">{{ __('Enter the battlefield.') }}</span>
-          <span class="hero__rotate" data-hero-rotate>
-            <span class="hero__rotate-item is-active">{{ __('Take over.') }}</span>
-            <span class="hero__rotate-item">{{ __('Sweep the lobby.') }}</span>
-            <span class="hero__rotate-item">{{ __('Leave your mark.') }}</span>
-          </span>
+          <span class="hero__line">{{ __('KazuhaDev access') }}</span>
+          <span class="hero__line">{{ __('for Rules of Survival.') }}</span>
         </h1>
-        <p class="hero__desc">{{ __('Rules of Survival cheats by KazuhaDev. Choose your access duration—your license starts at first activation.') }}</p>
+        <p class="hero__desc">{{ __('Choose the duration that suits you. One key per device, with your access period starting at first activation.') }}</p>
         <div class="hero__cta">
           <a href="#katalog" class="btn btn--primary">{{ __('View packages') }} <x-icon name="arrow" size="16"/></a>
           <a href="{{ route('shortlink.free') }}" class="btn btn--ghost" data-free-access><x-icon name="sparkles" size="16"/> {{ __('Try for free') }}</a>
@@ -68,16 +64,17 @@
       </div>
       <button type="button" class="hero__nav hero__nav--prev" data-carousel-prev aria-label="{{ __('Previous image') }}"><x-icon name="chevron" size="20"/></button>
       <button type="button" class="hero__nav hero__nav--next" data-carousel-next aria-label="{{ __('Next image') }}"><x-icon name="chevron" size="20"/></button>
-      <div class="hero__controls">
-        <div class="hero__dots" data-carousel-dots>
-          @foreach($heroSlides as $i => $slide)
-          <button type="button" class="hero__dot {{ $i === 0 ? 'is-active' : '' }}" data-dot="{{ $i }}" aria-label="{{ __('Go to view') }} {{ $i + 1 }}">
-            <span class="hero__dot-fill"></span>
-          </button>
-          @endforeach
-        </div>
-        <button type="button" class="hero__anim-toggle" data-hero-anim-toggle aria-pressed="false" data-pause-label="{{ __('Pause animations') }}" data-play-label="{{ __('Play animations') }}">{{ __('Pause animations') }}</button>
+      <div class="hero__dots" data-carousel-dots>
+        @foreach($heroSlides as $i => $slide)
+        <button type="button" class="hero__dot {{ $i === 0 ? 'is-active' : '' }}" data-dot="{{ $i }}" aria-label="{{ __('Go to view') }} {{ $i + 1 }}">
+          <span class="hero__dot-fill"></span>
+        </button>
+        @endforeach
       </div>
+      <button type="button" class="hero__play" data-carousel-play aria-label="{{ __('Pause autoplay') }}" data-pause-label="{{ __('Pause autoplay') }}" data-play-label="{{ __('Play autoplay') }}" aria-pressed="false">
+        <span class="hero__play-ic hero__play-ic--pause"><x-icon name="pause" size="18"/></span>
+        <span class="hero__play-ic hero__play-ic--play" hidden><x-icon name="play" size="18"/></span>
+      </button>
       <div class="hero__scrim"></div>
     </div>
     <div class="hero-marquee" aria-hidden="true">

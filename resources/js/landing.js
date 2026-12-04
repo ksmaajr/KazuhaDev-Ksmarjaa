@@ -573,122 +573,19 @@ gsap.registerPlugin(ScrollTrigger);
     });
   }
 
-  /* State pause bersama untuk semua animasi hero (carousel bg + frasa berganti).
-     Satu kontrol manual mengubah manualPaused; tiap animasi mendaftarkan callback
-     dan tetap menghormati status manual saat hover/tab/viewport berganti. */
-  const heroPause = {
-    manual: false,
-    callbacks: [],
-    on(cb) { this.callbacks.push(cb); },
-    apply() { this.callbacks.forEach((cb) => cb()); },
-    set(paused) {
-      if (this.manual === paused) return;
-      this.manual = paused;
-      this.apply();
-    },
-  };
-
-  /* Kontrol teks tunggal "Jeda animasi / Pause animations" dekat indikator hero.
-     Menjeda & melanjutkan semua animasi hero (carousel bg + frasa berganti)
-     melalui heroPause. Status manual dihormati oleh masing-masing animasi. */
-  function initHeroAnimToggle() {
-    const btn = $('[data-hero-anim-toggle]');
-    if (!btn) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const update = () => {
-      const paused = heroPause.manual;
-      btn.setAttribute('aria-pressed', String(paused));
-      btn.textContent = paused ? (btn.dataset.playLabel || 'Play animations') : (btn.dataset.pauseLabel || 'Pause animations');
-    };
-
-    btn.addEventListener('click', () => heroPause.set(!heroPause.manual));
-    heroPause.on(update);
-
-    if (reduce) btn.hidden = true;
-    else update();
-  }
-
-  /* Hero rotating phrase (baris kedua judul): setiap frasa tampil 3 detik,
-     lalu naik singkat + fade 300ms; timer independen dari carousel bg.
-     Pause otomatis saat hero keluar viewport / tab tidak aktif, + kontrol manual. */
-  function initHeroRotate() {
-    const root = $('[data-hero-rotate]');
-    if (!root) return;
-    const items = $$('.hero__rotate-item', root);
-    if (items.length < 2) return;
-    const hero = $('.hero');
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const HOLD = 3;
-    const DUR = 0.3;
-
-    // Reduced motion: satu frasa statis (yang lain disembunyikan CSS), tanpa animasi.
-    if (reduce) {
-      gsap.set(items[0], { opacity: 1, y: 0 });
-      return;
-    }
-
-    gsap.set(items[0], { opacity: 1, y: 0 });
-    gsap.set(items.slice(1), { opacity: 0, y: 16 });
-
-    // Scheduler deterministik (satu timer). Frasa pertama langsung tampil; tiap item
-    // menahan HOLD lalu crossfade (naik singkat + fade) DUR ke item berikutnya.
-    // Tidak ada jeda kosong karena pergantian hanya dipicu timer, bukan loop timeline.
-    let idx = 0;
-    let timer = null;
-
-    const switchTo = (next) => {
-      gsap.to(items[idx], { y: -16, opacity: 0, duration: DUR, ease: 'power2.out' });
-      gsap.fromTo(items[next], { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: DUR, ease: 'power2.out' });
-      idx = next;
-    };
-
-    const schedule = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        switchTo((idx + 1) % items.length);
-        schedule();
-      }, HOLD * 1000);
-    };
-
-    let heroVisible = true;
-    let tabVisible = !document.hidden;
-
-    const sync = () => {
-      if (heroPause.manual || !heroVisible || !tabVisible) clearTimeout(timer);
-      else schedule();
-    };
-
-    heroPause.on(sync);
-
-    if (hero && 'IntersectionObserver' in window) {
-      const io = new IntersectionObserver((entries) => {
-        heroVisible = entries[0].isIntersecting;
-        sync();
-      }, { threshold: 0.05 });
-      io.observe(hero);
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      tabVisible = !document.hidden;
-      sync();
-    });
-
-    sync();
-  }
-
   /* Hero background carousel (crossfade slides) */
   function initHeroCarousel() {
     const root = $('[data-hero-carousel]');
     if (!root) return;
     const track = $('.hero__carousel', root);
-    const slides = $$('[data-slide]', root);
+    const slides = $('[data-slide]', root);
     if (!track || slides.length === 0) return;
 
     const prev = $('[data-carousel-prev]', root);
     const next = $('[data-carousel-next]', root);
-    const dots = $$('[data-dot]', root);
+    const dots = $('[data-dot]', root);
     const dotsWrap = $('[data-carousel-dots]', root);
+    const playBtn = $('[data-carousel-play]', root);
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const single = slides.length < 2;
@@ -713,6 +610,7 @@ gsap.registerPlugin(ScrollTrigger);
     let moveToken = 0;
 
     let playing = false;
+    let userPaused = false;
     let raf = null;
     let intervalStart = 0;
 
@@ -777,7 +675,7 @@ gsap.registerPlugin(ScrollTrigger);
     };
 
     const startAuto = () => {
-      if (single || reducedMotion || heroPause.manual || playing) return;
+      if (single || reducedMotion || userPaused || playing) return;
       playing = true;
       intervalStart = performance.now();
       cancelAnimationFrame(raf);
@@ -796,7 +694,7 @@ gsap.registerPlugin(ScrollTrigger);
 
     const manual = (fn) => {
       fn();
-      if (!heroPause.manual && !reducedMotion && !single) {
+      if (!userPaused && !reducedMotion && !single) {
         stopAuto();
         startAuto();
       }
@@ -812,10 +710,23 @@ gsap.registerPlugin(ScrollTrigger);
       });
     });
 
-    heroPause.on(() => {
-      if (heroPause.manual) stopAuto();
-      else startAuto();
-    });
+    if (playBtn) {
+      const icPause = $('.hero__play-ic--pause', playBtn);
+      const icPlay = $('.hero__play-ic--play', playBtn);
+      const syncPlayUi = () => {
+        playBtn.setAttribute('aria-pressed', String(userPaused));
+        playBtn.setAttribute('aria-label', userPaused ? (playBtn.dataset.playLabel || 'Play autoplay') : (playBtn.dataset.pauseLabel || 'Pause autoplay'));
+        if (icPause) icPause.hidden = userPaused;
+        if (icPlay) icPlay.hidden = !userPaused;
+      };
+      playBtn.addEventListener('click', () => {
+        userPaused = !userPaused;
+        if (userPaused) stopAuto();
+        else startAuto();
+        syncPlayUi();
+      });
+      syncPlayUi();
+    }
 
     root.addEventListener('mouseenter', stopAuto);
     root.addEventListener('mouseleave', startAuto);
@@ -852,6 +763,7 @@ gsap.registerPlugin(ScrollTrigger);
       if (dotsWrap) dotsWrap.hidden = true;
       if (prev) prev.hidden = true;
       if (next) next.hidden = true;
+      if (playBtn) playBtn.hidden = true;
     } else {
       startAuto();
     }
@@ -960,8 +872,6 @@ gsap.registerPlugin(ScrollTrigger);
     safe(initRevealGroup);
     safe(initStepsConnect);
     safe(initKineticTypography);
-    safe(initHeroAnimToggle);
-    safe(initHeroRotate);
     safe(initHeroCarousel);
     safe(initLightbox);
     if (document.readyState === 'complete') {
