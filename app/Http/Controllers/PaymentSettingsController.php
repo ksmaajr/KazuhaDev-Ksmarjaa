@@ -6,6 +6,8 @@ use App\Models\LicenseEvent;
 use App\Models\PaymentGateway;
 use App\Models\Setting;
 use App\Support\PaymentSettings;
+use App\Support\PaypalSettings;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +19,41 @@ class PaymentSettingsController extends Controller
     {
         $gateways = PaymentGateway::query()->orderBy('priority')->orderBy('name')->get();
 
-        return view('payment-settings', ['gateways' => $gateways]);
+        return view('payment-settings', [
+            'gateways' => $gateways,
+            'sumopodMode' => PaymentSettings::mode(),
+            'paypalMode' => PaypalSettings::mode(),
+        ]);
+    }
+
+    public function updateMode(Request $request): RedirectResponse
+    {
+        $mode = $request->validate(['mode' => ['required', 'in:sandbox,production']])['mode'];
+
+        DB::transaction(function () use ($mode, $request): void {
+            $issues = [];
+            if (PaypalSettings::mode() !== $mode && PaypalSettings::enabled() && ($issue = PaypalSettings::unavailableReason($mode)) !== null) {
+                $issues[] = $issue;
+            }
+            if (PaymentSettings::mode() !== $mode && PaymentGateway::where('provider', 'sumopod')->where('enabled', true)->exists()
+                && ($issue = PaymentSettings::unavailableReason($mode)) !== null) {
+                $issues[] = 'SumoPod: '.$issue;
+            }
+            if ($issues !== []) {
+                throw ValidationException::withMessages(['mode' => $issues]);
+            }
+
+            Setting::updateOrCreate(['name' => 'payment_mode'], ['value' => $mode]);
+            Setting::updateOrCreate(['name' => 'paypal_mode'], ['value' => $mode]);
+            LicenseEvent::create([
+                'user_id' => $request->user()->id,
+                'action' => 'payment_mode_updated',
+                'ip_address' => $request->ip(),
+                'metadata' => ['mode' => $mode],
+            ]);
+        });
+
+        return redirect()->route('payments.settings')->with('success', 'Payment environment updated.');
     }
 
     public function configure(string $gateway): View
@@ -36,7 +72,6 @@ class PaymentSettingsController extends Controller
 
             return view('payment-gateway-paypal', [
                 'gateway' => $provider,
-                'mode' => \App\Support\PaypalSettings::mode(),
                 'configured' => $configured,
                 'currencies' => \App\Support\PaypalSettings::CURRENCIES,
                 'paypalCurrency' => \App\Support\PaypalSettings::currency(),
@@ -54,7 +89,6 @@ class PaymentSettingsController extends Controller
 
         return view('payment-gateway-configure', [
             'gateway' => $provider,
-            'mode' => PaymentSettings::mode(),
             'enabled' => $provider->enabled,
             'configured' => $configured,
             'gatewayIssue' => PaymentSettings::unavailableReason(),
@@ -68,7 +102,6 @@ class PaymentSettingsController extends Controller
 
         if ($gateway === 'paypal') {
             $data = $request->validate([
-                'mode' => ['required', 'in:sandbox,production'],
                 'enabled' => ['nullable', 'boolean'],
                 'currency' => ['required', 'in:'.implode(',', \App\Support\PaypalSettings::CURRENCIES)],
                 'idr_per_unit' => ['required', 'numeric', 'gt:0', 'max:1000000000'],
@@ -90,7 +123,6 @@ class PaymentSettingsController extends Controller
                         }
                     }
                 }
-                Setting::updateOrCreate(['name' => 'paypal_mode'], ['value' => $data['mode']]);
                 Setting::updateOrCreate(['name' => 'paypal_currency'], ['value' => $data['currency']]);
                 Setting::updateOrCreate(['name' => 'paypal_idr_per_unit'], ['value' => (string) $data['idr_per_unit']]);
                 $provider->update([
@@ -100,7 +132,7 @@ class PaymentSettingsController extends Controller
                     'payment_methods' => ['PayPal'],
                 ]);
                 if (! empty($data['enabled'])) {
-                    $issue = \App\Support\PaypalSettings::unavailableReason($data['mode']);
+                    $issue = \App\Support\PaypalSettings::unavailableReason();
                     if ($issue !== null) {
                         throw \Illuminate\Validation\ValidationException::withMessages(['enabled' => $issue]);
                     }
@@ -109,7 +141,7 @@ class PaymentSettingsController extends Controller
                     'user_id' => $request->user()->id,
                     'action' => 'payment_gateway_updated',
                     'ip_address' => $request->ip(),
-                    'metadata' => ['provider' => 'paypal', 'enabled' => ! empty($data['enabled']), 'mode' => $data['mode'], 'currency' => $data['currency']],
+                    'metadata' => ['provider' => 'paypal', 'enabled' => ! empty($data['enabled']), 'mode' => PaypalSettings::mode(), 'currency' => $data['currency']],
                 ]);
             });
 
@@ -122,7 +154,6 @@ class PaymentSettingsController extends Controller
 
         abort_unless($provider->provider === 'sumopod', 404);
         $rules = [
-            'mode' => ['required', 'in:sandbox,production'],
             'enabled' => ['nullable', 'boolean'],
             'regions' => ['required', 'array', 'min:1'],
             'regions.*' => ['required', 'string', 'in:ID'],
@@ -147,12 +178,11 @@ class PaymentSettingsController extends Controller
                 'regions' => array_values(array_unique(array_map('strtoupper', $data['regions']))),
             ]);
             Setting::updateOrCreate(['name' => 'payment_enabled'], ['value' => ! empty($data['enabled']) ? '1' : '0']);
-            Setting::updateOrCreate(['name' => 'payment_mode'], ['value' => $data['mode']]);
             LicenseEvent::create([
                 'user_id' => $request->user()->id,
                 'action' => 'payment_gateway_updated',
                 'ip_address' => $request->ip(),
-                'metadata' => ['provider' => $provider->provider, 'enabled' => ! empty($data['enabled']), 'regions' => $provider->fresh()->regions, 'mode' => $data['mode']],
+                'metadata' => ['provider' => $provider->provider, 'enabled' => ! empty($data['enabled']), 'regions' => $provider->fresh()->regions, 'mode' => PaymentSettings::mode()],
             ]);
         });
 

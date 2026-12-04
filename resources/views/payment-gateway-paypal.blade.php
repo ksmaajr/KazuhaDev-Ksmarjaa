@@ -4,7 +4,6 @@
 <form method="post" action="{{ route('payments.gateway.update', ['gateway'=>'paypal']) }}" class="payment-settings-form">@csrf @method('PUT')
 <section class="panel settings-payment"><div class="panel-heading"><div><h2>General configuration</h2><p>Aktifkan PayPal setelah kredensial, webhook, kurs, dan test koneksi berhasil.</p></div><x-icon name="settings"/></div><div class="form-content">
 <label class="switch-field"><input type="checkbox" name="enabled" value="1" @checked($gateway->enabled)><span>Enable PayPal</span></label>
-<label for="paypal-mode">Environment</label><select id="paypal-mode" name="mode"><option value="sandbox" @selected($mode==='sandbox')>Sandbox / Test</option><option value="production" @selected($mode==='production')>Live / Production</option></select>
 <label for="paypal-currency">Checkout currency</label><select id="paypal-currency" name="currency">@foreach($currencies as $currency)<option value="{{ $currency }}" @selected($currency===$paypalCurrency)>{{ $currency }}</option>@endforeach</select>
 <label for="paypal-rate">Exchange rate (IDR per 1 {{ $paypalCurrency }})</label><input id="paypal-rate" type="number" name="idr_per_unit" min="1" max="1000000000" step="0.01" value="{{ $idrPerUnit ?: '' }}" placeholder="Example: 16000" required><p class="field-help">Contoh: 1 USD = Rp16.000. Harga invoice tetap tersimpan dalam IDR; nilai PayPal dihitung dari kurs ini dan disimpan sebagai snapshot di pesanan. Atur kurs secara manual dan perbarui bila diperlukan.</p>
 </div></section>
@@ -13,4 +12,11 @@
 <label>Webhook URL</label><div class="endpoint-compact"><code>{{ route('payments.paypal.webhook',['mode'=>$environment]) }}</code><button type="button" class="icon-btn" data-copy="{{ route('payments.paypal.webhook',['mode'=>$environment]) }}" aria-label="Copy PayPal webhook URL"><x-icon name="copy" size="16"/></button></div><p class="field-help">Tambahkan URL ini pada REST app PayPal dan subscribe event CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.PENDING, dan PAYMENT.CAPTURE.COMPLETED. Simpan Webhook ID yang diberikan PayPal di atas.</p>
 </div></section>@endforeach</div>
 <div class="settings-save"><span class="muted">Secret kosong mempertahankan kredensial tersimpan.</span><button class="btn primary" type="submit">Save PayPal configuration <x-icon name="check" size="17"/></button></div>
-</form><form method="post" action="{{ route('payments.paypal.test') }}" class="settings-save">@csrf<input type="hidden" name="mode" value="{{ $mode }}"><span class="muted">Test connection wajib berhasil setelah kredensial terakhir diubah, sebelum PayPal dapat diaktifkan.</span><button class="btn secondary" type="submit">Test selected environment connection</button></form></x-layout>
+</form>
+<form method="post" action="{{ route('payments.paypal.test') }}" class="settings-save">
+    @csrf
+    <span class="muted">Uji kredensial yang sudah disimpan sebelum mengaktifkan mode terkait.</span>
+    <button class="btn secondary" type="submit" name="mode" value="sandbox">Test Sandbox connection</button>
+    <button class="btn secondary" type="submit" name="mode" value="production">Test Live connection</button>
+</form>
+</x-layout>

@@ -88,6 +88,7 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
     Route::post('/discord-settings/commands', [DiscordSettingsController::class, 'commands'])->middleware('throttle:4,1')->name('discord.settings.commands');
     Route::get('/payment-settings', [PaymentSettingsController::class, 'edit'])->name('payments.settings');
     Route::put('/payment-settings', [PaymentSettingsController::class, 'update'])->defaults('gateway', 'sumopod')->name('payments.settings.update');
+    Route::put('/payment-settings/environment', [PaymentSettingsController::class, 'updateMode'])->name('payments.settings.mode');
     Route::get('/payment-settings/{gateway}', [PaymentSettingsController::class, 'configure'])->where('gateway', '[a-z0-9_-]+')->name('payments.gateway.configure');
     Route::put('/payment-settings/{gateway}', [PaymentSettingsController::class, 'update'])->where('gateway', '[a-z0-9_-]+')->name('payments.gateway.update');
     Route::post('/payment-settings/paypal/test', [PaymentSettingsController::class, 'testPaypal'])->middleware('throttle:6,1')->name('payments.paypal.test');
