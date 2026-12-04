@@ -32,7 +32,7 @@
         {{ $slot }}
         <footer class="footer">
             <span>© {{ now()->year }} KazuhaDev.</span>
-            <a href="{{ route('shop') }}"><x-shortlink-text en="License catalog" id="Katalog lisensi"/></a>
+            <a href="{{ route('home') }}"><x-shortlink-text en="License catalog" id="Katalog lisensi"/></a>
         </footer>
     </main>
     <x-feedback/>

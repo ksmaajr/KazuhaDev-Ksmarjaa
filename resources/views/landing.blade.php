@@ -102,6 +102,7 @@
         @forelse($products as $product)
           @php
               $coverGame = $games->get($product->game_ids[0] ?? 0);
+              $pendingInvoice = ($pendingInvoices ?? collect())->firstWhere('license_product_id', $product->id);
               $tier = match(true){ str_contains($product->name,'Starter') => ['starter', __('Starter')], str_contains($product->name,'Standar') || str_contains($product->name,'Standard') => ['standard', __('Standard')], default => ['premium', __('Premium')] };
           @endphp
           <article class="pkg pkg--{{ $tier[0] }}" data-reveal-item data-games="{{ implode(' ', array_map('intval', (array) $product->game_ids)) }}" data-haystack="{{ mb_strtolower($product->name.' '.$product->description) }}">
@@ -130,7 +131,12 @@
                 </div>
                 <span class="pkg__activation"><x-icon name="clock" size="13"/> {{ __('From first activation') }}</span>
               </div>
-              <button type="button" class="btn btn--primary btn--block" data-open-dialog="checkout-product-{{ $product->id }}">{{ __('Choose Package') }} <x-icon name="arrow" size="16"/></button>
+              @if($pendingInvoice)
+                <a class="btn btn--primary btn--block" href="{{ route('checkout.receipt', ['order' => $pendingInvoice->number]) }}"><x-icon name="receipt" size="16"/> {{ app()->getLocale() === 'id' ? 'Lanjutkan Invoice' : 'Continue Invoice' }} <x-icon name="arrow" size="16"/></a>
+                <span class="pkg__activation"><x-icon name="clock" size="13"/> {{ app()->getLocale() === 'id' ? 'Pesanan belum selesai · ' : 'Order still pending · ' }}{{ $pendingInvoice->number }}</span>
+              @else
+                <button type="button" class="btn btn--primary btn--block" data-open-dialog="checkout-product-{{ $product->id }}">{{ __('Choose Package') }} <x-icon name="arrow" size="16"/></button>
+              @endif
             </div>
           </article>
         @empty
@@ -146,7 +152,9 @@
       @forelse($products as $product)
         @php
             $isErrorTarget = (string) old('product_id') === (string) $product->id;
+            $pendingInvoice = ($pendingInvoices ?? collect())->firstWhere('license_product_id', $product->id);
         @endphp
+        @if(!$pendingInvoice)
         <dialog id="checkout-product-{{ $product->id }}" class="modal">
           <form method="post" action="{{ route('checkout.store') }}">
             @csrf
@@ -182,6 +190,7 @@
             </div>
           </form>
         </dialog>
+        @endif
       @empty
       @endforelse
     </div>

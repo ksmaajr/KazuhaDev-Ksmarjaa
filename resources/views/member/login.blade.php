@@ -33,7 +33,7 @@
             </form>
 
             <div class="auth-alt">
-                <p>{{ __('Belum memiliki license key?') }} <a href="{{ route('shop') }}">{{ __('Lihat paket lisensi') }}</a></p>
+                <p>{{ __('Belum memiliki license key?') }} <a href="{{ route('home') }}">{{ __('Lihat paket lisensi') }}</a></p>
                 <p><a href="{{ route('home') }}">{{ __('Kembali ke toko') }}</a></p>
             </div>
         </div>

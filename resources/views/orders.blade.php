@@ -12,13 +12,24 @@
             <td class="order-amount"><strong>Rp {{ number_format($order->amount,0,',','.') }}</strong></td>
             <td><div class="order-cell-stack"><span class="badge {{ $order->status==='paid'?'active':($order->status==='pending'?'unbound':'revoked') }}"><i aria-hidden="true"></i>{{ $order->gateway_mode==='sandbox' ? 'DEMO · '.$order->status : ['pending'=>'Menunggu pembayaran','paid'=>'Lunas','cancelled'=>'Dibatalkan'][$order->status] }}</span><span class="order-secondary">{{ ['qris'=>'QRIS','bank_transfer'=>'Transfer bank','e_wallet'=>'E-wallet','cash'=>'Tunai','manual'=>'Manual'][$order->payment_method] ?? $order->payment_method }}@if($order->payment_provider) · {{ $order->payment_provider }}@endif</span></div></td>
             <td class="order-action-column"><div class="order-actions">
-                @if($order->status==='pending' && !$order->gateway_status)
-                    <button type="button" class="btn primary compact" data-open-dialog="settle-{{ $order->id }}"><x-icon name="check" size="14"/> Verifikasi lunas</button>
-                    <div class="order-secondary-actions"><form class="inline-form" method="post" action="{{ route('orders.cancel',$order) }}" data-confirm-title="Batalkan pesanan?" data-confirm-action="Batalkan pesanan" data-confirm-tone="danger" data-confirm="Pesanan {{ $order->number }} dibatalkan tanpa menerbitkan key atau mencatat pemasukan.">@csrf<button class="btn secondary compact order-cancel"><x-icon name="ban" size="14"/> Batalkan</button></form>
-                    @if($order->canBeDeleted())<form class="inline-form" method="post" action="{{ route('orders.destroy',$order) }}" data-confirm-title="Hapus invoice ini?" data-confirm-action="Hapus invoice" data-confirm-tone="danger" data-confirm="Invoice {{ $order->number }} akan dihapus permanen. Invoice yang sedang diproses gateway tidak dapat dihapus.">@csrf @method('DELETE')<button class="btn secondary compact"><x-icon name="trash" size="14"/> Hapus</button></form>@endif
-                    </div>
-                @elseif($order->gateway_status && $order->status==='pending')
-                    <a class="btn secondary compact" href="{{ route('checkout.receipt',$order) }}">Lihat pembayaran <x-icon name="arrow" size="13"/></a>
+                @if($order->status==='pending')
+                    @if(!$order->gateway_status && !$order->gateway_payment_id)
+                        <button type="button" class="btn primary compact" data-open-dialog="settle-{{ $order->id }}"><x-icon name="check" size="14"/> Verifikasi lunas</button>
+                    @elseif($order->gateway_status)
+                        <a class="btn secondary compact" href="{{ route('checkout.receipt',$order) }}">Lihat pembayaran <x-icon name="arrow" size="13"/></a>
+                    @endif
+                    @if($order->canBeCancelled() || $order->canBeDeleted())
+                        <div class="order-secondary-actions">
+                            @if($order->canBeCancelled())
+                                <form class="inline-form" method="post" action="{{ route('orders.cancel',$order) }}" data-confirm-title="Batalkan pesanan?" data-confirm-action="Batalkan pesanan" data-confirm-tone="danger" data-confirm="Pesanan {{ $order->number }} dibatalkan. Tidak ada key atau pemasukan yang diterbitkan.">@csrf<button class="btn secondary compact order-cancel"><x-icon name="ban" size="14"/> Batalkan</button></form>
+                            @endif
+                            @if($order->canBeDeleted())
+                                <form class="inline-form" method="post" action="{{ route('orders.destroy',$order) }}" data-confirm-title="Hapus invoice ini?" data-confirm-action="Hapus invoice" data-confirm-tone="danger" data-confirm="Invoice {{ $order->number }} akan dihapus permanen.">@csrf @method('DELETE')<button class="btn secondary compact order-delete"><x-icon name="trash" size="14"/> Hapus</button></form>
+                            @endif
+                        </div>
+                    @else
+                        <span class="order-action-locked"><x-icon name="shield-check" size="14"/> Menunggu konfirmasi gateway. Pembatalan dan penghapusan dikunci agar pembayaran tidak terlewat.</span>
+                    @endif
                 @elseif($order->issuedLicense)
                     <span class="order-issued"><x-icon name="key" size="14"/> Key #{{ $order->issued_license_id }} diterbitkan</span>
                 @else
