@@ -43,6 +43,7 @@
         <p class="hero__desc">{{ __('Official Rules of Survival licenses with instant delivery, one key per PC, and real support on Discord. Pick your duration and start playing.') }}</p>
         <div class="hero__cta">
           <a href="#katalog" class="btn btn--primary">{{ __('View Packages') }} <x-icon name="arrow" size="16"/></a>
+          <a href="{{ route('shortlink.free') }}" class="btn btn--ghost" data-free-access><x-icon name="sparkles" size="16"/> {{ __('Wanna try this Cheat?') }}</a>
         </div>
         <p class="hero__note"><x-icon name="check" size="16"/> {{ __('Unactivated keys have no expiry — safe to store.') }}</p>
       </div>
@@ -54,7 +55,7 @@
             ['src' => asset('images/hero/ros-netease-3.jpg'), 'pos' => '50% 50%'],
         ];
     @endphp
-    <div class="hero__media" data-hero-carousel role="region" aria-roledescription="carousel" aria-label="{{ __('Hero gallery') }}" data-autoplay-interval="6000">
+    <div class="hero__media" data-hero-carousel role="region" aria-roledescription="carousel" aria-label="{{ __('Hero gallery') }}" data-autoplay-interval="3000">
       <div class="hero__carousel">
         @foreach($heroSlides as $i => $slide)
         <div class="hero__slide {{ $i === 0 ? 'is-active' : '' }}" data-slide="{{ $i }}" role="group" aria-roledescription="slide" aria-label="{{ __('View') }} {{ $i + 1 }} {{ __('of') }} {{ count($heroSlides) }}" @if($i !== 0) aria-hidden="true" inert @endif>
