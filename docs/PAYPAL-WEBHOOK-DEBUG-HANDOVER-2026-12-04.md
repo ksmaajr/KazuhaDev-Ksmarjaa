@@ -1,4 +1,39 @@
-# PayPal Webhook Debug Handover — KazuhaDev
+# PayPal Webhook dan Production — KazuhaDev
+
+Diperbarui 4 Desember 2026 WIB.
+
+## Status saat ini
+
+- **Sandbox.** Setelah perbaikan verifikasi signature, event `CHECKOUT.ORDER.APPROVED` dari checkout Sandbox diterima dengan HTTP `200`. Pemilik melaporkan tes Sandbox sudah berjalan.
+- **Production.** VPS mengonfirmasi mode `production`, gateway aktif, dan pemeriksaan kesiapan aplikasi lolos. OAuth Live dan pembacaan registrasi webhook melalui API PayPal sama-sama memberi HTTP `200`.
+- **Temuan konfigurasi Live.** Webhook yang terdaftar untuk kredensial Live masih menunjuk ke `/api/payments/paypal/sandbox`. Ubah URL webhook pada aplikasi PayPal **Live** menjadi `https://ros.kazuhadev.com/api/payments/paypal/production`. Gunakan Webhook ID registrasi Live itu di pengaturan Production KazuhaDev. Tidak ada invoice PayPal Live berstatus `paid` di database saat pemeriksaan ini.
+
+## Endpoint dan event
+
+| Mode | Webhook | API PayPal |
+| --- | --- | --- |
+| Sandbox | `https://ros.kazuhadev.com/api/payments/paypal/sandbox` | `https://api-m.sandbox.paypal.com` |
+| Production | `https://ros.kazuhadev.com/api/payments/paypal/production` | `https://api-m.paypal.com` |
+
+Registrasi Live saat ini berlangganan `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.PENDING`, dan `PAYMENT.CAPTURE.COMPLETED`. Simpan webhook masing-masing mode di aplikasi PayPal yang sesuai.
+
+## Perilaku checkout
+
+- [Perbaikan verifikasi signature](https://github.com/ksmaajr/KazuhaDev-Ksmarjaa/commit/ecc91cc843dceba1952e4204da6da780403c49a5) mengirim byte JSON asli sebagai `webhook_event` ke API verifikasi PayPal.
+- [Perbaikan rekonsiliasi invoice](https://github.com/ksmaajr/KazuhaDev-Ksmarjaa/commit/ed0f76b4ed0f43b3b82bf688f6083fea732faaa2) membuat polling checkout mengecek status PayPal saat invoice berada di `pending_review`. Pengecekan berjalan sekitar setiap 10 detik selama halaman aktif dan memakai pembacaan order PayPal tanpa mengulang capture.
+- `SUCCESS` pada transmisi webhook menunjukkan event terkirim. `CHECKOUT.ORDER.APPROVED` menunjukkan pembeli menyetujui checkout. Invoice baru bisa berstatus `paid` dan menerbitkan lisensi setelah capture terverifikasi `COMPLETED` serta referensi, nominal, dan mata uang cocok.
+
+## Verifikasi Production
+
+1. Konfirmasi URL webhook Live menunjuk ke suffix `/production` dan jalankan **Test connection** dengan pengaturan Live.
+2. Untuk transaksi Live pertama yang diotorisasi, cocokkan nomor invoice dengan order dan capture PayPal. Pastikan webhook `PAYMENT.CAPTURE.COMPLETED` diterima dengan HTTP `2xx`, invoice berubah menjadi `paid`, dan lisensi terbit satu kali.
+3. Jika capture masih `PENDING_REVIEW`, gunakan invoice yang sama untuk memantau status. Jika PayPal sudah melaporkan capture `COMPLETED` sementara invoice tetap menunggu, periksa delivery webhook, log verifikasi, serta kecocokan referensi, nominal, dan mata uang.
+
+[Rujukan webhook PayPal](https://developer.paypal.com/api/rest/webhooks/rest/)
+
+## Arsip investigasi Sandbox sebelum perbaikan
+
+Catatan di bawah merekam kondisi sebelum perbaikan signature dan rekonsiliasi invoice. Gunakan status di atas untuk kondisi terkini.
 
 **Updated:** 2026-12-04 (Asia/Jakarta)
 **Project:** KazuhaDev / ROS Loader
@@ -8,7 +43,7 @@
 
 > This document records the observed state and debugging work. It is not proof that payment succeeded. Do not manually mark an invoice paid or issue a license until PayPal confirms the individual capture as `COMPLETED`.
 
-## Current incident
+### Current incident
 
 PayPal Sandbox webhook requests reach Laravel at:
 
@@ -18,7 +53,7 @@ Laravel responds `401 Unauthorized` because its PayPal signature verification st
 
 The webhook is therefore **not authenticated** and must not be processed as a trusted payment event.
 
-## Configuration already checked
+### Configuration already checked
 
 - Sandbox Client ID and Client Secret are present through `PaypalSettings::secret(...)`.
 - OAuth token acquisition has succeeded in later tests.
@@ -29,7 +64,7 @@ The webhook is therefore **not authenticated** and must not be processed as a tr
 
 OAuth failures with HTTP 401 were seen in earlier attempts around 12:45 UTC, but subsequent OAuth/API calls succeeded. Do not assume OAuth is the current root cause without retesting.
 
-## Code path
+### Code path
 
 Primary file: `app/Services/PaypalService.php`
 
@@ -65,7 +100,7 @@ Relevant supporting files:
 - `app/Services/PurchaseService.php`
 - payment settings and invoice status views/controllers.
 
-## Latest diagnostics observed in production log
+### Latest diagnostics observed in production log
 
 Log file: `storage/logs/laravel.log`
 
@@ -105,7 +140,7 @@ Earlier event:
 
 The subsequent resend produced a new event ID/transmission as shown above. Do not reuse an old transmission signature with a new transmission ID or payload.
 
-## Diagnostic changes already made on server
+### Diagnostic changes already made on server
 
 `app/Services/PaypalService.php` was modified to add warning-level logs:
 - `paypal.webhook.verification_diagnostics`
@@ -126,7 +161,7 @@ Last executed checks succeeded:
 - `php artisan optimize:clear`
 - `systemctl reload php8.5-fpm`
 
-## Payment state and safety
+### Payment state and safety
 
 The invoice UI currently shows:
 - “Waiting for gateway confirmation”
@@ -139,13 +174,13 @@ The invoice UI currently shows:
 
 Only a capture with status `COMPLETED` may proceed to settlement/license issuance. Preserve this guard. `CHECKOUT.ORDER.APPROVED` and order-level `COMPLETED` do not by themselves prove the individual capture completed.
 
-## Other historical errors
+### Other historical errors
 
 - `paypal.oauth.failed` with HTTP 401 at earlier times; later OAuth requests succeeded.
 - `paypal.capture.mismatch` for older invoices `KZ-261204-XTLVDDU8` (PayPal order `6UG26060PC791305C`) and `KZ-261204-YBPFDOJY` (PayPal order `4TD96836MM199302S`). These are separate historical cases; investigate their reference/custom ID, amount and currency mapping if they recur.
 - An Artisan invocation previously failed with `The "--columns" option does not exist.` This was a command invocation error, not a webhook error.
 
-## Codex investigation plan
+### Codex investigation plan
 
 1. Read the current production/repository implementation of `PaypalService.php`, `PaypalSettings.php`, webhook controller and API routes before editing.
 2. Compare the exact verification request structure with PayPal's official API documentation: https://developer.paypal.com/docs/api/webhooks/v1/#verify-webhook-signature_post
@@ -158,7 +193,7 @@ Only a capture with status `COMPLETED` may proceed to settlement/license issuanc
 9. Once verification succeeds, ensure event handling is idempotent and reconcile capture status with PayPal's canonical API resource.
 10. Run Sandbox end-to-end tests for completed, pending-review, failed and duplicate webhook scenarios.
 
-## Non-negotiable safeguards
+### Non-negotiable safeguards
 
 - Never bypass signature verification to silence 401.
 - Never trust an unauthenticated webhook.
@@ -168,7 +203,7 @@ Only a capture with status `COMPLETED` may proceed to settlement/license issuanc
 - Do not break the existing SumoPod payment integration.
 - Back up files before production edits; run PHP syntax checks, tests and `git diff --check` before deployment.
 
-## Repository/server synchronization caveat
+### Repository/server synchronization caveat
 
 At the time this handover was written, the server branch was `feature/free-access-packages`, HEAD `ec53513` (`Unify free access licenses with main license system`). The production worktree contained many unrelated modified and untracked files, including the PayPal integration files and UI/checkout changes. Do not stage or commit the entire worktree as part of this handover. Commit this documentation file alone unless the other changes have been separately reviewed and intentionally selected.
 
