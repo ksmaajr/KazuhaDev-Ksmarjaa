@@ -6,7 +6,7 @@ Diperbarui 4 Desember 2026 WIB.
 
 - **Sandbox.** Setelah perbaikan verifikasi signature, event `CHECKOUT.ORDER.APPROVED` dari checkout Sandbox diterima dengan HTTP `200`. Pemilik melaporkan tes Sandbox sudah berjalan.
 - **Production.** VPS mengonfirmasi mode `production`, gateway aktif, dan pemeriksaan kesiapan aplikasi lolos. OAuth Live dan pembacaan registrasi webhook melalui API PayPal sama-sama memberi HTTP `200`.
-- **Temuan konfigurasi Live.** Webhook yang terdaftar untuk kredensial Live masih menunjuk ke `/api/payments/paypal/sandbox`. Ubah URL webhook pada aplikasi PayPal **Live** menjadi `https://ros.kazuhadev.com/api/payments/paypal/production`. Gunakan Webhook ID registrasi Live itu di pengaturan Production KazuhaDev. Tidak ada invoice PayPal Live berstatus `paid` di database saat pemeriksaan ini.
+- **Webhook Live terverifikasi.** PayPal mengembalikan HTTP `200` untuk registrasi webhook dan URL terdaftar sudah cocok dengan `https://ros.kazuhadev.com/api/payments/paypal/production`. Invoice Live terakhir yang diperiksa masih berada pada tahap `CREATED` di PayPal, tanpa capture. Verifikasi pembayaran Live sampai invoice `paid` masih menunggu transaksi selesai.
 
 ## Endpoint dan event
 
