@@ -101,7 +101,13 @@ class PaymentSettingsController extends Controller
         abort_unless($provider->adapter_available, 404);
 
         if ($gateway === 'paypal') {
+            if ($request->has('region_codes')) {
+                $request->validate(['region_codes' => ['required', 'string', 'max:750']]);
+                $request->merge(['regions' => preg_split('/[\s,]+/', strtoupper($request->string('region_codes')->trim()->toString()), -1, PREG_SPLIT_NO_EMPTY)]);
+            }
             $data = $request->validate([
+                'regions' => ['sometimes', 'required', 'array', 'min:1', 'max:250'],
+                'regions.*' => ['string', 'regex:/^(?:GLOBAL|[A-Z]{2})$/D', 'distinct'],
                 'enabled' => ['nullable', 'boolean'],
                 'currency' => ['required', 'in:'.implode(',', \App\Support\PaypalSettings::CURRENCIES)],
                 'idr_per_unit' => ['required', 'numeric', 'gt:0', 'max:1000000000'],
@@ -127,7 +133,7 @@ class PaymentSettingsController extends Controller
                 Setting::updateOrCreate(['name' => 'paypal_idr_per_unit'], ['value' => (string) $data['idr_per_unit']]);
                 $provider->update([
                     'enabled' => ! empty($data['enabled']),
-                    'regions' => ['GLOBAL'],
+                    'regions' => $data['regions'] ?? $provider->regions,
                     'currencies' => [$data['currency']],
                     'payment_methods' => ['PayPal'],
                 ]);

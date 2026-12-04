@@ -33,9 +33,9 @@ Artisan::command('discord:deliver-public-orders {--diagnose}', function (Discord
         $enabled = filled(config('discord.public_orders.channel_id')) && filled($since);
         $this->info('Public order feed configuration: '.($enabled ? 'enabled' : 'disabled'));
         if ($enabled) {
-            $counts = LicenseEvent::query()->whereIn('action', ['order_created', 'order_paid', 'payment_test_completed'])
+            $counts = LicenseEvent::query()->whereIn('action', DiscordPublicOrderDelivery::EVENTS)
                 ->where('created_at', '>=', $since)->selectRaw('action, count(*) as total')->groupBy('action')->pluck('total', 'action');
-            foreach (['order_created', 'order_paid', 'payment_test_completed'] as $action) {
+            foreach (DiscordPublicOrderDelivery::EVENTS as $action) {
                 $this->line($action.': '.($counts[$action] ?? 0));
             }
         }

@@ -15,6 +15,8 @@ class DiscordPaymentDelivery
         'order_paid' => 'Payment Verified',
         'payment_test_completed' => 'Simulation Complete',
         'payment_link_created' => 'Awaiting Payment',
+        'paypal_order_created' => 'Awaiting Payment',
+        'paypal_sandbox_payment_completed' => 'Simulation Complete',
         'payment_failed' => 'Payment Failed',
         'payment_expired' => 'Payment Expired',
     ];
@@ -50,7 +52,7 @@ class DiscordPaymentDelivery
             $valid = $order && in_array($environment, ['production', 'sandbox'], true)
                 && match ($event->action) {
                     'order_paid' => $environment === 'production' && $order->status === 'paid' && $order->verified_at && $order->paid_at && $order->issued_license_id,
-                    'payment_test_completed' => $environment === 'sandbox' && $order->status === 'paid' && $order->issued_license_id,
+                    'payment_test_completed', 'paypal_sandbox_payment_completed' => $environment === 'sandbox' && $order->status === 'paid' && $order->issued_license_id,
                     default => true,
                 };
 
@@ -100,7 +102,7 @@ class DiscordPaymentDelivery
             $fields[] = ['name' => 'Package', 'value' => mb_substr($package ?? '', 0, 80) ?: '—', 'inline' => true];
             $fields[] = ['name' => 'Gateway fee', 'value' => $this->rupiah($fee), 'inline' => true];
             $fields[] = ['name' => 'Net revenue', 'value' => $this->rupiah($order->amount - $fee), 'inline' => true];
-            $fields[] = ['name' => 'Method', 'value' => $order->payment_method === 'qris' ? 'QRIS' : 'Manual', 'inline' => true];
+            $fields[] = ['name' => 'Method', 'value' => $order->paymentMethodLabel(), 'inline' => true];
             $fields[] = ['name' => 'License', 'value' => $order->purpose === 'renewal' ? 'Extended' : 'Issued', 'inline' => true];
             $fields[] = ['name' => 'Settled At', 'value' => $order->paid_at?->setTimezone('Asia/Jakarta')->format('d M Y H:i').' WIB', 'inline' => true];
         }

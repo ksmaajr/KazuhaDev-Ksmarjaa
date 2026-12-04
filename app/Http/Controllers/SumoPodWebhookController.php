@@ -83,7 +83,7 @@ class SumoPodWebhookController extends Controller
 
                     return;
                 }
-                $service->settle($order, null, $mode.':'.$data['payment_id'], $request->ip(), ['gateway_verified' => true, 'payment_method' => 'qris', 'payment_provider' => 'SumoPod', 'gateway_paid_at' => $data['paid_at'], 'fee' => (int) $data['fee']]);
+                $service->settle($order, null, $mode.':'.$data['payment_id'], $request->ip(), ['gateway_verified' => true, 'payment_method' => $order->payment_method === 'qris_instant' ? 'qris_instant' : 'qris', 'payment_provider' => 'SumoPod', 'gateway_paid_at' => $data['paid_at'], 'fee' => (int) $data['fee']]);
                 $order->refresh()->update(['gateway_status' => 'completed', 'gateway_fee' => (int) $data['fee']]);
             } else {
                 $state = $payload['event_type'] === 'payment.expired' ? 'expired' : 'failed';

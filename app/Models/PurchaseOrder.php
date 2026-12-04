@@ -14,6 +14,17 @@ class PurchaseOrder extends Model
 
     protected $guarded = [];
 
+    public function paymentMethodLabel(): string
+    {
+        return match (strtolower((string) $this->payment_method)) {
+            'paypal' => 'PayPal',
+            'qris' => 'QRIS',
+            'qris_instant' => 'QRIS Instant',
+            'manual' => $this->status === 'paid' && $this->verified_by ? 'Manual' : 'Not selected',
+            default => 'Not selected',
+        };
+    }
+
     protected function casts(): array
     {
         return ['amount' => 'integer', 'days' => 'integer', 'duration_seconds' => 'integer', 'game_ids' => 'array', 'game_snapshot' => 'array', 'gateway_expires_at' => 'immutable_datetime', 'gateway_fee' => 'integer', 'gateway_amount' => 'decimal:2', 'gateway_exchange_rate' => 'decimal:6', 'paid_at' => 'immutable_datetime', 'verified_at' => 'immutable_datetime', 'cancelled_at' => 'immutable_datetime'];

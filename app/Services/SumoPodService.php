@@ -21,7 +21,7 @@ class SumoPodService
         if ($mode === 'production' && $method !== 'QRIS') {
             throw ValidationException::withMessages(['payment' => 'Metode ini belum tersedia di production.']);
         }
-        $claimed = DB::transaction(function () use ($order, $mode): bool {
+        $claimed = DB::transaction(function () use ($order, $mode, $method): bool {
             $locked = PurchaseOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'pending' || $locked->gateway_payment_id) {
                 return false;
@@ -35,7 +35,7 @@ class SumoPodService
             if ($locked->gateway_status) {
                 throw ValidationException::withMessages(['payment' => 'Permintaan pembayaran sebelumnya sudah dikirim. Jangan bayar ulang; tunggu rekonsiliasi atau hubungi admin dengan nomor pesanan.']);
             }
-            $locked->update(['gateway_mode' => $mode, 'gateway_status' => 'creating', 'payment_provider' => 'SumoPod', 'payment_method' => 'qris']);
+            $locked->update(['gateway_mode' => $mode, 'gateway_status' => 'creating', 'payment_provider' => 'SumoPod', 'payment_method' => strtolower($method)]);
 
             return true;
         }, 3);

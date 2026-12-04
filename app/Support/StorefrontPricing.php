@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\PaymentGateway;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\IpUtils;
 
@@ -18,11 +19,28 @@ final class StorefrontPricing
         '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
     ];
 
-    public static function usdRate(Request $request): ?float
+    public static function country(Request $request): ?string
     {
         $country = strtoupper((string) $request->header('CF-IPCountry'));
-        if (! preg_match('/^[A-Z]{2}$/D', $country) || in_array($country, ['ID', 'XX', 'ZZ', 'T1'], true)
-            || ! IpUtils::checkIp((string) $request->server('REMOTE_ADDR'), self::CLOUDFLARE_NETWORKS)
+
+        return preg_match('/^[A-Z]{2}$/D', $country) && ! in_array($country, ['XX', 'ZZ'], true)
+            && IpUtils::checkIp((string) $request->server('REMOTE_ADDR'), self::CLOUDFLARE_NETWORKS)
+            ? $country : null;
+    }
+
+    public static function gatewayAllowed(string $provider, ?string $country): bool
+    {
+        $gateway = PaymentGateway::where('provider', $provider)->first();
+        $regions = $gateway?->regions ?? [];
+
+        return $gateway?->isOperational() && (in_array('GLOBAL', $regions, true)
+            || ($country !== null && in_array($country, $regions, true)));
+    }
+
+    public static function usdRate(Request $request): ?float
+    {
+        $country = self::country($request);
+        if ($country === null || $country === 'ID' || ! self::gatewayAllowed('paypal', $country)
             || PaypalSettings::currency() !== 'USD') {
             return null;
         }

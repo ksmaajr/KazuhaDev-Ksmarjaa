@@ -1,7 +1,6 @@
 <x-public-layout title="Checkout" ctx="checkout">
 @php
     $usdRate = $order->checkout_usd_rate === null ? null : (float) $order->checkout_usd_rate;
-    $sumopodReady = $sumopodReady && $usdRate === null;
     $isPaid = $order->status === 'paid';
     $isCancelled = $order->status === 'cancelled';
     $awaitingGateway = in_array($order->gateway_status, ['creating','uncertain','pending','pending_review']);
@@ -173,7 +172,7 @@
                     <a class="ck-btn ck-btn-primary ck-btn-full" href="{{ route('member.login') }}"><x-icon name="user" size="17"/> <span class="i18n" data-en="Sign in to member portal" data-id="Masuk ke portal member">Sign in to member portal</span> <x-icon name="arrow" size="17"/></a>
                     <p class="ck-help i18n" data-en="Use your active license key to sign in." data-id="Gunakan license key aktif untuk masuk ke akun member.">Use your active license key to sign in.</p>
                 @elseif($order->status==='pending')
-                    @if($order->gateway_payment_url && $order->gateway_status==='pending')
+                    @if($order->gateway_payment_url && $order->gateway_status==='pending' && $gatewayLinkAllowed)
                         <div class="ck-payarea ck-invoice-ready">
                             <div class="ck-invoice-heading">
                                 <strong class="i18n" data-en="Invoice ready" data-id="Invoice siap">Invoice ready</strong>
@@ -214,11 +213,6 @@
                                     <span class="ck-method-mark">P$</span>
                                     <span class="ck-method-copy"><strong>PayPal</strong><small class="i18n" data-en="Pay securely with PayPal" data-id="Bayar aman melalui PayPal">Pay securely with PayPal</small></span>
                                     <span class="ck-method-check" aria-hidden="true"><x-icon name="check" size="15"/></span>
-                                </label>@else<label class="ck-method is-disabled" aria-disabled="true" title="Coming soon">
-                                    <input type="radio" name="method" value="paypal" disabled>
-                                    <span class="ck-method-mark">P$</span>
-                                    <span class="ck-method-copy"><strong>PayPal <small class="ck-coming-tag">COMING SOON</small></strong><small class="i18n" data-en="Not configured yet" data-id="Belum dikonfigurasi">Not configured yet</small></span>
-                                    <span class="ck-method-check" aria-hidden="true"><x-icon name="check" size="15"/></span>
                                 </label>@endif
                             </fieldset>
 
@@ -248,8 +242,10 @@
                             <button class="ck-btn ck-btn-primary ck-btn-full ck-submit" type="submit"><x-icon name="receipt" size="16"/> <span class="i18n" data-en="Continue to payment" data-id="Lanjutkan ke pembayaran">Continue to payment</span> <x-icon name="arrow" size="17"/></button>
                             <p class="ck-help i18n" data-en="Amount follows the server order. Payment is verified on the server — a redirect alone is not proof of payment." data-id="Nominal mengikuti pesanan server. Pembayaran diverifikasi di server — redirect saja bukan bukti lunas.">Amount follows the server order. Payment is verified on the server — a redirect alone is not proof of payment.</p>
                         </form>
+                    @elseif($order->gateway_payment_url && $order->gateway_status === 'pending' && !$gatewayLinkAllowed)
+                        <div class="ck-notice" role="status"><x-icon name="shield" size="20"/><span class="i18n" data-en="This payment method is unavailable in your region." data-id="Metode pembayaran ini tidak tersedia di wilayah Anda.">This payment method is unavailable in your region.</span></div>
                     @elseif(!$gatewayReady && !$order->gateway_status)
-                        <div class="ck-notice is-warn" role="status"><x-icon name="info" size="20"/><div><strong class="i18n" data-en="Payment is not ready" data-id="Pembayaran belum siap">Payment is not ready</strong><p>{{ $gatewayIssue }} <span class="i18n" data-en="Your order is saved; contact admin with your order number. Once configured, reload this page to choose a method." data-id="Pesanan Anda tersimpan; hubungi admin dan sertakan nomor pesanan. Setelah konfigurasi lengkap, muat ulang halaman ini untuk memilih metode pembayaran.">Your order is saved; contact admin with your order number. Once configured, reload this page to choose a method.</span></p></div></div>
+                        <div class="ck-notice is-warn" role="status"><x-icon name="info" size="20"/><div><strong class="i18n" data-en="Payment is not ready" data-id="Pembayaran belum siap">Payment is not ready</strong><p>Tidak ada metode pembayaran yang tersedia di wilayah Anda. <span class="i18n" data-en="Your order is saved; contact admin with your order number. Once configured, reload this page to choose a method." data-id="Pesanan Anda tersimpan; hubungi admin dan sertakan nomor pesanan. Setelah konfigurasi lengkap, muat ulang halaman ini untuk memilih metode pembayaran.">Your order is saved; contact admin with your order number. Once configured, reload this page to choose a method.</span></p></div></div>
                     @else
                         <div class="ck-notice" role="status"><x-icon name="shield" size="20"/><div><strong class="i18n" data-en="Waiting for gateway confirmation" data-id="Menunggu konfirmasi gateway">Waiting for gateway confirmation</strong><p class="i18n" data-en="Gateway status: {{ $order->gateway_status }}. Do not pay again before the status is confirmed. Contact admin with your order number if you need help." data-id="Status gateway: {{ $order->gateway_status }}. Jangan membayar ulang sebelum status dikonfirmasi. Hubungi admin dengan nomor pesanan jika memerlukan bantuan.">Gateway status: {{ $order->gateway_status }}. Do not pay again before the status is confirmed. Contact admin with your order number if you need help.</p></div></div>
                     @endif

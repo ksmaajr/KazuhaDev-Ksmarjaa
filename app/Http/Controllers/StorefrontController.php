@@ -183,7 +183,24 @@ class StorefrontController extends Controller
         $purchases->expireUnpaid($order);
         $order = $order->fresh();
 
-        return view('checkout', ['order' => $order->load('issuedLicense'), 'gatewayReady' => PaymentSettings::ready() || PaypalSettings::ready(), 'sumopodReady' => PaymentSettings::ready(), 'paypalReady' => PaypalSettings::ready(), 'gatewayMode' => PaymentSettings::mode(), 'gatewayIssue' => PaymentSettings::unavailableReason(), 'sumopodReady' => PaymentSettings::ready(), 'paypalReady' => PaypalSettings::ready()]);
+        $country = StorefrontPricing::country($request);
+        $sumopodAllowed = StorefrontPricing::gatewayAllowed('sumopod', $country);
+        $paypalAllowed = StorefrontPricing::gatewayAllowed('paypal', $country);
+        $sumopodReady = $sumopodAllowed && $order->checkout_usd_rate === null && PaymentSettings::ready();
+        $paypalReady = $paypalAllowed && PaypalSettings::ready();
+
+        return view('checkout', [
+            'order' => $order->load('issuedLicense'),
+            'gatewayReady' => $sumopodReady || $paypalReady,
+            'sumopodReady' => $sumopodReady,
+            'paypalReady' => $paypalReady,
+            'gatewayMode' => PaymentSettings::mode(),
+            'gatewayLinkAllowed' => match (strtolower((string) $order->payment_provider)) {
+                'paypal' => $paypalAllowed,
+                'sumopod' => $sumopodAllowed,
+                default => false,
+            },
+        ]);
     }
 
     public function payment(Request $request, PurchaseOrder $order, SumoPodService $service, \App\Services\PaypalService $paypal): RedirectResponse
@@ -193,6 +210,8 @@ class StorefrontController extends Controller
         $order = $order->fresh();
         abort_unless($order->status === 'pending', 410, 'This invoice has expired or is no longer active.');
         $data = $request->validate(['method' => ['required', 'in:QRIS,QRIS_INSTANT,paypal'], 'accept_terms' => ['accepted']], ['accept_terms.accepted' => 'Anda wajib menyetujui Syarat & Ketentuan sebelum melanjutkan pembayaran.']);
+        $provider = $data['method'] === 'paypal' ? 'paypal' : 'sumopod';
+        abort_unless(StorefrontPricing::gatewayAllowed($provider, StorefrontPricing::country($request)), 422, 'This payment method is unavailable in your region.');
         abort_if($order->checkout_usd_rate !== null && $data['method'] !== 'paypal', 422, 'USD invoices are payable with PayPal.');
         if ($data['method'] === 'paypal') {
             $invoice = $paypal->createOrder($order);

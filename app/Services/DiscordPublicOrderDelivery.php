@@ -10,6 +10,10 @@ use RuntimeException;
 
 class DiscordPublicOrderDelivery
 {
+    private const PENDING_EVENTS = ['payment_link_created', 'paypal_order_created'];
+
+    public const EVENTS = [...self::PENDING_EVENTS, 'order_paid', 'payment_test_completed', 'paypal_sandbox_payment_completed'];
+
     public function __construct(private readonly DiscordBotService $bot, private readonly DiscordDeliveryTransport $transport) {}
 
     public function run(): int
@@ -22,7 +26,7 @@ class DiscordPublicOrderDelivery
         }
 
         $events = LicenseEvent::query()->leftJoin('discord_public_order_deliveries as delivery', 'delivery.event_id', '=', 'license_events.id')
-            ->whereIn('license_events.action', ['order_created', 'order_paid', 'payment_test_completed'])->where('license_events.created_at', '>=', $since)
+            ->whereIn('license_events.action', self::EVENTS)->where('license_events.created_at', '>=', $since)
             ->where(fn ($query) => $query->whereNull('delivery.event_id')->orWhere(fn ($retry) => $retry->where('delivery.status', 'retry')->where('delivery.retry_at', '<=', now())))
             ->orderBy('license_events.id')->limit(12)->get(['license_events.*']);
         if ($events->isEmpty()) {
@@ -44,10 +48,10 @@ class DiscordPublicOrderDelivery
         $sent = 0;
         foreach ($events as $event) {
             $number = $event->metadata['order_number'] ?? null;
-            $pending = $event->action === 'order_created';
+            $pending = in_array($event->action, self::PENDING_EVENTS, true);
             $order = is_string($number) ? PurchaseOrder::where('number', $number)->first([
                 'purpose', 'status', 'gateway_mode', 'gateway_status', 'verified_at', 'verified_by', 'paid_at', 'issued_license_id',
-                'member_name', 'product_name', 'duration_seconds', 'days', 'amount', 'game_snapshot', 'payment_method', 'gateway_fee',
+                'member_name', 'product_name', 'duration_seconds', 'days', 'amount', 'game_snapshot', 'payment_method', 'payment_provider', 'gateway_amount', 'gateway_currency',
             ]) : null;
             $mode = $order?->gateway_mode ?? ($event->metadata['mode'] ?? null);
             if (! $order || ! in_array($order->purpose, ['purchase', 'renewal'], true) || ! $this->eligible($order, $event, $mode)) {
@@ -71,7 +75,10 @@ class DiscordPublicOrderDelivery
             $durationLabel = $duration >= 86400 && $duration % 86400 === 0
                 ? (int) ($duration / 86400).' day(s)'
                 : ($duration >= 3600 ? (int) floor($duration / 3600).' hour(s)' : max(1, (int) ceil($duration / 60)).' minute(s)');
-            $method = strtoupper(str_replace('_', ' ', (string) ($order->payment_method ?: 'Gateway')));
+            $method = $order->paymentMethodLabel();
+            $total = $order->gateway_currency && $order->gateway_amount !== null
+                ? ($order->gateway_currency === 'USD' ? '$' : $order->gateway_currency.' ').number_format((float) $order->gateway_amount, 2)
+                : 'Rp'.number_format($order->amount, 0, ',', '.');
             $safe = static fn (string $value, int $limit = 100): string => mb_substr(preg_replace('/[\x00-\x1F\x7F@]/u', '', $value) ?? '', 0, $limit);
             $statusTitle = $sandbox
                 ? ($complete ? '🧪  SANDBOX PAYMENT SIMULATED' : '🧪  SANDBOX · PAYMENT READY')
@@ -80,7 +87,7 @@ class DiscordPublicOrderDelivery
                 ['name' => '👤 Customer', 'value' => $safe($customer, 100), 'inline' => true],
                 ['name' => '📦 Package', 'value' => $safe($package, 100).' · '.$durationLabel, 'inline' => true],
                 ['name' => '🎮 Game', 'value' => $safe($gameLabel, 180), 'inline' => false],
-                ['name' => '💰 Total', 'value' => 'Rp'.number_format((int) $order->amount, 0, ',', '.'), 'inline' => true],
+                ['name' => '💰 Total', 'value' => $total, 'inline' => true],
                 ['name' => '🧾 Invoice', 'value' => '`'.$safe((string) $number, 40).'`', 'inline' => true],
                 ['name' => '💳 Payment', 'value' => $safe($method, 40), 'inline' => true],
                 ['name' => '🌐 Environment', 'value' => $sandbox ? 'Sandbox / Demo' : 'Production', 'inline' => true],
@@ -88,6 +95,7 @@ class DiscordPublicOrderDelivery
             if ($complete) {
                 $fields[] = ['name' => '📌 Result', 'value' => $sandbox ? 'Demo transaction completed' : 'Payment verified · license processed', 'inline' => false];
             }
+            $previousMessage = $pending ? $this->previousPendingMessage($number) : null;
             $status = $this->transport->send($event->id, $channel, [
                 'nonce' => 'kz-public-'.substr(hash('sha256', (string) $event->id), 0, 15),
                 'enforce_nonce' => true,
@@ -104,7 +112,7 @@ class DiscordPublicOrderDelivery
                     'timestamp' => now()->toIso8601String(),
                     'footer' => ['text' => 'KazuhaDev  •  Order Activity  •  '.($sandbox ? 'DEMO ONLY' : 'LIVE TRANSACTION')],
                 ]],
-            ], publicOrder: true);
+            ], publicOrder: true, messageId: $previousMessage);
             if ($status !== 'sent' && $status !== 'already-claimed') {
                 break;
             }
@@ -114,17 +122,32 @@ class DiscordPublicOrderDelivery
         return $sent;
     }
 
+    private function previousPendingMessage(string $number): ?string
+    {
+        $messageId = DB::table('discord_public_order_deliveries as delivery')
+            ->join('license_events as event', 'event.id', '=', 'delivery.event_id')
+            ->where('delivery.status', 'sent')
+            ->where('event.action', 'order_created')
+            ->where('event.metadata->order_number', $number)
+            ->latest('event.id')->value('delivery.message_id');
+
+        return DiscordSettings::snowflake($messageId) ? $messageId : null;
+    }
+
     private function eligible(PurchaseOrder $order, LicenseEvent $event, mixed $mode): bool
     {
         if (! in_array($mode, ['production', 'sandbox'], true)) {
             return false;
         }
-        if ($event->action === 'order_created') {
-            return $order->status === 'pending' && in_array($order->gateway_status, [null, 'creating', 'pending'], true);
+        if (in_array($event->action, self::PENDING_EVENTS, true)) {
+            $expectedProvider = $event->action === 'paypal_order_created' ? 'paypal' : 'sumopod';
+
+            return $order->status === 'pending' && in_array($order->gateway_status, ['pending', 'pending_review'], true)
+                && strtolower((string) $order->payment_provider) === $expectedProvider;
         }
 
         if ($mode === 'sandbox') {
-            return $event->action === 'payment_test_completed' && $order->gateway_mode === 'sandbox'
+            return in_array($event->action, ['payment_test_completed', 'paypal_sandbox_payment_completed'], true) && $order->gateway_mode === 'sandbox'
                 && $order->gateway_status === 'completed' && $order->status === 'paid'
                 && $order->verified_at && $order->paid_at && $order->issued_license_id;
         }

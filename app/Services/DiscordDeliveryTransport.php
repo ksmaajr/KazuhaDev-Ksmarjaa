@@ -10,7 +10,7 @@ class DiscordDeliveryTransport
 {
     public function __construct(private readonly DiscordBotService $bot) {}
 
-    public function send(int $eventId, string $channel, array $payload, bool $publicOrder = false): string
+    public function send(int $eventId, string $channel, array $payload, bool $publicOrder = false, ?string $messageId = null): string
     {
         $deliveries = DB::table($publicOrder ? 'discord_public_order_deliveries' : 'discord_deliveries');
         $reserved = (clone $deliveries)->insertOrIgnore([
@@ -26,7 +26,13 @@ class DiscordDeliveryTransport
 
         $claim = $deliveries->where('event_id', $eventId);
         try {
-            $response = $this->bot->request('POST', '/channels/'.$channel.'/messages', $payload);
+            $endpoint = '/channels/'.$channel.'/messages';
+            if ($messageId !== null) {
+                unset($payload['nonce'], $payload['enforce_nonce']);
+                $response = $this->bot->request('PATCH', $endpoint.'/'.$messageId, $payload);
+            } else {
+                $response = $this->bot->request('POST', $endpoint, $payload);
+            }
         } catch (RuntimeException) {
             $claim->update(['status' => 'uncertain', 'updated_at' => now()]);
 
