@@ -180,10 +180,8 @@ class ShortlinkTest extends TestCase
             },
             $api.'/oauth2/token' => Http::response(['access_token' => 'test-access-token']),
             $api.'/users/@me' => Http::response(['id' => $discordId]),
-            $api.'/guilds/'.$guild.'/members/'.$discordId => function (Request $request) use ($discordId, &$pending) {
-                return $request->method() === 'PUT'
-                    ? Http::response('', 204)
-                    : Http::response(['user' => ['id' => $discordId], 'pending' => $pending]);
+            $api.'/guilds/'.$guild.'/members/'.$discordId => function () use ($discordId, &$pending) {
+                return Http::response(['user' => ['id' => $discordId], 'pending' => $pending]);
             },
         ]);
         $this->post(route('shortlink.discord.authorize'))->assertSessionHas('shortlink_status', 'discord_required');
