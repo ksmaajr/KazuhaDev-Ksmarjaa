@@ -23,6 +23,9 @@ class FinanceReportService
         if ($filters['method'] ?? null) {
             $query->whereIn('order_id', PurchaseOrder::where('payment_method', $filters['method'])->select('id'));
         }
+        if (($filters['currency'] ?? null) && in_array(strtoupper($filters['currency']), ['IDR', 'USD'], true)) {
+            $query->where('currency', strtoupper($filters['currency']));
+        }
         if (isset($filters['min_amount'])) {
             $query->where('amount', '>=', $filters['min_amount']);
         }
@@ -42,6 +45,14 @@ class FinanceReportService
             $daily->push(['date' => $day->toDateString(), 'label' => $day->format('d M'), 'income' => (int) $items->where('direction', 'income')->sum('amount'), 'expense' => (int) $items->where('direction', 'expense')->sum('amount'), 'fee' => (int) $items->where('direction', 'income')->sum('fee')]);
         }
 
-        return compact('rows', 'income', 'fees', 'expenses', 'gateway', 'daily', 'from', 'to') + ['net' => $income - $fees - $expenses, 'currency' => 'IDR'];
+        // Per-currency separation: amounts are never summed across currencies.
+        $currencies = $posted->groupBy('currency')->map(fn ($group) => [
+            'income' => (int) $group->where('direction', 'income')->sum('amount'),
+            'fees' => (int) $group->where('direction', 'income')->sum('fee'),
+            'expenses' => (int) $group->where('direction', 'expense')->sum('amount'),
+            'gateway' => (int) $group->where('direction', 'income')->where('source', 'gateway')->sum('amount'),
+        ])->each(fn (&$c) => $c['net'] = $c['income'] - $c['fees'] - $c['expenses']);
+
+        return compact('rows', 'income', 'fees', 'expenses', 'gateway', 'daily', 'from', 'to', 'currencies') + ['net' => $income - $fees - $expenses, 'currency' => 'IDR'];
     }
 }

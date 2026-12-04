@@ -9,6 +9,7 @@ import './details';
 import './dll-versions';
 import { notify as toast, confirmAction } from './feedback';
 import './live';
+import './promo';
 const $=selector=>document.querySelector(selector);
 const approvedForms=new WeakSet(),pendingForms=new WeakSet();
 document.addEventListener('click',async event=>{
@@ -334,10 +335,19 @@ document.addEventListener('live:updated', initializePackageBrowsers);
 initializePackageBrowsers();
 
 // Product editor summary reuses native and formatted currency inputs.
+// Discount/final are a client-side *preview* only; the server is authoritative.
 function refreshProductPreview(form) {
     const read = name => form.querySelector('[name="'+name+'"]')?.value || '';
     form.querySelector('[data-pk-name]').textContent = read('name').trim() || 'Paket baru';
-    form.querySelector('[data-pk-price]').textContent = read('price') ? 'Rp '+Number(read('price')).toLocaleString('id-ID') : '—';
+    const price = Number(read('price')) || 0;
+    const pct = Number(read('discount_percent')) || 0;
+    const active = pct > 0 && pct < 100;
+    const finalIdr = active ? Math.round(price * (100 - pct) / 100) : price;
+    form.querySelector('[data-pk-price]').textContent = price ? 'Rp '+price.toLocaleString('id-ID') : '—';
+    form.querySelector('[data-pk-discount]').textContent = active ? '- '+pct+'% (Rp '+Math.round(price*pct/100).toLocaleString('id-ID')+')' : 'Tidak ada';
+    form.querySelector('[data-pk-final]').textContent = price ? 'Rp '+finalIdr.toLocaleString('id-ID') : '—';
+    const usd = Number(read('price_usd')) || 0;
+    form.querySelector('[data-pk-usd]').textContent = usd ? '$'+(usd/100).toFixed(2) : 'Tidak tersedia';
     const hours = Number(read('hours') || 0), minutes = Number(read('minutes') || 0);
     form.querySelector('[data-pk-duration]').textContent = hours+' jam '+minutes+' menit';
     form.querySelector('[data-pk-games]').textContent = form.querySelectorAll('[name="game_ids[]"]:checked').length+' game';

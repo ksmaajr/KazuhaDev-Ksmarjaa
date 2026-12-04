@@ -52,6 +52,9 @@ $paths = [
 'pause'=>'<path d="M8 5v14m8-14v14"/>',
 'eye'=>'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
 'video'=>'<rect x="2" y="6" width="15" height="12" rx="2"/><path d="m17 10 5-3v10l-5-3"/>',
+'tag'=>'<path d="M3 11 11 3h7v7l-8 8z"/><circle cx="9" cy="9" r="1.4"/>',
+'refresh'=>'<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>',
+'eye-off'=>'<path d="m3 3 18 18M10.6 10.7a2.8 2.8 0 0 0 3.9 3.9M6.5 6.5A10 10 0 0 0 2 12s4 7 10 7c1.4 0 2.8-.3 4-1m1.4-8A10 10 0 0 1 22 12c-.4.7-1 1.5-1.8 2.2"/>',
 ];
 @endphp
 <svg width="{{ $size }}" height="{{ $size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {{ $attributes }}>{!! $paths[$name] ?? $paths['grid'] !!}</svg>

@@ -11,6 +11,13 @@
     $statusKey = $isPaid ? 'ok' : ($isCancelled ? 'no' : ($confirming ? 'wait' : 'pend'));
     $amountEn = $isPaid ? ($order->gateway_mode==='sandbox'?'Confirmed · simulation':'Paid · verified') : ($isCancelled ? 'Order cancelled' : 'Not paid yet');
     $amountId = $isPaid ? ($order->gateway_mode==='sandbox'?'Terkonfirmasi · simulasi':'Lunas · terverifikasi') : ($isCancelled ? 'Pesanan dibatalkan' : 'Belum dibayar');
+    $fmt = fn ($v) => \App\Support\Money::format((int) $v, $order->currency ?: 'IDR');
+    $base = $order->base_amount ?? $order->amount;
+    $prodDisc = (int) $order->product_discount_amount;
+    $couponDisc = (int) ($order->coupon_discount_amount ?? 0);
+    $hasProdDisc = $prodDisc > 0;
+    $hasCoupon = !empty($order->coupon_code);
+    $editablePrice = $order->status === 'pending' && ! $order->gateway_status && ! $order->gateway_payment_id && ! $order->gateway_payment_url;
 @endphp
 <div class="cko" data-invoice-state="{{ $invoiceState }}" data-payment-watch="{{ route('checkout.status',$order) }}" data-order-status="{{ $order->status }}" data-gateway-status="{{ $order->gateway_status }}">
 
@@ -93,12 +100,46 @@
                 </span>
             </div>
         </div>
+        @if($hasProdDisc || $hasCoupon)
+        <div class="ck-breakdown" aria-label="Price breakdown">
+            @if($base > 0 && ($hasProdDisc || $hasCoupon))
+            <div class="ck-line"><span class="i18n" data-en="Base price" data-id="Harga normal">Base price</span><span>{{ $fmt($base) }}</span></div>
+            @endif
+            @if($hasProdDisc)
+            <div class="ck-line is-discount"><span class="i18n" data-en="Product discount ({{ $order->product_discount_percent }}%)" data-id="Diskon produk ({{ $order->product_discount_percent }}%)">Product discount ({{ $order->product_discount_percent }}%)</span><span>−{{ $fmt($prodDisc) }}</span></div>
+            @endif
+            @if($hasCoupon)
+            <div class="ck-line is-discount"><span class="i18n" data-en="Coupon {{ $order->coupon_code }}" data-id="Kupon {{ $order->coupon_code }}">Coupon {{ $order->coupon_code }}</span><span>−{{ $fmt($couponDisc) }}</span></div>
+            @endif
+            <div class="ck-line is-total"><span class="i18n" data-en="Total due" data-id="Total tagihan">Total due</span><span>{{ $fmt($order->amount) }}</span></div>
+        </div>
+        @endif
         <div class="ck-ref-row">
             <span class="ck-ref-label i18n" data-en="Invoice" data-id="Invoice">Invoice</span>
             <code>{{ $order->number }}</code>
             <button type="button" class="ck-copy" data-copy="{{ $order->number }}" aria-label="Copy invoice number"><x-icon name="copy" size="15"/></button>
         </div>
     </section>
+
+    @if($editablePrice)
+    <section class="ck-coupon" aria-label="Coupon">
+        @if($hasCoupon)
+        <div class="ck-coupon-applied">
+            <span class="ck-coupon-tag"><x-icon name="tag" size="15"/> Kupon <code>{{ $order->coupon_code }}</code></span>
+            <form method="post" action="{{ route('checkout.coupon.remove',$order) }}" data-once>@csrf @method('DELETE')<button type="submit" class="ck-btn ck-btn-ghost"><span class="i18n" data-en="Remove" data-id="Hapus">Remove</span></button></form>
+        </div>
+        @else
+        <form method="post" action="{{ route('checkout.coupon.apply',$order) }}" class="ck-coupon-form" data-coupon-form>
+            @csrf
+            <input type="text" name="coupon_code" maxlength="40" placeholder="Kode kupon" aria-label="Kode kupon" required>
+            <button type="submit" class="ck-btn ck-btn-ghost" data-coupon-submit><span class="i18n" data-en="Apply coupon" data-id="Terapkan kupon">Apply coupon</span></button>
+        </form>
+        @endif
+        @error('coupon_code')<p class="ck-coupon-error">{{ $message }}</p>@enderror
+        @error('coupon')<p class="ck-coupon-error">{{ $message }}</p>@enderror
+        @if($hasCoupon)<p class="ck-coupon-hint i18n" data-en="Coupon applied to this invoice." data-id="Kupon diterapkan pada invoice ini.">Coupon applied to this invoice.</p>@endif
+    </section>
+    @endif
 
     <section class="ck-details">
         <div class="ck-detail">
@@ -243,6 +284,19 @@
     .ck-badge-no i{background:var(--ck-danger)}
     .ck-badge-sandbox{color:var(--ck-warn);background:oklch(80% .14 80 / .14);border-color:oklch(80% .14 80 / .28)}
     .ck-ref-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ck-muted);border-top:1px solid var(--ck-line-soft);padding-top:12px}
+    .ck-breakdown{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--ck-line-soft);padding-top:12px;font-size:14px}
+    .ck-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:var(--ck-muted)}
+    .ck-line.is-discount{color:var(--ck-ok)}
+    .ck-line.is-total{border-top:1px solid var(--ck-line-soft);margin-top:4px;padding-top:8px;font-weight:650;color:var(--ck-text);font-size:16px}
+    .ck-coupon{display:flex;flex-direction:column;gap:10px;background:var(--ck-surf);border:1px dashed var(--ck-line);border-radius:12px;padding:14px 16px}
+    .ck-coupon-form{display:flex;gap:10px}
+    .ck-coupon-form input{flex:1;min-width:0;background:var(--ck-surf-2);border:1px solid var(--ck-line);border-radius:10px;color:var(--ck-text);padding:0 14px;min-height:44px;font-size:14px}
+    .ck-coupon-form input:focus{outline:2px solid var(--ck-accent);outline-offset:1px}
+    .ck-coupon-applied{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .ck-coupon-tag{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ck-text)}
+    .ck-coupon-tag code{color:var(--ck-accent);background:var(--ck-surf-2);border:1px solid var(--ck-line);padding:2px 8px;border-radius:7px}
+    .ck-coupon-error{font-size:12.5px;color:var(--ck-danger);margin:0}
+    .ck-coupon-hint{font-size:12.5px;color:var(--ck-muted);margin:0}
     .ck-ref-label{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--ck-muted)}
     .ck-ref-row code{color:var(--ck-text)}
     .ck-copy{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;border:1px solid var(--ck-line);background:transparent;color:var(--ck-muted);cursor:pointer}

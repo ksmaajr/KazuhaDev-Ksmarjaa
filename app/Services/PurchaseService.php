@@ -38,7 +38,8 @@ class PurchaseService
             }
             // Renewal purchases add time only; the existing game entitlements remain unchanged.
             $gameIds = $renewal ? $locked->games()->allRelatedIds()->all() : $product->game_ids;
-            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => $locked->id, 'license_product_id' => $product->id, 'member_name' => $locked->member_name ?: $locked->label, 'product_name' => $product->name, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'product_description' => $product->description, 'game_snapshot' => Game::whereIn('id', $gameIds)->get(['id', 'name', 'code'])->toArray(), 'game_ids' => $gameIds, 'amount' => $product->price]);
+            $pricing = $this->pricingFor($product, 'IDR', $renewal ? 'renewal' : 'purchase');
+            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => $locked->id, 'license_product_id' => $product->id, 'member_name' => $locked->member_name ?: $locked->label, 'product_name' => $product->name, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'product_description' => $product->description, 'game_snapshot' => Game::whereIn('id', $gameIds)->get(['id', 'name', 'code'])->toArray(), 'game_ids' => $gameIds, 'amount' => $pricing['payable_amount'], 'base_amount' => $pricing['base_amount'], 'product_discount_percent' => $pricing['product_discount_rate'], 'product_discount_amount' => $pricing['product_discount_amount'], 'purpose' => $renewal ? 'renewal' : 'purchase', 'price_snapshot' => $pricing['snapshot']]);
             $order->update(['purpose' => $renewal ? 'renewal' : 'purchase', 'target_license_id' => $renewal ? $locked->id : null, 'target_key_hint' => $locked->key_hint]);
             LicenseEvent::create(['license_key_id' => $locked->id, 'action' => 'order_created', 'ip_address' => $ip, 'metadata' => ['order_number' => $order->number, 'amount' => $order->amount, 'mode' => PaymentSettings::mode()]]);
 
@@ -58,7 +59,8 @@ class PurchaseService
             if ($pending = PurchaseOrder::where('guest_token_hash', $guestHash)->where('license_product_id', $productId)->where('status', 'pending')->lockForUpdate()->first()) {
                 return $pending;
             }
-            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => null, 'guest_token_hash' => $guestHash, 'license_product_id' => $product->id, 'member_name' => $buyer['member_name'], 'customer_contact' => $buyer['customer_contact'], 'customer_email' => $buyer['customer_email'] ?? null, 'product_name' => $product->name, 'product_description' => $product->description, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'game_ids' => $product->game_ids, 'game_snapshot' => Game::whereIn('id', $product->game_ids)->get(['id', 'name', 'code'])->toArray(), 'amount' => $product->price]);
+            $pricing = $this->pricingFor($product, 'IDR', 'purchase');
+            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => null, 'guest_token_hash' => $guestHash, 'license_product_id' => $product->id, 'member_name' => $buyer['member_name'], 'customer_contact' => $buyer['customer_contact'], 'customer_email' => $buyer['customer_email'] ?? null, 'product_name' => $product->name, 'product_description' => $product->description, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'game_ids' => $product->game_ids, 'game_snapshot' => Game::whereIn('id', $product->game_ids)->get(['id', 'name', 'code'])->toArray(), 'amount' => $pricing['payable_amount'], 'base_amount' => $pricing['base_amount'], 'product_discount_percent' => $pricing['product_discount_rate'], 'product_discount_amount' => $pricing['product_discount_amount'], 'purpose' => 'purchase', 'price_snapshot' => $pricing['snapshot']]);
             LicenseEvent::create(['action' => 'order_created', 'ip_address' => $ip, 'metadata' => ['order_number' => $order->number, 'amount' => $order->amount, 'mode' => PaymentSettings::mode()]]);
 
             return $order;
@@ -89,7 +91,89 @@ class PurchaseService
             $paidAt = isset($payment['gateway_paid_at']) ? CarbonImmutable::parse($payment['gateway_paid_at'])->utc() : (isset($payment['paid_at']) ? CarbonImmutable::createFromFormat('Y-m-d\TH:i', $payment['paid_at'], 'Asia/Jakarta')->utc() : now());
             FinancialTransaction::create(['reference' => $locked->number, 'order_id' => $locked->id, 'created_by' => $actor, 'direction' => 'income', 'source' => ! empty($payment['gateway_verified']) ? 'gateway' : 'manual', 'external_reference' => $reference, 'amount' => $locked->amount, 'fee' => (int) ($payment['fee'] ?? 0), 'description' => ($locked->purpose === 'renewal' ? 'Perpanjangan ' : 'Pembelian ').$locked->product_name, 'paid_at' => $paidAt]);
             $locked->update(['status' => 'paid', 'paid_at' => $paidAt, 'payment_reference' => $reference, 'issued_license_id' => $license->id, 'payment_method' => $payment['payment_method'] ?? 'manual', 'payment_provider' => $payment['payment_provider'] ?? null, 'payer_name' => $payment['payer_name'] ?? null, 'payment_notes' => $payment['payment_notes'] ?? null, 'verified_by' => $actor, 'verified_at' => now()]);
+            app(CouponService::class)->consume($locked);
             LicenseEvent::create(['license_key_id' => $locked->owner_license_id, 'user_id' => $actor, 'action' => 'order_paid', 'ip_address' => $ip, 'metadata' => ['order_number' => $locked->number, 'amount' => $locked->amount, 'payment_method' => $locked->payment_method, 'payment_reference' => $reference, 'mode' => $locked->gateway_mode ?? PaymentSettings::mode()]]);
+
+            return $locked;
+        }, 3);
+    }
+
+    private function pricingFor(LicenseProduct $product, string $currency, string $purpose): array
+    {
+        $break = app(PricingService::class)->calculate($product, $currency, null, $purpose);
+        $break['snapshot'] = [
+            'currency' => $currency,
+            'pricing_version' => 1,
+            'purpose' => $purpose,
+            'product_id' => $product->id,
+            'base_amount' => $break['base_amount'],
+            'product_discount_rate' => $break['product_discount_rate'],
+            'product_discount_amount' => $break['product_discount_amount'],
+            'subtotal_after_product_discount' => $break['subtotal_after_product_discount'],
+            'coupon_code' => null,
+            'coupon_id' => null,
+            'coupon_discount_amount' => 0,
+            'total_discount_amount' => $break['total_discount_amount'],
+            'payable_amount' => $break['payable_amount'],
+            'description_format' => $product->description_format ?? 'plain',
+            'description' => $product->description,
+        ];
+
+        return $break;
+    }
+
+    /**
+     * Apply a coupon to an editable (pending, no gateway started) order.
+     * Server-side revalidation only; quota is NOT consumed here.
+     */
+    public function applyCoupon(PurchaseOrder $order, string $code): PurchaseOrder
+    {
+        return DB::transaction(function () use ($order, $code): PurchaseOrder {
+            $locked = PurchaseOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->isPriceEditable()) {
+                throw ValidationException::withMessages(['coupon' => 'Tagihan sudah terkunci karena pembayaran telah dimulai dan tidak dapat diubah lagi.']);
+            }
+            if (empty($locked->price_snapshot)) {
+                throw ValidationException::withMessages(['coupon' => 'Order legacy tidak mendukung kupon.']);
+            }
+            $break = app(PricingService::class)->applyToSnapshot($locked->price_snapshot, $code);
+            if (($break['coupon_error'] ?? null) !== null) {
+                throw ValidationException::withMessages(['coupon_code' => $break['coupon_error']]);
+            }
+            $snapshot = $locked->price_snapshot;
+            $snapshot['coupon_code'] = $break['coupon_code'];
+            $snapshot['coupon_id'] = $break['coupon_id'];
+            $snapshot['coupon_discount_amount'] = $break['coupon_discount_amount'];
+            $snapshot['total_discount_amount'] = $break['total_discount_amount'];
+            $snapshot['payable_amount'] = $break['payable_amount'];
+            $snapshot['coupon_stackable'] = $break['coupon_stackable'];
+            $snapshot['coupon_applied_at'] = now()->toIso8601String();
+            $locked->update(['amount' => $break['payable_amount'], 'coupon_id' => $break['coupon_id'], 'coupon_code' => $break['coupon_code'], 'coupon_discount_amount' => $break['coupon_discount_amount'], 'price_snapshot' => $snapshot]);
+
+            return $locked;
+        }, 3);
+    }
+
+    /**
+     * Remove the coupon from an editable order, restoring the pre-coupon amount.
+     */
+    public function removeCoupon(PurchaseOrder $order): PurchaseOrder
+    {
+        return DB::transaction(function () use ($order): PurchaseOrder {
+            $locked = PurchaseOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->isPriceEditable()) {
+                throw ValidationException::withMessages(['coupon' => 'Tagihan sudah terkunci karena pembayaran telah dimulai dan tidak dapat diubah lagi.']);
+            }
+            $snapshot = $locked->price_snapshot ?? [];
+            if (! empty($snapshot['coupon_code'])) {
+                $snapshot['coupon_code'] = null;
+                $snapshot['coupon_id'] = null;
+                $snapshot['coupon_discount_amount'] = 0;
+                $snapshot['total_discount_amount'] = (int) ($snapshot['product_discount_amount'] ?? 0);
+                $snapshot['payable_amount'] = (int) ($snapshot['subtotal_after_product_discount'] ?? $locked->base_amount ?? $locked->amount);
+                $snapshot['coupon_removed_at'] = now()->toIso8601String();
+            }
+            $locked->update(['amount' => (int) ($snapshot['payable_amount'] ?? $locked->amount), 'coupon_id' => null, 'coupon_code' => null, 'coupon_discount_amount' => null, 'price_snapshot' => $snapshot]);
 
             return $locked;
         }, 3);
@@ -123,6 +207,7 @@ class PurchaseService
                 }
                 throw ValidationException::withMessages(['order' => 'Invoice tidak dapat dihapus: pembayaran sudah diproses atau masih menunggu konfirmasi gateway.']);
             }
+            app(CouponService::class)->release($locked);
             if ($olderThan === null) {
                 LicenseEvent::create(['license_key_id' => $locked->owner_license_id, 'user_id' => $actor, 'action' => 'order_deleted', 'ip_address' => $ip, 'metadata' => ['order_number' => $locked->number]]);
             }
@@ -146,6 +231,7 @@ class PurchaseService
                 throw ValidationException::withMessages(['order' => 'Invoice gateway masih harus direkonsiliasi. Tunggu status pembayaran atau kedaluwarsa dari gateway.']);
             }
             $locked->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => $actor, 'cancellation_reason' => $reason]);
+            app(CouponService::class)->release($locked);
             LicenseEvent::create(['license_key_id' => $locked->owner_license_id, 'user_id' => $actor, 'action' => 'order_cancelled', 'ip_address' => $ip, 'metadata' => ['order_number' => $locked->number]]);
         });
     }

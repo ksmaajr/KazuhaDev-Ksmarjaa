@@ -210,6 +210,31 @@ class StorefrontController extends Controller
         return view('checkout', ['order' => $order->load('issuedLicense'), 'gatewayReady' => PaymentSettings::ready(), 'gatewayMode' => PaymentSettings::mode(), 'gatewayIssue' => PaymentSettings::unavailableReason()]);
     }
 
+    public function applyCoupon(Request $request, PurchaseOrder $order, PurchaseService $service): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        $code = $request->validate(['coupon_code' => ['required', 'string', 'max:40']])['coupon_code'];
+        try {
+            $service->applyCoupon($order, $code);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withInput()->withErrors($e->errors());
+        }
+
+        return back()->with('success', 'Kupon diterapkan. Total tagihan diperbarui.');
+    }
+
+    public function removeCoupon(Request $request, PurchaseOrder $order, PurchaseService $service): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        try {
+            $service->removeCoupon($order);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withInput()->withErrors($e->errors());
+        }
+
+        return back()->with('success', 'Kupon dihapus. Total tagihan dikembalikan.');
+    }
+
     public function payment(Request $request, PurchaseOrder $order, SumoPodService $service): RedirectResponse
     {
         $this->authorizeOrder($request, $order);

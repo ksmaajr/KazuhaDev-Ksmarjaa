@@ -80,6 +80,7 @@ class SumoPodWebhookController extends Controller
             } else {
                 $state = $payload['event_type'] === 'payment.expired' ? 'expired' : 'failed';
                 $order->update(['gateway_status' => $state]);
+                app(\App\Services\CouponService::class)->release($order);
                 LicenseEvent::create(['license_key_id' => $order->owner_license_id, 'action' => 'payment_'.$state, 'ip_address' => $request->ip(), 'metadata' => ['order_number' => $order->number]]);
             }
         }, 3);

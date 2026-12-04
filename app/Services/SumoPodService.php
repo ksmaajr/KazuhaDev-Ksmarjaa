@@ -12,6 +12,10 @@ use Illuminate\Validation\ValidationException;
 
 class SumoPodService
 {
+    public function __construct(private readonly CouponService $coupons)
+    {
+    }
+
     public function createLink(PurchaseOrder $order, string $method = 'QRIS'): PurchaseOrder
     {
         $mode = PaymentSettings::mode();
@@ -36,6 +40,7 @@ class SumoPodService
                 throw ValidationException::withMessages(['payment' => 'Permintaan pembayaran sebelumnya sudah dikirim. Jangan bayar ulang; tunggu rekonsiliasi atau hubungi admin dengan nomor pesanan.']);
             }
             $locked->update(['gateway_mode' => $mode, 'gateway_status' => 'creating', 'payment_provider' => 'SumoPod', 'payment_method' => 'qris']);
+            $this->coupons->reserve($locked);
 
             return true;
         }, 3);
