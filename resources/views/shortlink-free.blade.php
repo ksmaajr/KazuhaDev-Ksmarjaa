@@ -216,7 +216,7 @@
                                 </button>
                             </form>
                             @if(in_array($status, ['discord_not_member', 'discord_pending', 'discord_unavailable'], true) || filled($configuration['discord_invite_url'] ?? null))
-                                <a class="btn secondary shortlink-action" href="{{ $configuration['discord_invite_url'] }}" target="_blank" rel="noopener noreferrer"><x-shortlink-text en="Open Discord invite" id="Buka invite Discord"/></a>
+                                <a class="btn secondary shortlink-action" href="{{ $configuration['discord_invite_url'] }}" target="_blank" rel="noopener noreferrer"><x-shortlink-text en="Join KazuhaDev Discord Server" id="Gabung Server Discord KazuhaDev"/></a>
                             @endif
                         @elseif($ticketActive)
                             <div class="shortlink-key">
