@@ -183,6 +183,22 @@ h1,h2,h3,h4{font-weight:var(--weight-bold);line-height:var(--leading-tight);lett
 .package-grid{display:grid;grid-template-columns:1fr;gap:var(--space-5);justify-content:center}
 @media (min-width:640px){.package-grid{grid-template-columns:repeat(auto-fit,minmax(280px,360px))}}
 @media (min-width:1024px){.package-grid{grid-template-columns:repeat(auto-fill,minmax(300px,380px))}}
+/* Katalog — swipe di mobile hanya saat >1 paket terlihat (kelas dikontrol JS).
+   Native scroll + CSS scroll-snap; desktop/tablet tetap grid. */
+@media (max-width:639px){
+  .package-grid--swipe{
+    display:flex;flex-wrap:nowrap;align-items:stretch;
+    overflow-x:auto;-webkit-overflow-scrolling:touch;
+    scroll-snap-type:x proximity;scroll-padding-inline:0;
+    gap:14px;justify-content:flex-start;
+    scrollbar-width:none;
+  }
+  .package-grid--swipe::-webkit-scrollbar{display:none}
+  .package-grid--swipe > .pkg{
+    flex:0 0 88%;max-width:340px;height:auto;min-height:0;
+    scroll-snap-align:start;
+  }
+}
 .pkg{position:relative;display:flex;flex-direction:column;height:100%;background:var(--color-card);border:1px solid rgba(167,139,250,.16);border-radius:var(--radius-card);overflow:hidden;transition:border-color var(--duration-base) var(--ease-out),box-shadow var(--duration-base) var(--ease-out),transform var(--duration-base) var(--ease-out)}
 .pkg[hidden]{display:none}
 .pkg:hover{border-color:var(--color-purple);transform:translateY(-2px)}

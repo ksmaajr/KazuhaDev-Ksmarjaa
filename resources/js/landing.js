@@ -35,7 +35,6 @@ gsap.registerPlugin(ScrollTrigger);
     const filterGroup = $('[data-filter-group]');
     if (!grid) return;
 
-    const cards = $$('.pkg', grid);
     const state = { q: '', game: '' };
 
     const readStateFromUrl = () => {
@@ -55,6 +54,8 @@ gsap.registerPlugin(ScrollTrigger);
     const render = () => {
       const keyword = state.q.trim().toLowerCase();
       let visible = 0;
+      // Hitung dari DOM terkini (mendukung load-more / kartu yang ditambahkan sesudah init).
+      const cards = $$('.pkg', grid);
       cards.forEach((card) => {
         const haystack = (card.dataset.haystack || '').toLowerCase();
         const gameIds = (card.dataset.games || '').split(' ').filter(Boolean);
@@ -74,6 +75,11 @@ gsap.registerPlugin(ScrollTrigger);
       }
       if (emptyEl) emptyEl.setAttribute('data-visible', String(visible === 0));
       if (resetBtn) resetBtn.setAttribute('data-visible', String(Boolean(state.q.trim() || state.game)));
+
+      // Mode swipe hanya saat lebih dari satu paket terlihat (CSS membatasinya ke mobile).
+      grid.classList.toggle('package-grid--swipe', visible > 1);
+      // Filter berubah → kembalikan posisi scroll daftar ke awal, tanpa menggeser halaman.
+      grid.scrollLeft = 0;
     };
 
     const syncChips = () => {
@@ -120,6 +126,19 @@ gsap.registerPlugin(ScrollTrigger);
         if (searchInput) searchInput.focus();
       });
     }
+
+    // Fokus keyboard: bawa kartu ke area terlihat jika sebagian terpotong (mode swipe).
+    grid.addEventListener('focusin', (event) => {
+      if (!grid.classList.contains('package-grid--swipe')) return;
+      const card = event.target.closest('.pkg');
+      if (!card) return;
+      const cr = card.getBoundingClientRect();
+      const gr = grid.getBoundingClientRect();
+      if (cr.left < gr.left - 1 || cr.right > gr.right + 1) {
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+      }
+    });
 
     syncChips();
     render();
