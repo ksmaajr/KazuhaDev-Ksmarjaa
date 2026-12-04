@@ -3,14 +3,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Setiap refresh/navigasi: paksa kembali ke paling atas agar reveal jalan dari awal.
-window.addEventListener('pageshow', () => window.scrollTo(0, 0));
-window.addEventListener('load', () => {
-  window.scrollTo(0, 0);
-  requestAnimationFrame(() => window.scrollTo(0, 0));
-});
-window.setTimeout(() => window.scrollTo(0, 0), 700);
-if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+// Biarkan scroll restoration & navigasi anchor tetap alami — jangan paksa pindah ke atas.
+// Reveal berbasis ScrollTrigger di-refresh saat load (lihat bawah) sehingga posisinya akurat.
 
 (() => {
   'use strict';
@@ -266,26 +260,25 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     }
   }
 
-  /* Reveal-on-scroll with subtle per-element variations (up/left/right/down) */
-  /* Reveal section berbasis scroll (GSAP ScrollTrigger) — jalan saat scroll ke bawah maupun ke atas */
+  /* Reveal-on-scroll (GSAP ScrollTrigger) — muncul sekali saat masuk viewport lalu tetap terlihat */
   function initReveal() {
     const items = $$('[data-reveal]');
     if (!items.length) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     items.forEach((el) => {
-      const dir = el.getAttribute('data-reveal') || 'up';
-      let from;
       if (reduce) {
-        // Reduced-motion: cukup fade halus & cepat, tanpa pergeseran posisi.
-        from = { opacity: 0 };
-      } else {
-        from = { opacity: 0, y: 16 };
-        if (dir === 'down') from = { opacity: 0, y: -12 };
-        if (dir === 'left') from = { opacity: 0, x: -20 };
-        if (dir === 'right') from = { opacity: 0, x: 20 };
-        if (dir === 'scale') from = { opacity: 0, scale: 0.96 };
+        // Reduced-motion: konten langsung tampil, tanpa animasi penyembunyian.
+        gsap.set(el, { clearProps: 'all' });
+        return;
       }
+
+      const dir = el.getAttribute('data-reveal') || 'up';
+      let from = { opacity: 0, y: 16 };
+      if (dir === 'down') from = { opacity: 0, y: -12 };
+      if (dir === 'left') from = { opacity: 0, x: -20 };
+      if (dir === 'right') from = { opacity: 0, x: 20 };
+      if (dir === 'scale') from = { opacity: 0, scale: 0.96 };
 
       const parent = el.parentElement;
       let idx = 0;
@@ -293,83 +286,107 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
         const sibs = Array.prototype.filter.call(parent.children, (n) => n.nodeType === 1);
         idx = sibs.indexOf(el);
       }
-      const delay = Math.min(idx * (reduce ? 0.05 : 0.1), reduce ? 0.25 : 0.5);
+      const delay = Math.min(idx * 0.08, 0.4);
 
-      gsap.set(el, from);
-      gsap.to(el, {
-        opacity: 1,
-        x: 0,
-        y: 0,
-        scale: 1,
-        duration: reduce ? 0.5 : 1,
+      gsap.from(el, {
+        ...from,
+        duration: 0.65,
         delay,
-        ease: reduce ? 'power1.out' : 'power3.out',
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: el,
           start: 'top 90%',
           end: 'bottom 35%',
-          // Muncul sekali saat masuk viewport lalu tetap terlihat (tidak memudar saat dilewati).
+          // Muncul sekali lalu tetap terlihat (tidak memudar saat dilewati).
           toggleActions: 'play none none none',
         },
       });
     });
 
-    // Safety net: jangan pernah ada elemen reveal yang tersangkut tersembunyi.
-    window.setTimeout(() => {
-      items.forEach((el) => {
-        const s = getComputedStyle(el);
-        if (parseFloat(s.opacity) < 0.5) {
-          gsap.set(el, { opacity: 1, x: 0, y: 0 });
-        }
-      });
-    }, 2500);
+    // Safety net: reveal elemen yang sudah melampaui viewport (di atas layar) agar tak tertinggal
+    // tersembunyi saat halaman dimuat di tengah scroll. Elemen di bawah fold menunggu trigger-nya.
+    window.addEventListener(
+      'load',
+      () => {
+        items.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.bottom <= 0 && parseFloat(getComputedStyle(el).opacity) < 1) {
+            gsap.set(el, { opacity: 1, x: 0, y: 0, scale: 1 });
+          }
+        });
+      },
+      { once: true }
+    );
   }
 
-  /* Kinetic typography — hero: word-mask reveal (sekali) + drift scroll ringan pada konten/artwork */
+  /* Kinetic typography — hero: judul muncul per kata (fade + naik singkat, sekali), lalu desc/CTA menyusul */
   function initKineticTypography() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const touch = window.matchMedia('(pointer: coarse)').matches;
     const hero = $('.hero');
     const title = $('.hero__title', hero);
     const lines = title ? $$('.hero__line', title) : [];
 
-    // Split tiap baris menjadi kata ber-mask (static bila reduced-motion → tanpa JS pun terbaca).
-    if (!reduce && title && !title.dataset.kinetic) {
+    if (title && !title.dataset.kinetic) {
       title.dataset.kinetic = 'done';
-      const original = lines.map((l) => l.textContent.trim()).join(' ');
-      if (original) title.setAttribute('aria-label', original);
 
-      lines.forEach((line) => {
-        const words = line.textContent.trim().split(/\s+/).filter(Boolean);
-        if (!words.length) return;
-        line.innerHTML = '';
-        words.forEach((w) => {
-          const mask = document.createElement('span');
-          mask.className = 'motion-word-mask';
-          const word = document.createElement('span');
-          word.className = 'motion-word';
-          word.textContent = w;
-          mask.appendChild(word);
-          line.appendChild(mask);
-          line.appendChild(document.createTextNode(' '));
+      if (reduce) {
+        gsap.set(title, { clearProps: 'all' });
+      } else {
+        const original = lines.map((l) => l.textContent.trim()).join(' ');
+        if (original) title.setAttribute('aria-label', original);
+
+        lines.forEach((line) => {
+          const words = line.textContent.trim().split(/\s+/).filter(Boolean);
+          if (!words.length) return;
+          line.innerHTML = '';
+          words.forEach((w) => {
+            const mask = document.createElement('span');
+            mask.className = 'motion-word-mask';
+            const word = document.createElement('span');
+            word.className = 'motion-word';
+            word.textContent = w;
+            mask.appendChild(word);
+            line.appendChild(mask);
+            line.appendChild(document.createTextNode(' '));
+          });
         });
-      });
 
-      const chunks = $$('.motion-word', title);
-      gsap.set(chunks, { yPercent: 120, opacity: 0 });
-      gsap.timeline({ delay: 0.15 }).to(chunks, {
-        yPercent: 0,
-        opacity: 1,
-        duration: 1,
-        ease: 'power3.out',
-        stagger: 0.06,
-      });
+        const chunks = $$('.motion-word', title);
+        const entry = gsap.timeline({ delay: 0.1 });
 
-      if (hero) {
-        // Konten ikut melayang pelan saat scroll (transform-only), berhenti & tetap terbaca.
+        // Judul: per kata, fade + naik singkat (total ±600–900ms).
+        entry.to(chunks, {
+          yPercent: 0,
+          opacity: 1,
+          duration: 0.5,
+          ease: 'power3.out',
+          stagger: 0.05,
+        });
+
+        // Deskripsi & CTA menyusul dengan jeda singkat.
+        const follow = ['.hero__desc', '.hero__cta', '.hero__note']
+          .map((s) => $(s, hero))
+          .filter(Boolean);
+        entry.to(follow, {
+          y: 0,
+          opacity: 1,
+          duration: 0.45,
+          ease: 'power3.out',
+          stagger: 0.06,
+        }, '+=0.12');
+
+        gsap.set(chunks, { yPercent: 120, opacity: 0 });
+        gsap.set(follow, { y: 14, opacity: 0 });
+      }
+
+      // Parallax sangat ringan — hanya non-sentuh & non-reduced-motion (keterbacaan terjaga).
+      if (hero && !reduce && !touch) {
         const content = $('.hero__content', hero);
         if (content) {
           gsap.to(content, {
-            y: -56,
+            y: -28,
             ease: 'none',
             scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true },
           });
@@ -377,7 +394,7 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
         const mediaImg = $('.hero__media-img', hero);
         if (mediaImg) {
           gsap.to(mediaImg, {
-            yPercent: 12,
+            yPercent: 8,
             ease: 'none',
             scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true },
           });
@@ -400,13 +417,17 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     }
   }
 
-  /* Motion text — judul section dibelah per kata (mask reveal saat masuk viewport) */
+  /* Motion text — judul section dibelah per kata (muncul sekali saat masuk viewport, tetap terlihat) */
   function initMotionText() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const heads = $$('[data-motion-text]');
-    if (!heads.length || reduce) return;
+    if (!heads.length) return;
 
     heads.forEach((heading) => {
+      if (reduce) {
+        gsap.set(heading, { clearProps: 'all' });
+        return;
+      }
       const words = heading.textContent.trim().split(/\s+/).filter(Boolean);
       if (!words.length) return;
       heading.setAttribute('aria-label', heading.textContent.trim());
@@ -423,29 +444,19 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
       });
 
       const chunks = $$('.motion-word', heading);
-      gsap.set(chunks, { yPercent: 120, opacity: 0 });
-      gsap.timeline({
+      gsap.from(chunks, {
+        yPercent: 100,
+        opacity: 0,
+        duration: 0.6,
+        ease: 'power3.out',
+        stagger: 0.04,
+        clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: heading,
-          start: 'top 90%',
-          end: 'center 40%',
-          scrub: 0.6,
+          start: 'top 88%',
+          toggleActions: 'play none none none',
         },
-      })
-        .to(chunks, {
-          yPercent: 0,
-          opacity: 1,
-          duration: 0.55,
-          ease: 'power3.out',
-          stagger: 0.04,
-        })
-        .to(chunks, {
-          yPercent: -120,
-          opacity: 0,
-          duration: 0.55,
-          ease: 'power2.in',
-          stagger: 0.02,
-        });
+      });
     });
   }
 
@@ -456,7 +467,6 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     if (!groups.length) return;
 
     groups.forEach((group) => {
-      const type = group.getAttribute('data-reveal-group') || 'catalog';
       const items = $$('[data-reveal-item]', group);
       if (!items.length) return;
 
@@ -465,49 +475,20 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
         return;
       }
 
-      let from, stagger, dur;
-      if (type === 'gallery') {
-        from = { autoAlpha: 0, y: 34, scale: 0.98 };
-        stagger = 0.12; dur = 0.9;
-      } else if (type === 'steps') {
-        from = { autoAlpha: 0, y: 30 };
-        stagger = 0.14; dur = 0.7;
-      } else {
-        from = { autoAlpha: 0, y: 28 };
-        stagger = 0.1; dur = 0.7;
-      }
-
-      gsap.set(items, from);
-      gsap.to(items, {
-        autoAlpha: 1,
-        y: 0,
-        scale: 1,
-        duration: dur,
+      // Fade + naik ringan (12–20px), durasi 400–600ms, stagger 60–90ms, main sekali & tetap terlihat.
+      gsap.from(items, {
+        autoAlpha: 0,
+        y: 16,
+        duration: 0.5,
         ease: 'power3.out',
-        stagger,
-        onComplete: () => gsap.set(items, { clearProps: 'transform' }),
+        stagger: 0.075,
+        clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: group,
           start: 'top 82%',
           toggleActions: 'play none none none',
         },
       });
-
-      // Showcase: gambar ikut keluar dari skala tipis (transform-only).
-      if (type === 'gallery') {
-        const imgs = $$('img', group);
-        if (imgs.length) {
-          gsap.set(imgs, { scale: 1.08 });
-          gsap.to(imgs, {
-            scale: 1,
-            duration: 1.1,
-            ease: 'power2.out',
-            stagger,
-            onComplete: () => gsap.set(imgs, { clearProps: 'transform' }),
-            scrollTrigger: { trigger: group, start: 'top 82%', toggleActions: 'play none none none' },
-          });
-        }
-      }
     });
   }
 
@@ -729,32 +710,59 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   /* Galeri showcase — grid editorial (lih. landing.css), klik-foto → lightbox */
 
-  /* Gallery lightbox — foto diklik → tampil besar, Tutup via tombol/backdrop/Esc */
+  /* Gallery lightbox — foto diklik → tampil besar (fade+scale halus), Tutup via tombol/backdrop/Esc */
   function initLightbox() {
     const box = $('[data-lightbox]');
     if (!box) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const img = $('[data-lightbox-img]', box);
     const closeBtn = $('[data-lightbox-close]', box);
+    const frame = $('.lightbox__frame', box);
+    let lastTrigger = null;
 
-    const open = (src) => {
+    const open = (src, opener) => {
       if (!img || !src) return;
+      lastTrigger = opener || null;
       img.src = src;
       box.hidden = false;
       document.body.style.overflow = 'hidden';
+
+      if (reduce) {
+        if (closeBtn) closeBtn.focus();
+        return;
+      }
+      // Morphing ringan: fade + scale (250–350ms).
+      gsap.fromTo(frame, { autoAlpha: 0, scale: 0.94 }, { autoAlpha: 1, scale: 1, duration: 0.3, ease: 'power2.out' });
+      gsap.fromTo(img, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25, ease: 'power1.out', delay: 0.06 });
       if (closeBtn) closeBtn.focus();
     };
 
     const close = () => {
-      box.hidden = true;
-      document.body.style.overflow = '';
-      if (img) img.removeAttribute('src');
+      const done = () => {
+        box.hidden = true;
+        document.body.style.overflow = '';
+        if (img) img.removeAttribute('src');
+        // Kembalikan fokus ke pemicu.
+        if (lastTrigger && typeof lastTrigger.focus === 'function') {
+          lastTrigger.focus();
+          lastTrigger = null;
+        }
+      };
+      if (reduce) { done(); return; }
+      gsap.to(frame, {
+        autoAlpha: 0,
+        scale: 0.96,
+        duration: 0.2,
+        ease: 'power2.in',
+        onComplete: done,
+      });
     };
 
     document.addEventListener('click', (event) => {
       if (lightboxSuppress) { lightboxSuppress = false; return; }
       const opener = event.target.closest('[data-lightbox-src]');
       if (opener) {
-        open(opener.getAttribute('data-lightbox-src'));
+        open(opener.getAttribute('data-lightbox-src'), opener);
         return;
       }
       if (event.target.closest('[data-lightbox-close]') || event.target === box) {

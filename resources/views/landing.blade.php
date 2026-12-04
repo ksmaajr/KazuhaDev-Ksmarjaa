@@ -55,7 +55,7 @@
             ['src' => asset('images/hero/ros-netease-3.jpg'), 'pos' => '50% 50%'],
         ];
     @endphp
-    <div class="hero__media" data-hero-carousel role="region" aria-roledescription="carousel" aria-label="{{ __('Hero gallery') }}" data-autoplay-interval="3000">
+    <div class="hero__media" data-hero-carousel role="region" aria-roledescription="carousel" aria-label="{{ __('Hero gallery') }}" data-autoplay-interval="5500">
       <div class="hero__carousel">
         @foreach($heroSlides as $i => $slide)
         <div class="hero__slide {{ $i === 0 ? 'is-active' : '' }}" data-slide="{{ $i }}" role="group" aria-roledescription="slide" aria-label="{{ __('View') }} {{ $i + 1 }} {{ __('of') }} {{ count($heroSlides) }}" @if($i !== 0) aria-hidden="true" inert @endif>
@@ -76,8 +76,6 @@
         <span class="hero__play-ic hero__play-ic--pause"><x-icon name="pause" size="18"/></span>
         <span class="hero__play-ic hero__play-ic--play" hidden><x-icon name="play" size="18"/></span>
       </button>
-      <div class="hero__fog hero__fog--a"></div>
-      <div class="hero__fog hero__fog--b"></div>
       <div class="hero__scrim"></div>
     </div>
   </section>
