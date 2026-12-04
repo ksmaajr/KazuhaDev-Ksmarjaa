@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-label="Ilustrasi punggung bukit senja">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#171a24"/>
+      <stop offset=".55" stop-color="#2a2330"/>
+      <stop offset="1" stop-color="#4a2e2a"/>
+    </linearGradient>
+    <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9aa1ad" stop-opacity="0"/>
+      <stop offset="1" stop-color="#9aa1ad" stop-opacity=".35"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <circle cx="980" cy="300" r="90" fill="#e8a33d" opacity=".85"/>
+  <circle cx="980" cy="300" r="160" fill="#e8a33d" opacity=".18"/>
+  <path d="M0 520 L220 400 L420 540 L640 430 L860 545 L1060 445 L1280 540 V720 H0 Z" fill="#1b1e27"/>
+  <path d="M0 600 L260 500 L520 610 L780 500 L1040 610 L1280 520 V720 H0 Z" fill="#14161d"/>
+  <rect y="560" width="1280" height="160" fill="url(#fog)"/>
+</svg>
