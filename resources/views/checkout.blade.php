@@ -83,7 +83,7 @@
             <div class="ck-total">
                 <span class="ck-total-label i18n" data-en="Total payment" data-id="Total pembayaran">Total payment</span>
                 <div class="ck-total-main">
-                    <strong class="ck-amount"><small>{{ $usdRate === null ? 'Rp' : 'USD' }}</small> {{ $usdRate === null ? number_format($order->amount, 0, ',', '.') : number_format(\App\Support\StorefrontPricing::wholeUsd($order->amount, $usdRate)) }}</strong>
+                    <strong class="ck-amount">@if($usdRate === null)<small>Rp</small> {{ number_format($order->amount, 0, ',', '.') }}@else{{ \App\Support\StorefrontPricing::label($order->amount, $usdRate) }}@endif</strong>
                     <span class="ck-badge ck-badge-{{ $statusKey }}">
                         <i aria-hidden="true"></i>
                         <span class="i18n" data-en="{{ $amountEn }}" data-id="{{ $amountId }}">{{ $amountEn }}</span>
@@ -104,7 +104,7 @@
                 <h2 class="ck-h"><span class="ck-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9h17M7 14h4m-4 2.5h7"/></svg></span><span class="i18n" data-en="Transaction" data-id="Transaksi">Transaction</span></h2>
                 <dl class="ck-list">
                     <div class="ck-row"><dt class="i18n" data-en="Method" data-id="Metode">Method</dt><dd>{{ $order->payment_provider ? $order->payment_provider.' · '.strtoupper($order->payment_method) : '—' }}</dd></div>
-                    @if($order->gateway_amount && $order->gateway_currency)<div class="ck-row"><dt>PayPal charge</dt><dd>{{ number_format((float) $order->gateway_amount, 2, '.', ',') }} {{ $order->gateway_currency }}</dd></div>@endif
+                    @if($order->gateway_amount && $order->gateway_currency)<div class="ck-row"><dt>PayPal charge</dt><dd>{{ $order->gateway_currency === 'USD' ? '$'.number_format((float) $order->gateway_amount, 2, '.', ',') : number_format((float) $order->gateway_amount, 2, '.', ',').' '.$order->gateway_currency }}</dd></div>@endif
                     <div class="ck-row"><dt class="i18n" data-en="Order status" data-id="Status pesanan">Order status</dt><dd class="is-{{ $statusKey }}"><span class="i18n" data-en="{{ $isPaid?'Verified':($isCancelled?'Cancelled':'Awaiting payment') }}" data-id="{{ $isPaid?'Terverifikasi':($isCancelled?'Dibatalkan':'Menunggu pembayaran') }}">{{ $isPaid?'Verified':($isCancelled?'Cancelled':'Awaiting payment') }}</span></dd></div>
                     <div class="ck-row"><dt class="i18n" data-en="Mode" data-id="Mode transaksi">Mode</dt><dd>@if(($order->gateway_mode ?: $gatewayMode)==='sandbox')<span class="ck-badge ck-badge-sandbox">Sandbox / Demo</span>@else Production @endif</dd></div>
                     <div class="ck-row"><dt class="i18n" data-en="Created" data-id="Dibuat">Created</dt><dd>{{ $order->created_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</dd></div>

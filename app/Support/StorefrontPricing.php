@@ -41,6 +41,6 @@ final class StorefrontPricing
     {
         return $rate === null
             ? 'Rp '.number_format($idr, 0, ',', '.')
-            : 'USD '.number_format(self::wholeUsd($idr, $rate));
+            : '$'.number_format(self::wholeUsd($idr, $rate));
     }
 }
