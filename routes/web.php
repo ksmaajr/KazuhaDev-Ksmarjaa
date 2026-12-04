@@ -33,6 +33,7 @@ Route::get('/lang/{lang}', [LanguageController::class, 'switch'])->whereIn('lang
 Route::get('/currency/{currency}', [StorefrontController::class, 'switchCurrency'])->whereIn('currency', ['idr', 'usd'])->name('currency.switch');
 Route::get('/game-artwork/{game}/{kind}', [GameController::class, 'artwork'])->where('kind', 'banner|logo')->name('games.artwork');
 Route::get('/screenshots/{screenshot}/image', [ScreenshotController::class, 'image'])->name('screenshots.image');
+Route::redirect('/shortlink', '/free-access');
 Route::prefix('free-access')->name('shortlink.')->group(function (): void {
     Route::get('/', [ShortlinkController::class, 'show'])->name('free');
     Route::post('/start', [ShortlinkController::class, 'start'])->middleware('throttle:12,1,shortlink-start')->block(15, 10)->name('start');
