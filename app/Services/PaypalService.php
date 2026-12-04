@@ -333,4 +333,39 @@ class PaypalService
         }
         $verified = Http::acceptJson()->asJson()->withToken($token)->connectTimeout(5)->timeout(15)
             ->post($this->baseUrl($mode).'/v1/notifications/verify-webhook-signature', $verification);
-        if (! $ver
+        if (! $verified->successful() || $verified->json('verification_status') !== 'SUCCESS') {
+            Log::warning('paypal.webhook.signature_verification_failed', [
+                'mode' => $mode,
+                'http_status' => $verified->status(),
+                'verification_status' => $verified->json('verification_status'),
+                'paypal_error' => $verified->json('name'),
+                'paypal_message' => is_string($verified->json('message')) ? substr($verified->json('message'), 0, 240) : null,
+            ]);
+            abort(401, 'Invalid PayPal webhook signature.');
+        }
+
+        $event = $request->all();
+        $eventType = $event['event_type'] ?? '';
+        $resource = $event['resource'] ?? [];
+
+        // Capture server-side when PayPal reports buyer approval, even if the browser never returns.
+        if ($eventType === 'CHECKOUT.ORDER.APPROVED') {
+            $paypalOrderId = $resource['id'] ?? null;
+            if (! is_string($paypalOrderId) || $paypalOrderId === '') return;
+            $order = PurchaseOrder::where('gateway_payment_id', $paypalOrderId)->where('payment_provider', 'PayPal')->first();
+            if (! $order || $order->gateway_mode !== $mode || $order->status === 'paid') return;
+            $this->captureApproved($order, $paypalOrderId, $request->ip());
+            return;
+        }
+
+        if (! in_array($eventType, ['PAYMENT.CAPTURE.PENDING', 'PAYMENT.CAPTURE.COMPLETED'], true)) return;
+        $paypalOrderId = $resource['supplementary_data']['related_ids']['order_id'] ?? null;
+        if (! is_string($paypalOrderId) || $paypalOrderId === '') return;
+        $order = PurchaseOrder::where('gateway_payment_id', $paypalOrderId)->where('payment_provider', 'PayPal')->first();
+        if (! $order || $order->gateway_mode !== $mode || $order->status === 'paid') return;
+        $lookup = Http::acceptJson()->withToken($token)->connectTimeout(5)->timeout(15)
+            ->get($this->baseUrl($mode).'/v2/checkout/orders/'.$paypalOrderId);
+        abort_unless($lookup->successful(), 503, 'Unable to reconcile PayPal order.');
+        $this->settleCapturedOrder($order, $paypalOrderId, $lookup->json(), $request->ip());
+    }
+}
