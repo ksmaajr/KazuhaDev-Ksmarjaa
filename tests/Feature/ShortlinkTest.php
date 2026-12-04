@@ -196,7 +196,7 @@ class ShortlinkTest extends TestCase
 
         $auth = $this->post(route('shortlink.discord.authorize'))->assertRedirect();
         parse_str(parse_url($auth->headers->get('Location'), PHP_URL_QUERY), $query);
-        $this->assertSame('identify guilds.join', $query['scope']);
+        $this->assertSame('identify', $query['scope']);
         $callback = route('shortlink.discord.callback', ['code' => 'test-code', 'state' => $query['state']]);
         $this->get(route('shortlink.discord.callback', ['code' => 'test-code', 'state' => str_repeat('x', 64)]))
             ->assertSessionHas('shortlink_status', 'discord_retry');
