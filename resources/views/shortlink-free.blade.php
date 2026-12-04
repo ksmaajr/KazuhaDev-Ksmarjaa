@@ -212,7 +212,7 @@
                             <form method="post" action="{{ route('shortlink.discord.authorize') }}">
                                 @csrf
                                 <button type="submit" class="btn primary shortlink-action" data-shortlink-ad-action disabled>
-                                    <x-icon name="message" size="16"/> <x-shortlink-text en="Join Discord" id="Gabung Discord"/>
+                                    <x-icon name="message" size="16"/> <x-shortlink-text en="Verify Discord Membership" id="Verifikasi Keanggotaan Discord"/>
                                 </button>
                             </form>
                             @if(in_array($status, ['discord_pending', 'discord_unavailable'], true))
