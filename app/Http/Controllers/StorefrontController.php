@@ -14,6 +14,7 @@ use App\Services\SumoPodService;
 use App\Support\ListFilters;
 use App\Support\PaymentSettings;
 use App\Support\PaypalSettings;
+use App\Support\StorefrontPricing;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,7 +58,7 @@ class StorefrontController extends Controller
             $videos = collect();
         }
 
-        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout, 'logoUrl' => $logoUrl, 'videos' => $videos, 'pendingInvoices' => $this->pendingInvoices($request, 'purchase')]);
+        return view('landing', ['usdRate' => StorefrontPricing::usdRate($request), 'products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout, 'logoUrl' => $logoUrl, 'videos' => $videos, 'pendingInvoices' => $this->pendingInvoices($request, 'purchase')]);
     }
 
     public function index(Request $request): View
@@ -76,7 +77,7 @@ class StorefrontController extends Controller
         }
         ListFilters::sort($query, $filters, 'name', 'price');
 
-        return view('storefront', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => Game::all()->keyBy('id'), 'renewal' => false, 'license' => null, 'pendingInvoices' => $this->pendingInvoices($request, 'purchase'), 'gatewayReady' => PaymentSettings::ready() || PaypalSettings::ready(), 'sumopodReady' => PaymentSettings::ready(), 'paypalReady' => PaypalSettings::ready(), 'gatewayMode' => PaymentSettings::mode()]);
+        return view('storefront', ['usdRate' => StorefrontPricing::usdRate($request), 'products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => Game::all()->keyBy('id'), 'renewal' => false, 'license' => null, 'pendingInvoices' => $this->pendingInvoices($request, 'purchase'), 'gatewayReady' => PaymentSettings::ready() || PaypalSettings::ready(), 'sumopodReady' => PaymentSettings::ready(), 'paypalReady' => PaypalSettings::ready(), 'gatewayMode' => PaymentSettings::mode()]);
     }
 
     public function renew(Request $request): View
@@ -99,14 +100,15 @@ class StorefrontController extends Controller
         if (! $request->session()->has('checkout_secret')) {
             $request->session()->put('checkout_secret', Str::random(64));
         }
+        $usdRate = StorefrontPricing::usdRate($request);
         $member = LicenseKey::find($request->session()->get('member_license_id'));
         if ($member && ! $member->revoked_at) {
-            $order = $service->order($member, (int) $data['product_id'], $data['idempotency_key'], $request->ip());
+            $order = $service->order($member, (int) $data['product_id'], $data['idempotency_key'], $request->ip(), usdRate: $usdRate);
             if ($order->wasRecentlyCreated) {
                 $order->update(['member_name' => $data['member_name'], 'customer_contact' => $data['customer_contact'], 'customer_email' => $data['customer_email'] ?? null]);
             }
         } else {
-            $order = $service->guestOrder($data, (int) $data['product_id'], $data['idempotency_key'], hash('sha256', $request->session()->get('checkout_secret')), $request->ip());
+            $order = $service->guestOrder($data, (int) $data['product_id'], $data['idempotency_key'], hash('sha256', $request->session()->get('checkout_secret')), $request->ip(), $usdRate);
         }
 
         return redirect()->route('checkout.receipt', ['order' => $order->number]);
@@ -191,6 +193,7 @@ class StorefrontController extends Controller
         $order = $order->fresh();
         abort_unless($order->status === 'pending', 410, 'This invoice has expired or is no longer active.');
         $data = $request->validate(['method' => ['required', 'in:QRIS,QRIS_INSTANT,paypal'], 'accept_terms' => ['accepted']], ['accept_terms.accepted' => 'Anda wajib menyetujui Syarat & Ketentuan sebelum melanjutkan pembayaran.']);
+        abort_if($order->checkout_usd_rate !== null && $data['method'] !== 'paypal', 422, 'USD invoices are payable with PayPal.');
         if ($data['method'] === 'paypal') {
             $invoice = $paypal->createOrder($order);
             if ($invoice->gateway_payment_url) {

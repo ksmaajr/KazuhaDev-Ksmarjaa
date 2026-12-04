@@ -1,5 +1,7 @@
 <x-public-layout title="Checkout" ctx="checkout">
 @php
+    $usdRate = $order->checkout_usd_rate === null ? null : (float) $order->checkout_usd_rate;
+    $sumopodReady = $sumopodReady && $usdRate === null;
     $isPaid = $order->status === 'paid';
     $isCancelled = $order->status === 'cancelled';
     $awaitingGateway = in_array($order->gateway_status, ['creating','uncertain','pending','pending_review']);
@@ -81,7 +83,7 @@
             <div class="ck-total">
                 <span class="ck-total-label i18n" data-en="Total payment" data-id="Total pembayaran">Total payment</span>
                 <div class="ck-total-main">
-                    <strong class="ck-amount"><small>Rp</small> {{ number_format($order->amount,0,',','.') }}</strong>
+                    <strong class="ck-amount"><small>{{ $usdRate === null ? 'Rp' : 'USD' }}</small> {{ $usdRate === null ? number_format($order->amount, 0, ',', '.') : number_format(\App\Support\StorefrontPricing::wholeUsd($order->amount, $usdRate)) }}</strong>
                     <span class="ck-badge ck-badge-{{ $statusKey }}">
                         <i aria-hidden="true"></i>
                         <span class="i18n" data-en="{{ $amountEn }}" data-id="{{ $amountId }}">{{ $amountEn }}</span>

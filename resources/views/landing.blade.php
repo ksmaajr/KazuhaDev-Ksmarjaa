@@ -127,7 +127,7 @@
               <div class="pkg__pricing">
                 <div class="pkg__price-block">
                   <span class="pkg__from">{{ __('from') }}</span>
-                  <span class="pkg__price">Rp {{ number_format($product->price, 0, ',', '.') }}</span>
+                  <span class="pkg__price">{{ \App\Support\StorefrontPricing::label($product->price, $usdRate ?? null) }}</span>
                 </div>
                 <span class="pkg__activation"><x-icon name="clock" size="13"/> {{ __('From first activation') }}</span>
               </div>
@@ -169,7 +169,7 @@
             </div>
             <div class="checkout-summary">
               <span>{{ $tName($product->name) }}<small>{{ $durLabel($product) }}</small></span>
-              <strong>Rp {{ number_format($product->price, 0, ',', '.') }}</strong>
+              <strong>{{ \App\Support\StorefrontPricing::label($product->price, $usdRate ?? null) }}</strong>
             </div>
             @if($isErrorTarget && $errors->any())
               <div class="form-alert"><x-icon name="info" size="16"/><span>{{ __('Please review the details below before continuing.') }}</span></div>

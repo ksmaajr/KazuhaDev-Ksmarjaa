@@ -16,9 +16,9 @@ use Illuminate\Validation\ValidationException;
 
 class PurchaseService
 {
-    public function order(LicenseKey $owner, int $productId, string $token, ?string $ip, bool $renewal = false): PurchaseOrder
+    public function order(LicenseKey $owner, int $productId, string $token, ?string $ip, bool $renewal = false, ?float $usdRate = null): PurchaseOrder
     {
-        return DB::transaction(function () use ($owner, $productId, $token, $ip, $renewal): PurchaseOrder {
+        return DB::transaction(function () use ($owner, $productId, $token, $ip, $renewal, $usdRate): PurchaseOrder {
             $locked = LicenseKey::whereKey($owner->id)->lockForUpdate()->firstOrFail();
             if ($locked->revoked_at) {
                 throw ValidationException::withMessages(['order' => 'Key Anda sudah dicabut.']);
@@ -38,7 +38,7 @@ class PurchaseService
             }
             // Renewal purchases add time only; the existing game entitlements remain unchanged.
             $gameIds = $renewal ? $locked->games()->allRelatedIds()->all() : $product->game_ids;
-            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => $locked->id, 'license_product_id' => $product->id, 'member_name' => $locked->member_name ?: $locked->label, 'product_name' => $product->name, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'product_description' => $product->description, 'game_snapshot' => Game::whereIn('id', $gameIds)->get(['id', 'name', 'code'])->toArray(), 'game_ids' => $gameIds, 'amount' => $product->price]);
+            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => $locked->id, 'license_product_id' => $product->id, 'member_name' => $locked->member_name ?: $locked->label, 'product_name' => $product->name, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'product_description' => $product->description, 'game_snapshot' => Game::whereIn('id', $gameIds)->get(['id', 'name', 'code'])->toArray(), 'game_ids' => $gameIds, 'amount' => $product->price, 'checkout_usd_rate' => $usdRate]);
             $order->update(['purpose' => $renewal ? 'renewal' : 'purchase', 'target_license_id' => $renewal ? $locked->id : null, 'target_key_hint' => $locked->key_hint]);
             LicenseEvent::create(['license_key_id' => $locked->id, 'action' => 'order_created', 'ip_address' => $ip, 'metadata' => ['order_number' => $order->number, 'amount' => $order->amount, 'mode' => PaymentSettings::mode()]]);
 
@@ -46,9 +46,9 @@ class PurchaseService
         }, 3);
     }
 
-    public function guestOrder(array $buyer, int $productId, string $token, string $guestHash, ?string $ip): PurchaseOrder
+    public function guestOrder(array $buyer, int $productId, string $token, string $guestHash, ?string $ip, ?float $usdRate = null): PurchaseOrder
     {
-        return DB::transaction(function () use ($buyer, $productId, $token, $guestHash, $ip): PurchaseOrder {
+        return DB::transaction(function () use ($buyer, $productId, $token, $guestHash, $ip, $usdRate): PurchaseOrder {
             $product = LicenseProduct::whereKey($productId)->where('is_active', true)->lockForUpdate()->firstOrFail();
             if ($existing = PurchaseOrder::where('idempotency_key', $token)->first()) {
                 abort_unless($existing->guest_token_hash && hash_equals($existing->guest_token_hash, $guestHash), 403);
@@ -58,7 +58,7 @@ class PurchaseService
             if ($pending = PurchaseOrder::where('guest_token_hash', $guestHash)->where('license_product_id', $productId)->where('status', 'pending')->lockForUpdate()->first()) {
                 return $pending;
             }
-            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => null, 'guest_token_hash' => $guestHash, 'license_product_id' => $product->id, 'member_name' => $buyer['member_name'], 'customer_contact' => $buyer['customer_contact'], 'customer_email' => $buyer['customer_email'] ?? null, 'product_name' => $product->name, 'product_description' => $product->description, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'game_ids' => $product->game_ids, 'game_snapshot' => Game::whereIn('id', $product->game_ids)->get(['id', 'name', 'code'])->toArray(), 'amount' => $product->price]);
+            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => null, 'guest_token_hash' => $guestHash, 'license_product_id' => $product->id, 'member_name' => $buyer['member_name'], 'customer_contact' => $buyer['customer_contact'], 'customer_email' => $buyer['customer_email'] ?? null, 'product_name' => $product->name, 'product_description' => $product->description, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'game_ids' => $product->game_ids, 'game_snapshot' => Game::whereIn('id', $product->game_ids)->get(['id', 'name', 'code'])->toArray(), 'amount' => $product->price, 'checkout_usd_rate' => $usdRate]);
             LicenseEvent::create(['action' => 'order_created', 'ip_address' => $ip, 'metadata' => ['order_number' => $order->number, 'amount' => $order->amount, 'mode' => PaymentSettings::mode()]]);
 
             return $order;

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\LicenseEvent;
 use App\Models\PurchaseOrder;
 use App\Support\PaypalSettings;
+use App\Support\StorefrontPricing;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -68,8 +69,14 @@ class PaypalService
                     throw ValidationException::withMessages(['payment' => 'Mode PayPal tidak sesuai dengan jenis lisensi. Gunakan Sandbox untuk key demo dan Live untuk key produksi.']);
                 }
             }
-            $currency = PaypalSettings::currency();
-            $amount = PaypalSettings::amountInPaypalCurrency((int) $locked->amount);
+            $usdRate = $locked->checkout_usd_rate;
+            $currency = $usdRate === null ? PaypalSettings::currency() : 'USD';
+            $amount = $usdRate === null
+                ? PaypalSettings::amountInPaypalCurrency((int) $locked->amount)
+                : number_format(StorefrontPricing::wholeUsd($locked->amount, (float) $usdRate), 2, '.', '');
+            if ((float) $amount <= 0) {
+                throw ValidationException::withMessages(['payment' => 'Invalid PayPal amount.']);
+            }
             $locked->update([
                 'gateway_mode' => $mode,
                 'gateway_status' => 'creating',
@@ -77,7 +84,7 @@ class PaypalService
                 'payment_method' => 'paypal',
                 'gateway_currency' => $currency,
                 'gateway_amount' => $amount,
-                'gateway_exchange_rate' => PaypalSettings::idrPerUnit(),
+                'gateway_exchange_rate' => $usdRate ?? PaypalSettings::idrPerUnit(),
             ]);
             return true;
         }, 3);
