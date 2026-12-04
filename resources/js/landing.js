@@ -808,7 +808,7 @@ gsap.registerPlugin(ScrollTrigger);
     });
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  function bootLanding() {
     const safe = (fn) => {
       try {
         fn();
@@ -830,6 +830,16 @@ gsap.registerPlugin(ScrollTrigger);
     safe(initKineticTypography);
     safe(initHeroCarousel);
     safe(initLightbox);
-    window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
-  });
+    if (document.readyState === 'complete') {
+      ScrollTrigger.refresh();
+    } else {
+      window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootLanding, { once: true });
+  } else {
+    bootLanding();
+  }
 })();
