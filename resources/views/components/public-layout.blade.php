@@ -139,9 +139,9 @@
 }
 @media(max-width:340px){.storefront-body .store-header-v2{grid-template-areas:"brand brand" "actions actions" "nav nav"}.storefront-body .store-header-v2 .member-header-actions{width:100%;justify-self:stretch}}
 /* Checkout root: full-viewport theme surface, fill layout, no member-body leak. */
-.checkout-shell{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow-x:clip;background:radial-gradient(1200px 640px at 50% -6%,oklch(35% 0.10 303 / .32),transparent 55%),var(--bg)}
+.checkout-shell{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow-x:clip;background:var(--bg)}
 .checkout-shell .storefront-main{width:100%}
-[data-theme="light"] .checkout-shell{background:radial-gradient(1200px 640px at 50% -6%,#b78ce032,transparent 55%),var(--bg)}
+[data-theme="light"] .checkout-shell{background:var(--bg)}
 </style></head><body class="{{ $isCheckout ? 'storefront-body checkout-shell' : 'member-body storefront-body' }}"><header class="{{ $isCheckout ? 'ck-page-header' : 'member-header store-header-v2' }}">
 @if($isCheckout)
     <a class="ck-brand-link" href="{{ route('home') }}"><img class="ck-brand-mark kz-brand-image" src="{{ asset('kz-brand.webp') }}" width="38" height="38" alt=""><span class="ck-brand-copy"><strong>KazuhaDev<span class="brand-dot">.</span></strong><small>LICENSE STORE</small></span></a>
