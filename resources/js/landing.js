@@ -80,6 +80,8 @@ gsap.registerPlugin(ScrollTrigger);
       grid.classList.toggle('package-grid--swipe', visible > 1);
       // Filter berubah → kembalikan posisi scroll daftar ke awal, tanpa menggeser halaman.
       grid.scrollLeft = 0;
+      // Tata letak berubah (kartu disembunyikan/ditampilkan) → ukur ulang posisi trigger reveal.
+      ScrollTrigger.refresh();
     };
 
     const syncChips = () => {
@@ -479,7 +481,10 @@ gsap.registerPlugin(ScrollTrigger);
     });
   }
 
-  /* Reveal grup — kartu/figur tampil berurutan saat masuk viewport (katalog, showcase, langkah) */
+  /* Reveal grup — kartu/figur tampil berurutan saat masuk viewport (katalog, showcase, langkah).
+     Pakai ScrollTrigger.batch: satu trigger per item (bukan satu wrapper panjang), sehingga
+     hanya elemen yang benar-benar mendekati viewport yang tampil, per baris/batch kecil.
+     Setelah reveal, trigger di-kill agar elemen tetap terlihat (sekali, tidak memudar). */
   function initRevealGroup() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const groups = $$('[data-reveal-group]');
@@ -494,18 +499,21 @@ gsap.registerPlugin(ScrollTrigger);
         return;
       }
 
-      // Fade + naik ringan (12–20px), durasi 400–600ms, stagger 60–90ms, main sekali & tetap terlihat.
-      gsap.from(items, {
-        autoAlpha: 0,
-        y: 16,
-        duration: 0.5,
-        ease: 'power3.out',
-        stagger: 0.075,
-        clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: group,
-          start: 'top 82%',
-          toggleActions: 'play none none none',
+      // Fade + naik ringan, durasi ±550ms, stagger kecil, sekali & tetap terlihat.
+      ScrollTrigger.batch(items, {
+        start: 'top 87%',
+        onEnter: (els, triggers) => {
+          gsap.from(els, {
+            autoAlpha: 0,
+            y: 18,
+            duration: 0.55,
+            ease: 'power3.out',
+            stagger: 0.08,
+            clearProps: 'transform,opacity',
+            overwrite: true,
+          });
+          // Sekali jalan → jangan trigger ulang; elemen tetap terlihat.
+          triggers.forEach((t) => t.kill());
         },
       });
     });
