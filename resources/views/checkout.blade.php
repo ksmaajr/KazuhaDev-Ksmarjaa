@@ -179,7 +179,16 @@
                             </div>
                             <p class="i18n" data-en="Continue to the {{ $order->payment_provider === 'PayPal' ? 'PayPal checkout' : 'QRIS payment page' }} to complete your payment. You can reopen this invoice anytime before it expires." data-id="Lanjutkan ke {{ $order->payment_provider === 'PayPal' ? 'checkout PayPal' : 'halaman pembayaran QRIS' }} untuk menyelesaikan pembayaran. Invoice ini dapat dibuka kembali selama belum kedaluwarsa.">Continue to the {{ $order->payment_provider === 'PayPal' ? 'PayPal checkout' : 'QRIS payment page' }} to complete your payment. You can reopen this invoice anytime before it expires.</p>
                             <a class="ck-btn ck-btn-primary ck-btn-full" href="{{ $order->gateway_payment_url }}" target="_blank" rel="noopener noreferrer"><x-icon name="wallet" size="16"/> <span class="i18n" data-en="{{ $order->payment_provider === 'PayPal' ? 'Continue with PayPal' : 'Continue QRIS payment' }}" data-id="{{ $order->payment_provider === 'PayPal' ? 'Lanjutkan dengan PayPal' : 'Lanjutkan pembayaran QRIS' }}">{{ $order->payment_provider === 'PayPal' ? 'Continue with PayPal' : 'Continue QRIS payment' }}</span> <x-icon name="arrow" size="17"/></a>
-                            <div class="ck-invoice-expiry"><x-icon name="clock" size="15"/><small class="i18n" data-en="Payment link expires" data-id="Link pembayaran berakhir">Payment link expires</small><strong>{{ $order->gateway_expires_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') ?? '—' }} WIB</strong></div>
+                            <div class="ck-invoice-expiry">
+                                <x-icon name="clock" size="15"/>
+                                @if($order->payment_provider === 'PayPal')
+                                    <small class="i18n" data-en="Invoice expires" data-id="Invoice kedaluwarsa">Invoice expires</small>
+                                    <strong>{{ $invoiceDeadline->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</strong>
+                                @else
+                                    <small class="i18n" data-en="Payment link expires" data-id="Link pembayaran berakhir">Payment link expires</small>
+                                    <strong>{{ $order->gateway_expires_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') ?? '—' }} WIB</strong>
+                                @endif
+                            </div>
                         </div>
                     @elseif(!$order->gateway_status && ($sumopodReady || $paypalReady))
                         <form class="ck-payarea" method="post" action="{{ route('checkout.payment',$order) }}" data-once>
