@@ -116,33 +116,37 @@
           @php
               $coverGame = $games->get($product->game_ids[0] ?? 0);
               $tier = match(true){ str_contains($product->name,'Starter') => ['starter', __('Starter')], str_contains($product->name,'Standar') || str_contains($product->name,'Standard') => ['standard', __('Standard')], default => ['premium', __('Premium')] };
+              $gameCount = count((array) $product->game_ids);
+              $hasTier = (bool) preg_match('/Starter|Standar|Standard|Premium/i', $product->name);
           @endphp
           <article class="pkg pkg--{{ $tier[0] }}" data-reveal-item data-games="{{ implode(' ', array_map('intval', (array) $product->game_ids)) }}" data-haystack="{{ mb_strtolower($product->name.' '.$product->description) }}">
             <div class="pkg__media">
               @if($coverGame && $coverGame->artworkUrl('banner'))<img src="{{ $coverGame->artworkUrl('banner') }}" alt="{{ $coverGame->name }} banner" loading="lazy">
               @else<span class="pkg__media-placeholder"><x-icon name="gamepad" size="40"/></span>@endif
               <span class="pkg__scrim"></span>
-              <div class="pkg__head">
-                <span class="pkg__game"><x-icon name="gamepad" size="12"/> {{ $coverGame?->name }}</span>
-                <span class="pkg__tier">{{ $tier[1] }}</span>
-              </div>
+              @if($coverGame)
+              <span class="pkg__game"><x-icon name="gamepad" size="12"/> {{ $coverGame->name }}</span>
+              @endif
             </div>
             <div class="pkg__body">
-              <h3 class="pkg__name">{{ $tName($product->name) }}</h3>
+              <div class="pkg__title-row">
+                <h3 class="pkg__name">{{ $tName($product->name) }}</h3>
+                @if($hasTier)<span class="pkg__tier">{{ $tier[1] }}</span>@endif
+              </div>
+              @if($product->description)
               <p class="pkg__desc">{{ $tDesc($product->description) }}</p>
+              @endif
               <div class="pkg__specs">
                 <span class="spec"><x-icon name="clock" size="14"/> {{ $durLabel($product) }}</span>
-                <span class="spec"><x-icon name="grid" size="14"/> {{ count((array) $product->game_ids) }} game</span>
+                <span class="spec__sep" aria-hidden="true">·</span>
+                <span class="spec"><x-icon name="grid" size="14"/> {{ $gameCount }} {{ __($gameCount > 1 ? 'games' : 'game') }}</span>
               </div>
             </div>
             <div class="pkg__foot">
-              <div class="pkg__pricing">
-                <div class="pkg__price-block">
-                  <span class="pkg__from">{{ __('from') }}</span>
-                  <span class="pkg__price">Rp {{ number_format($product->price, 0, ',', '.') }}</span>
-                </div>
-                <span class="pkg__activation"><x-icon name="clock" size="13"/> {{ __('From first activation') }}</span>
+              <div class="pkg__price-row">
+                <span class="pkg__price">Rp {{ number_format($product->price, 0, ',', '.') }}</span>
               </div>
+              <p class="pkg__activation"><x-icon name="shield" size="13"/> {{ __('From first activation') }}</p>
               <button type="button" class="btn btn--primary btn--block" data-open-dialog="checkout-product-{{ $product->id }}">{{ __('Choose Package') }} <x-icon name="arrow" size="16"/></button>
             </div>
           </article>
