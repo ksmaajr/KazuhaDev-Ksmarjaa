@@ -10,6 +10,7 @@ use App\Http\Controllers\DiscordSettingsController;
 use App\Http\Controllers\DiscordSupportController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\GameController;
+use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LicenseController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\NotificationController;
@@ -27,7 +28,7 @@ use App\Http\Middleware\AuthenticateMember;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/lang/{lang}', [App\Http\Controllers\LanguageController::class, 'switch'])->whereIn('lang', ['id', 'en'])->name('lang.switch');
+Route::get('/lang/{lang}', [LanguageController::class, 'switch'])->whereIn('lang', ['id', 'en'])->name('lang.switch');
 Route::get('/game-artwork/{game}/{kind}', [GameController::class, 'artwork'])->where('kind', 'banner|logo')->name('games.artwork');
 Route::get('/screenshots/{screenshot}/image', [ScreenshotController::class, 'image'])->name('screenshots.image');
 Route::prefix('free-access')->name('shortlink.')->group(function (): void {
