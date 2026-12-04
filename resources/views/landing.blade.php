@@ -17,8 +17,9 @@
     </nav>
     <div class="header__actions">
       <div class="lang-switch" role="group" aria-label="{{ __('Change language') }}">
-        <a class="lang-switch__link {{ app()->getLocale() === 'id' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'id']) }}" aria-current="{{ app()->getLocale() === 'id' ? 'true' : 'false' }}">ID</a>
-        <a class="lang-switch__link {{ app()->getLocale() === 'en' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'en']) }}" aria-current="{{ app()->getLocale() === 'en' ? 'true' : 'false' }}">EN</a>
+        @php $currentUri = request()->getRequestUri(); @endphp
+        <a class="lang-switch__link {{ app()->getLocale() === 'id' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'id', 'return' => $currentUri]) }}" aria-current="{{ app()->getLocale() === 'id' ? 'true' : 'false' }}">ID</a>
+        <a class="lang-switch__link {{ app()->getLocale() === 'en' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'en', 'return' => $currentUri]) }}" aria-current="{{ app()->getLocale() === 'en' ? 'true' : 'false' }}">EN</a>
       </div>
       <button type="button" class="btn btn--primary btn--sm" data-open-auth="member" aria-label="{{ __('Member Area') }}"><x-icon name="lock" size="14"/><span class="member-btn__label">{{ __('Member Area') }}</span></button>
     </div>
@@ -161,8 +162,13 @@
                 <h3 class="pkg__name">{{ $product->name }}</h3>
                 @if($hasTier)<span class="pkg__tier">{{ $tier[1] }}</span>@endif
               </div>
-              @if($product->description)
-              <p class="pkg__desc">{{ $product->description ?: __('Device license with access to the listed game(s).') }}</p>
+              @php $descPoints = \App\Support\PackageText::points((string) $product->description); @endphp
+              @if(count($descPoints) === 1)
+              <p class="pkg__desc">{{ $descPoints[0] }}</p>
+              @elseif(count($descPoints) > 1)
+              <ul class="pkg__features">
+                @foreach($descPoints as $point)<li>{{ $point }}</li>@endforeach
+              </ul>
               @endif
               <div class="pkg__specs">
                 <span class="spec"><x-icon name="clock" size="14"/> {{ $durLabel($product) }}</span>
