@@ -81,7 +81,10 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
     Route::post('/discord-settings/commands', [DiscordSettingsController::class, 'commands'])->middleware('throttle:4,1')->name('discord.settings.commands');
     Route::get('/payment-settings', [PaymentSettingsController::class, 'edit'])->name('payments.settings');
     Route::put('/payment-settings/mode', [PaymentSettingsController::class, 'updateMode'])->name('payments.settings.mode');
-    Route::put('/payment-settings/{gateway?}', [PaymentSettingsController::class, 'update'])->name('payments.settings.update');
+    Route::post('/payment-settings/paypal/test', [PaymentSettingsController::class, 'testPaypal'])->name('payments.paypal.test');
+    Route::get('/payment-settings/{gateway}', [PaymentSettingsController::class, 'configure'])->name('payments.gateway.configure');
+    Route::put('/payment-settings/{gateway}', [PaymentSettingsController::class, 'update'])->name('payments.gateway.update');
+    Route::put('/payment-settings', [PaymentSettingsController::class, 'update'])->name('payments.settings.update');
     Route::get('/finance', [FinanceController::class, 'index'])->name('finance.index');
     Route::get('/finance/export', [FinanceController::class, 'export'])->middleware('throttle:10,1')->name('finance.export');
     Route::post('/finance', [FinanceController::class, 'store'])->name('finance.store');
