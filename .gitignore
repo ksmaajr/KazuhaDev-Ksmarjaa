@@ -33,3 +33,6 @@ Thumbs.db
 *.pem
 *.pfx
 *.p12
+
+# Memori lokal — tidak untuk dibagikan ke repo.
+.codebuddy/memory/
