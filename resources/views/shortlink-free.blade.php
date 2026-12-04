@@ -5,8 +5,8 @@
         $status = session('shortlink_status');
         $downloadReady = $ticketActive && $completed === $total;
         $messages = [
-            'discord_required' => ['Join the Discord server to receive your key.', 'Gabung ke server Discord untuk menerima key.'],
-            'discord_joined' => ['Discord membership verified. Your key is ready.', 'Keanggotaan Discord terverifikasi. Key sudah siap.'],
+            'discord_required' => ['Join the Discord server to continue.', 'Gabung ke server Discord untuk melanjutkan.'],
+            'discord_joined' => ['Discord membership verified. Your access is ready.', 'Keanggotaan Discord terverifikasi. Akses Anda siap.'],
             'discord_pending' => ['Finish Discord server screening, then verify again.', 'Selesaikan screening server Discord, lalu verifikasi kembali.'],
             'discord_not_member' => ['You are not a member of the KazuhaDev Discord server yet. Join the server, then verify again.', 'Kamu belum bergabung ke server Discord KazuhaDev. Join server, lalu verifikasi kembali.'],
             'discord_retry' => ['Discord authorization expired or was canceled. Try again.', 'Otorisasi Discord kedaluwarsa atau dibatalkan. Coba lagi.'],
@@ -38,7 +38,7 @@
                 <div class="ov-hero-copy">
                     <div class="ov-kicker"><span></span><div><x-shortlink-text en="FREE DOWNLOAD" id="UNDUHAN GRATIS"/></div></div>
                     <h1>{{ $configuration['application_name'] ?? 'Free Access' }}<span>.</span></h1>
-                    <p><x-shortlink-text en="Complete the checkpoints to generate your download access key." id="Selesaikan checkpoint untuk membuat key akses unduhan."/></p>
+                    <p><x-shortlink-text en="Complete the checkpoints to issue your free license and unlock the download." id="Selesaikan checkpoint untuk menerbitkan lisensi gratis dan membuka unduhan."/></p>
                 </div>
                 @if($active)
                     <div class="shortlink-package">
@@ -101,6 +101,9 @@
                                                 <span><small>KEY VALIDITY</small><strong>{{ (int) $package->ticket_minutes >= 1440 ? intdiv((int) $package->ticket_minutes, 1440).'d '.intdiv((int) $package->ticket_minutes % 1440, 60).'h' : ((int) $package->ticket_minutes >= 60 ? intdiv((int) $package->ticket_minutes, 60).'h '.((int) $package->ticket_minutes % 60).'m' : (int) $package->ticket_minutes.'m') }}</strong></span>
                                             </div>
                                         </div>
+                                        @if(!empty($package->game_ids))
+                                            <div class="shortlink-package-games"><small>INCLUDED GAMES</small><div>@foreach($package->game_ids as $gameId) @if($packageGames->has($gameId))<span>{{ $packageGames->get($gameId)->name }}</span>@endif @endforeach</div></div>
+                                        @endif
                                         <form method="post" action="{{ route('shortlink.start') }}" data-shortlink-progress-form>
                                             @csrf
                                             <input type="hidden" name="package_id" value="{{ $package->id }}">
@@ -135,7 +138,7 @@
                                 <div>
                                     <strong><x-shortlink-text :en="'Checkpoint '.($completed + 1)" :id="'Checkpoint '.($completed + 1)"/></strong>
                                     @if($completed < $required)
-                                        <small><x-shortlink-text en="Unlock your access key" id="Buka akses key"/></small>
+                                        <small><x-shortlink-text en="Issue your free license" id="Buka akses key"/></small>
                                     @else
                                         <small><x-shortlink-text en="Unlock your download" id="Buka akses unduhan"/></small>
                                     @endif
@@ -172,7 +175,7 @@
                                             <strong><x-shortlink-text en="Checkpoint" id="Checkpoint"/> {{ $position }}</strong>
                                             <small>
                                                 @if($position <= $required)
-                                                    <x-shortlink-text en="Access key verification" id="Verifikasi key akses"/>
+                                                    <x-shortlink-text en="Verification checkpoint" id="Verifikasi key akses"/>
                                                 @else
                                                     <x-shortlink-text en="Download verification" id="Verifikasi unduhan"/>
                                                 @endif
@@ -208,7 +211,7 @@
                             </div>
                         @endif
                         @if($discordRequired)
-                            <p><x-shortlink-text en="Join the Discord server to unlock your FREE key." id="Gabung ke server Discord untuk membuka key GRATIS."/></p>
+                            <p><x-shortlink-text en="Join the Discord server to continue your verification." id="Gabung ke server Discord untuk melanjutkan verifikasi."/></p>
                             <form method="post" action="{{ route('shortlink.discord.authorize') }}">
                                 @csrf
                                 <button type="submit" class="btn primary shortlink-action" data-shortlink-ad-action disabled>
@@ -219,18 +222,15 @@
                                 <a class="btn secondary shortlink-action" href="{{ $configuration['discord_invite_url'] }}" target="_blank" rel="noopener noreferrer"><x-shortlink-text en="Join KazuhaDev Discord Server" id="Gabung Server Discord KazuhaDev"/></a>
                             @endif
                         @elseif($ticketActive)
-                            <div class="shortlink-key">
-                                <span class="badge">FREE</span>
-                                <code>{{ $ticket->encrypted_ticket }}</code>
-                            </div>
-                            <button type="button" class="btn secondary shortlink-action" data-copy="{{ $ticket->encrypted_ticket }}">
-                                <x-icon name="copy" size="16"/> <x-shortlink-text en="Copy access key" id="Salin key akses"/>
-                            </button>
-                            <p class="shortlink-key-expiry"><x-icon name="clock" size="15"/> <x-shortlink-text en="Expires" id="Berlaku hingga"/> <time datetime="{{ $ticket->expires_at->toIso8601String() }}">{{ $ticket->expires_at->timezone('Asia/Jakarta')->format('d M Y H:i') }} WIB</time></p>
+                            <p><x-shortlink-text en="Your free license is ready. Use this license key for the Member Portal and ROS Tools. Download access is unlocked separately after all checkpoints are complete." id="Lisensi gratis Anda siap. Gunakan license key ini untuk Member Portal dan ROS Tools. Akses download dibuka terpisah setelah semua checkpoint selesai."/></p>
+                            @if($ticket->licenseKey?->key_value)
+                                <div class="shortlink-key"><span class="badge">FREE LICENSE</span><code>{{ $ticket->licenseKey->key_value }}</code></div>
+                                <button type="button" class="btn secondary shortlink-action" data-copy="{{ $ticket->licenseKey->key_value }}"><x-icon name="copy" size="16"/> <x-shortlink-text en="Copy license key" id="Salin license key"/></button>
+                            @endif
                         @elseif($ticket)
-                            <p><x-shortlink-text en="This key has expired or been revoked." id="Key ini kedaluwarsa atau sudah dicabut."/></p>
+                            <p><x-shortlink-text en="This verification session has expired. Start again to continue." id="Sesi verifikasi ini telah kedaluwarsa. Mulai kembali untuk melanjutkan."/></p>
                         @else
-                            <p><x-shortlink-text en="Your FREE key will appear here after verification." id="Key GRATIS akan tampil di sini setelah verifikasi."/></p>
+                            <p><x-shortlink-text en="Complete the verification checkpoints to receive your free license and unlock the download." id="Selesaikan checkpoint verifikasi untuk menerima lisensi gratis dan membuka unduhan."/></p>
                         @endif
                         @if($downloadReady)
                             <form method="post" action="{{ route('shortlink.download') }}">
@@ -260,8 +260,8 @@
                     </div>
                     <ol class="shortlink-howto-steps">
                         <li><span class="shortlink-howto-number">01</span><span class="shortlink-howto-icon"><x-icon name="package" size="19"/></span><div><strong>Choose a package</strong><p>Pick the access duration that suits you.</p></div></li>
-                        <li><span class="shortlink-howto-number">02</span><span class="shortlink-howto-icon"><x-icon name="shield" size="19"/></span><div><strong>Complete the checkpoints</strong><p>Follow each verification step to unlock your access key.</p></div></li>
-                        <li><span class="shortlink-howto-number">03</span><span class="shortlink-howto-icon"><x-icon name="download" size="19"/></span><div><strong>Get your download</strong><p>Copy your key and continue to the available download.</p></div></li>
+                        <li><span class="shortlink-howto-number">02</span><span class="shortlink-howto-icon"><x-icon name="shield" size="19"/></span><div><strong>Complete the checkpoints</strong><p>Follow each verification step to issue your free license.</p></div></li>
+                        <li><span class="shortlink-howto-number">03</span><span class="shortlink-howto-icon"><x-icon name="download" size="19"/></span><div><strong>Get your download</strong><p>Once verification is complete, continue directly to the download.</p></div></li>
                     </ol>
                     <p class="shortlink-howto-footnote"><x-icon name="info" size="15"/> Your progress is saved in this browser while your session remains valid.</p>
                 </section>

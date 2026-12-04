@@ -51,6 +51,7 @@
 <label>Nama penerima default</label><input name="default_name" maxlength="100" value="Free User" required>
 <label>Nama aplikasi</label><input name="application_name" maxlength="100" placeholder="Nama aplikasi (opsional)">
 <label>Versi aplikasi</label><input name="application_version" maxlength="60" placeholder="Contoh: 1.0.0">
+<x-game-picker :games="$games" id="create-free-package-games"/>
 </section>
 <section class="lk-form-section"><div class="lk-section-title"><span><x-icon name="shield-check" size="16"/></span><div><h3>Verifikasi & durasi</h3><p>Atur jumlah checkpoint dan masa akses.</p></div></div>
 <div class="lk-fields checkpoint-slider-fields">
@@ -76,6 +77,7 @@
 <label>Nama penerima default</label><input name="default_name" maxlength="100" value="{{ $package->default_name }}" required>
 <label>Nama aplikasi</label><input name="application_name" maxlength="100" value="{{ $package->application_name }}">
 <label>Versi aplikasi</label><input name="application_version" maxlength="60" value="{{ $package->application_version }}">
+<x-game-picker :games="$games" :selected="(array) ($package->game_ids ?? [])" :id="'edit-free-package-games-'.$package->id"/>
 </section>
 <section class="lk-form-section"><div class="lk-section-title"><span><x-icon name="shield-check" size="16"/></span><div><h3>Verifikasi & durasi</h3><p>Atur jumlah checkpoint dan masa akses.</p></div></div>
 <div class="lk-fields checkpoint-slider-fields">

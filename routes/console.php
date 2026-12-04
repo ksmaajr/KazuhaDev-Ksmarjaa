@@ -16,7 +16,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('invoices:prune')->everyMinute()->withoutOverlapping();
+Schedule::command('invoices:expire')->everyMinute()->withoutOverlapping();
 
 Artisan::command('shortlink:prune-errors', function (): void {
     ShortlinkActivity::whereIn('event', ['provider_unauthorized', 'provider_unavailable', 'verification_failed'])
