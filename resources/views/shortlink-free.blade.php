@@ -215,7 +215,7 @@
                                     <x-icon name="message" size="16"/> <x-shortlink-text en="Verify Discord Membership" id="Verifikasi Keanggotaan Discord"/>
                                 </button>
                             </form>
-                            @if(in_array($status, ['discord_pending', 'discord_unavailable'], true))
+                            @if(in_array($status, ['discord_not_member', 'discord_pending', 'discord_unavailable'], true) || filled($configuration['discord_invite_url'] ?? null))
                                 <a class="btn secondary shortlink-action" href="{{ $configuration['discord_invite_url'] }}" target="_blank" rel="noopener noreferrer"><x-shortlink-text en="Open Discord invite" id="Buka invite Discord"/></a>
                             @endif
                         @elseif($ticketActive)
