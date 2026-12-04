@@ -48,17 +48,17 @@
       </div>
     </div>
     @php
-        $heroArt = asset('images/hero/ros-hdqwalls.jpg');
         $heroSlides = [
-            ['src' => $heroArt, 'pos' => '50% 32%'],
-            ['src' => $heroArt, 'pos' => '82% 54%'],
+            ['src' => asset('images/hero/ros-netease-1.jpg'), 'pos' => '50% 50%'],
+            ['src' => asset('images/hero/ros-netease-2.jpg'), 'pos' => '50% 50%'],
+            ['src' => asset('images/hero/ros-netease-3.jpg'), 'pos' => '50% 50%'],
         ];
     @endphp
     <div class="hero__media" data-hero-carousel role="region" aria-roledescription="carousel" aria-label="{{ __('Hero gallery') }}" data-autoplay-interval="6000">
       <div class="hero__carousel">
         @foreach($heroSlides as $i => $slide)
         <div class="hero__slide {{ $i === 0 ? 'is-active' : '' }}" data-slide="{{ $i }}" role="group" aria-roledescription="slide" aria-label="{{ __('View') }} {{ $i + 1 }} {{ __('of') }} {{ count($heroSlides) }}" @if($i !== 0) aria-hidden="true" inert @endif>
-          <img class="hero__media-img" src="{{ $slide['src'] }}" alt="" width="3840" height="2160" loading="{{ $i === 0 ? 'eager' : 'lazy' }}" fetchpriority="{{ $i === 0 ? 'high' : 'auto' }}" style="object-position:{{ $slide['pos'] }}">
+          <img class="hero__media-img" src="{{ $slide['src'] }}" alt="" width="1920" height="1080" loading="{{ $i === 0 ? 'eager' : 'lazy' }}" fetchpriority="{{ $i === 0 ? 'high' : 'auto' }}" style="object-position:{{ $slide['pos'] }}">
         </div>
         @endforeach
       </div>
@@ -78,6 +78,20 @@
       <div class="hero__fog hero__fog--a"></div>
       <div class="hero__fog hero__fog--b"></div>
       <div class="hero__scrim"></div>
+    </div>
+  </section>
+  <section class="stats" id="statistik" aria-labelledby="statistik-title">
+    <div class="container stats__inner">
+      <div class="stats__item" data-reveal="up">
+        <span class="stats__icon" aria-hidden="true"><x-icon name="users" size="22"/></span>
+        <span class="stats__value">{{ number_format($stats['members'] ?? 0, 0, ',', '.') }}</span>
+        <span class="stats__label">{{ __('Total Members') }}</span>
+      </div>
+      <div class="stats__item" data-reveal="up">
+        <span class="stats__icon" aria-hidden="true"><x-icon name="shield" size="22"/></span>
+        <span class="stats__value">{{ number_format($stats['active_licenses'] ?? 0, 0, ',', '.') }}</span>
+        <span class="stats__label">{{ __('Active Licenses') }}</span>
+      </div>
     </div>
   </section>
   <section class="section" id="katalog" aria-labelledby="katalog-title">

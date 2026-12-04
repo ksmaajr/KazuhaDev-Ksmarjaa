@@ -56,7 +56,36 @@ class StorefrontController extends Controller
             $videos = collect();
         }
 
-        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout, 'logoUrl' => $logoUrl, 'videos' => $videos]);
+        $stats = $this->landingStats();
+
+        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout, 'logoUrl' => $logoUrl, 'videos' => $videos, 'stats' => $stats]);
+    }
+
+    /**
+     * Statistik landing: total member (key lisensi, abaikan revoked/soft-deleted)
+     * dan total lisensi aktif (tidak revoked dan tidak expired).
+     */
+    private function landingStats(): array
+    {
+        $members = 0;
+        $activeLicenses = 0;
+
+        try {
+            if (! Schema::hasTable('license_keys')) {
+                return ['members' => 0, 'active_licenses' => 0];
+            }
+
+            $members = LicenseKey::whereNull('revoked_at')->count();
+
+            $activeLicenses = LicenseKey::whereNull('revoked_at')
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->count();
+        } catch (\Throwable) {
+            $members = 0;
+            $activeLicenses = 0;
+        }
+
+        return ['members' => $members, 'active_licenses' => $activeLicenses];
     }
 
     public function index(Request $request): View
