@@ -96,10 +96,6 @@
                                                 <span><small>VERIFICATION</small><strong>{{ (int) $package->ticket_checkpoints + (int) $package->download_checkpoints }} {{ ((int) $package->ticket_checkpoints + (int) $package->download_checkpoints) === 1 ? 'step' : 'steps' }}</strong></span>
                                             </div>
                                             <div class="shortlink-package-metric">
-                                                <span class="shortlink-package-metric-icon"><x-icon name="clock" size="15"/></span>
-                                                <span><small>SESSION</small><strong>{{ (int) $package->session_minutes >= 1440 ? intdiv((int) $package->session_minutes, 1440).'d '.intdiv((int) $package->session_minutes % 1440, 60).'h' : ((int) $package->session_minutes >= 60 ? intdiv((int) $package->session_minutes, 60).'h '.((int) $package->session_minutes % 60).'m' : (int) $package->session_minutes.'m') }}</strong></span>
-                                            </div>
-                                            <div class="shortlink-package-metric">
                                                 <span class="shortlink-package-metric-icon"><x-icon name="key" size="15"/></span>
                                                 <span><small>KEY VALIDITY</small><strong>{{ (int) $package->ticket_minutes >= 1440 ? intdiv((int) $package->ticket_minutes, 1440).'d '.intdiv((int) $package->ticket_minutes % 1440, 60).'h' : ((int) $package->ticket_minutes >= 60 ? intdiv((int) $package->ticket_minutes, 60).'h '.((int) $package->ticket_minutes % 60).'m' : (int) $package->ticket_minutes.'m') }}</strong></span>
                                             </div>
@@ -115,6 +111,7 @@
                                     </article>
                             @endforeach
                         </div>
+                        <p class="shortlink-package-swipe-hint" aria-hidden="true"><x-icon name="arrow-left-right" size="14"/> Swipe to explore packages</p>
                     </section>
                 @else
                 <div class="shortlink-public-grid">
