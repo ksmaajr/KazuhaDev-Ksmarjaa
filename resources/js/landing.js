@@ -423,16 +423,29 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
       });
 
       const chunks = $$('.motion-word', heading);
-      gsap.set(chunks, { yPercent: 110, opacity: 0 });
+      gsap.set(chunks, { yPercent: 120, opacity: 0 });
       gsap.timeline({
-        scrollTrigger: { trigger: heading, start: 'top 84%', toggleActions: 'play none none none' },
-      }).to(chunks, {
-        yPercent: 0,
-        opacity: 1,
-        duration: 0.9,
-        ease: 'power3.out',
-        stagger: 0.045,
-      });
+        scrollTrigger: {
+          trigger: heading,
+          start: 'top 90%',
+          end: 'center 40%',
+          scrub: 0.6,
+        },
+      })
+        .to(chunks, {
+          yPercent: 0,
+          opacity: 1,
+          duration: 0.55,
+          ease: 'power3.out',
+          stagger: 0.04,
+        })
+        .to(chunks, {
+          yPercent: -120,
+          opacity: 0,
+          duration: 0.55,
+          ease: 'power2.in',
+          stagger: 0.02,
+        });
     });
   }
 
