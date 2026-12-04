@@ -6,16 +6,20 @@
     <div class="panel-heading"><div><h2>Semua pesanan lisensi</h2><p>Pantau pembeli, status pembayaran, dan penerbitan akses.</p></div><span class="subtle-chip">{{ $orders->total() }} pesanan</span></div>
     <div class="table-scroll bounded-table"><table class="orders-table"><thead><tr><th scope="col"><span class="order-column-heading"><x-icon name="receipt" size="14"/>PESANAN / MEMBER</span></th><th scope="col"><span class="order-column-heading"><x-icon name="package" size="14"/>PAKET</span></th><th scope="col" class="order-amount"><span class="order-column-heading"><x-icon name="wallet" size="14"/>NOMINAL</span></th><th scope="col"><span class="order-column-heading"><x-icon name="shield" size="14"/>STATUS PEMBAYARAN</span></th><th scope="col" class="order-action-column"><span class="order-column-heading"><x-icon name="settings" size="14"/>TINDAKAN</span></th></tr></thead><tbody>
     @forelse($orders as $order)
+        @php($international = $order->internationalInvoiceAmounts())
         <tr>
             <td><div class="order-cell-stack"><button type="button" class="record-link order-number" data-record-url="{{ route('records.show',['order',$order->id]) }}">{{ $order->number }} <x-icon name="arrow" size="13"/></button><div class="order-buyer-line"><span class="order-member"><x-icon name="user" size="13"/>{{ $order->member_name }}</span><span class="order-purpose">{{ $order->purpose==='renewal' ? 'Perpanjangan key' : 'Pembelian key' }}</span></div><time class="order-created" datetime="{{ $order->created_at->toIso8601String() }}"><x-icon name="calendar" size="13"/>{{ $order->created_at->timezone('Asia/Jakarta')->format('d M Y · H:i') }} WIB</time></div></td>
             <td><div class="order-cell-stack"><strong class="order-package">{{ $order->product_name }}</strong><span class="order-secondary order-duration"><x-icon name="clock" size="13"/> {{ \App\Support\LicenseDuration::label($order->duration_seconds ?? $order->days * 86400) }}</span></div></td>
-            <td class="order-amount"><strong>Rp {{ number_format($order->amount,0,',','.') }}</strong></td>
-            <td><div class="order-cell-stack"><span class="badge {{ $order->status==='paid'?'active':($order->status==='pending'?'unbound':'revoked') }}"><i aria-hidden="true"></i>{{ $order->gateway_mode==='sandbox' ? 'DEMO · '.$order->status : ['pending'=>'Menunggu pembayaran','paid'=>'Lunas','cancelled'=>'Dibatalkan'][$order->status] }}</span><span class="order-secondary">{{ ['qris'=>'QRIS','bank_transfer'=>'Transfer bank','e_wallet'=>'E-wallet','cash'=>'Tunai','manual'=>'Manual'][$order->payment_method] ?? $order->payment_method }}@if($order->payment_provider) · {{ $order->payment_provider }}@endif</span></div></td>
+            <td class="order-amount"><div class="order-cell-stack">
+                <strong>Rp {{ number_format($international['idr'] ?? $order->amount, 0, ',', '.') }}</strong>
+                @if($international)<span class="order-secondary">{{ '$'.number_format($international['usd'], 2) }} · bruto</span>@endif
+            </div></td>
+            <td><div class="order-cell-stack"><span class="badge {{ $order->status==='paid'?'active':($order->status==='pending'?'unbound':'revoked') }}"><i aria-hidden="true"></i>{{ $order->gateway_mode==='sandbox' ? 'DEMO · '.$order->status : ['pending'=>'Menunggu pembayaran','paid'=>'Lunas','cancelled'=>'Dibatalkan'][$order->status] }}</span><span class="order-secondary">{{ ['bank_transfer'=>'Transfer bank','e_wallet'=>'E-wallet','cash'=>'Tunai'][$order->payment_method] ?? ($order->paymentMethodLabel() === 'Not selected' ? 'Belum dipilih' : $order->paymentMethodLabel()) }}@if($order->payment_provider && strcasecmp($order->payment_provider, $order->paymentMethodLabel()) !== 0) · {{ $order->payment_provider }}@endif</span></div></td>
             <td class="order-action-column"><div class="order-actions">
                 @if($order->status==='pending')
-                    @if(!$order->gateway_status && !$order->gateway_payment_id)
+                    @if(!$international && !$order->gateway_status && !$order->gateway_payment_id)
                         <button type="button" class="btn primary compact" data-open-dialog="settle-{{ $order->id }}"><x-icon name="check" size="14"/> Verifikasi lunas</button>
-                    @elseif($order->gateway_status)
+                    @elseif($international || $order->gateway_status)
                         <a class="btn secondary compact" href="{{ route('checkout.receipt',$order) }}">Lihat pembayaran <x-icon name="arrow" size="13"/></a>
                     @endif
                     @if($order->canBeCancelled() || $order->canBeDeleted())

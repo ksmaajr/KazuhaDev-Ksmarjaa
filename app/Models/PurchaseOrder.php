@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\StorefrontPricing;
+
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +25,25 @@ class PurchaseOrder extends Model
             'manual' => $this->status === 'paid' && $this->verified_by ? 'Manual' : 'Not selected',
             default => 'Not selected',
         };
+    }
+
+    /** @return array{usd: float, idr: int, rate: float}|null */
+    public function internationalInvoiceAmounts(): ?array
+    {
+        $rate = (float) $this->checkout_usd_rate;
+        if ($rate <= 0) {
+            return null;
+        }
+
+        $usd = $this->gateway_currency === 'USD' && $this->gateway_amount !== null
+            ? (float) $this->gateway_amount
+            : (float) StorefrontPricing::wholeUsd($this->amount, $rate);
+
+        return [
+            'usd' => $usd,
+            'idr' => (int) round($usd * $rate),
+            'rate' => $rate,
+        ];
     }
 
     protected function casts(): array

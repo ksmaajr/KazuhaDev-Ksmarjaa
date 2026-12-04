@@ -78,7 +78,7 @@ class PurchaseService
             if (FinancialTransaction::where('source', ! empty($payment['gateway_verified']) ? 'gateway' : 'manual')->where('external_reference', $reference)->exists()) {
                 throw ValidationException::withMessages(['payment_reference' => 'Referensi pembayaran sudah dipakai.']);
             }
-            if (($locked->gateway_payment_id || $locked->gateway_status) && empty($payment['gateway_verified'])) {
+            if (($locked->gateway_payment_id || $locked->gateway_status || $locked->checkout_usd_rate !== null) && empty($payment['gateway_verified'])) {
                 throw ValidationException::withMessages(['payment_reference' => 'Lewati verifikasi manual: pembayaran ini menunggu webhook gateway terverifikasi.']);
             }
             if ($locked->purpose === 'renewal') {

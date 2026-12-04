@@ -59,8 +59,15 @@ class RecordDetailsController extends Controller
                 $add('Durasi pesanan', LicenseDuration::label($record->duration_seconds ?? $record->days * 86400));
                 $snapshot = $record->game_snapshot;
                 $add('Akses game', $snapshot ? collect($snapshot)->map(fn ($game) => $game['name'].' ('.$game['code'].')')->join(', ') : 'Snapshot nama belum tersedia · ID game: '.implode(', ', $record->game_ids));
-                $add('Total pembayaran', 'Rp '.number_format($record->amount, 0, ',', '.'));
-                $add('Metode pembayaran', ['manual' => 'Manual / belum dirinci', 'qris' => 'QRIS', 'bank_transfer' => 'Transfer bank', 'e_wallet' => 'E-wallet', 'cash' => 'Tunai'][$record->payment_method] ?? $record->payment_method);
+                $international = $record->internationalInvoiceAmounts();
+                if ($international) {
+                    $add('Nominal PayPal', '$'.number_format($international['usd'], 2));
+                    $add('Ekuivalen bruto (IDR)', 'Rp '.number_format($international['idr'], 0, ',', '.'));
+                    $add('Kurs invoice', 'Rp '.rtrim(rtrim(number_format($international['rate'], 6, ',', '.'), '0'), ',').' per $1');
+                } else {
+                    $add('Total pembayaran', 'Rp '.number_format($record->amount, 0, ',', '.'));
+                }
+                $add('Metode pembayaran', ['bank_transfer' => 'Transfer bank', 'e_wallet' => 'E-wallet', 'cash' => 'Tunai'][$record->payment_method] ?? ($record->paymentMethodLabel() === 'Not selected' ? 'Belum dipilih' : $record->paymentMethodLabel()));
                 $add('Penyedia pembayaran', $record->payment_provider);
                 $add('Nama pengirim dana', $record->payer_name);
                 $add('Referensi pembayaran', $record->payment_reference);
