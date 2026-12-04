@@ -47,6 +47,7 @@ class DiscordPublicOrderDelivery
             $pending = $event->action === 'order_created';
             $order = is_string($number) ? PurchaseOrder::where('number', $number)->first([
                 'purpose', 'status', 'gateway_mode', 'gateway_status', 'verified_at', 'verified_by', 'paid_at', 'issued_license_id',
+                'member_name', 'product_name', 'duration_seconds', 'days', 'amount', 'game_snapshot', 'payment_method', 'gateway_fee',
             ]) : null;
             $mode = $order?->gateway_mode ?? ($event->metadata['mode'] ?? null);
             if (! $order || ! in_array($order->purpose, ['purchase', 'renewal'], true) || ! $this->eligible($order, $event, $mode)) {
@@ -56,16 +57,52 @@ class DiscordPublicOrderDelivery
             }
 
             $sandbox = $mode === 'sandbox';
+            $complete = ! $pending;
+            $games = collect($order->game_snapshot ?? [])->map(function ($game): string {
+                return is_array($game) ? (string) ($game['name'] ?? '') : (is_object($game) ? (string) ($game->name ?? '') : '');
+            })->filter()->unique()->values()->all();
+            $gameLabel = $games ? implode(', ', array_slice($games, 0, 5)) : 'Not specified';
+            if (count($games) > 5) {
+                $gameLabel .= ' +'.(count($games) - 5).' more';
+            }
+            $customer = trim((string) $order->member_name) ?: 'Guest customer';
+            $package = trim((string) $order->product_name) ?: ($order->purpose === 'renewal' ? 'License renewal' : 'License package');
+            $duration = (int) ($order->duration_seconds ?? ((int) $order->days * 86400));
+            $durationLabel = $duration >= 86400 && $duration % 86400 === 0
+                ? (int) ($duration / 86400).' day(s)'
+                : ($duration >= 3600 ? (int) floor($duration / 3600).' hour(s)' : max(1, (int) ceil($duration / 60)).' minute(s)');
+            $method = strtoupper(str_replace('_', ' ', (string) ($order->payment_method ?: 'Gateway')));
+            $safe = static fn (string $value, int $limit = 100): string => mb_substr(preg_replace('/[\x00-\x1F\x7F@]/u', '', $value) ?? '', 0, $limit);
+            $statusTitle = $sandbox
+                ? ($complete ? '🧪  SANDBOX PAYMENT SIMULATED' : '🧪  SANDBOX · PAYMENT READY')
+                : ($complete ? '✅  PAYMENT VERIFIED' : '🛒  NEW ORDER · AWAITING PAYMENT');
+            $fields = [
+                ['name' => '👤 Customer', 'value' => $safe($customer, 100), 'inline' => true],
+                ['name' => '📦 Package', 'value' => $safe($package, 100).' · '.$durationLabel, 'inline' => true],
+                ['name' => '🎮 Game', 'value' => $safe($gameLabel, 180), 'inline' => false],
+                ['name' => '💰 Total', 'value' => 'Rp'.number_format((int) $order->amount, 0, ',', '.'), 'inline' => true],
+                ['name' => '🧾 Invoice', 'value' => '`'.$safe((string) $number, 40).'`', 'inline' => true],
+                ['name' => '💳 Payment', 'value' => $safe($method, 40), 'inline' => true],
+                ['name' => '🌐 Environment', 'value' => $sandbox ? 'Sandbox / Demo' : 'Production', 'inline' => true],
+            ];
+            if ($complete) {
+                $fields[] = ['name' => '📌 Result', 'value' => $sandbox ? 'Demo transaction completed' : 'Payment verified · license processed', 'inline' => false];
+            }
             $status = $this->transport->send($event->id, $channel, [
                 'nonce' => 'kz-public-'.substr(hash('sha256', (string) $event->id), 0, 15),
                 'enforce_nonce' => true,
                 'allowed_mentions' => ['parse' => []],
                 'embeds' => [[
-                    'title' => $sandbox ? ($pending ? 'SANDBOX · Awaiting Payment' : 'SANDBOX · Simulation Complete')
-                        : ($pending ? 'Awaiting Payment' : 'Payment Verified'),
-                    'description' => $order->purpose === 'renewal' ? 'License Renewal' : 'New License Purchase',
-                    'color' => $sandbox ? 0xA855F7 : ($pending ? 0xF59E0B : 0x22C55E),
-                    'footer' => ['text' => 'KazuhaDev · Order Activity'],
+                    'author' => ['name' => 'KazuhaDev  •  LICENSE STORE', 'icon_url' => 'https://ros.kazuhadev.com/kz-brand.webp'],
+                    'title' => $statusTitle,
+                    'description' => $order->purpose === 'renewal'
+                        ? 'A license renewal order has been created.'
+                        : 'A new license purchase has been recorded.',
+                    'color' => $sandbox ? 0xA855F7 : ($complete ? 0x22C55E : 0xF59E0B),
+                    'fields' => $fields,
+                    'thumbnail' => ['url' => 'https://ros.kazuhadev.com/kz-brand.webp'],
+                    'timestamp' => now()->toIso8601String(),
+                    'footer' => ['text' => 'KazuhaDev  •  Order Activity  •  '.($sandbox ? 'DEMO ONLY' : 'LIVE TRANSACTION')],
                 ]],
             ], publicOrder: true);
             if ($status !== 'sent' && $status !== 'already-claimed') {
