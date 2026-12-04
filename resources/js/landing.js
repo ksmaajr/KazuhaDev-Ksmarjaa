@@ -833,6 +833,22 @@ gsap.registerPlugin(ScrollTrigger);
   }
 
   function bootLanding() {
+    // Refresh/reload → selalu kembali ke atas halaman (matikan pemulihan posisi scroll browser).
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    // Paksa ke atas beberapa kali singkat (init + rAF + setelah load) agar menang
+    // atas restore posisi scroll yang dilakukan browser setelah halaman selesai dimuat.
+    const toTop = () => window.scrollTo(0, 0);
+    const settleTop = () => {
+      toTop();
+      let ticks = 0;
+      const id = setInterval(() => {
+        if (window.scrollY <= 0 || ++ticks > 40) { clearInterval(id); return; }
+        toTop();
+      }, 50);
+    };
+    settleTop();
+    window.addEventListener('load', settleTop, { once: true });
+
     const safe = (fn) => {
       try {
         fn();
