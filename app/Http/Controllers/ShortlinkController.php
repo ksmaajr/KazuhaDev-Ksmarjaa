@@ -252,7 +252,7 @@ class ShortlinkController extends Controller
         return redirect()->away('https://discord.com/oauth2/authorize?'.http_build_query([
             'client_id' => config('discord.application_id'),
             'response_type' => 'code',
-            'scope' => 'identify guilds.join',
+            'scope' => 'identify',
             'redirect_uri' => route('shortlink.discord.callback'),
             'state' => $state,
         ], encoding_type: PHP_QUERY_RFC3986), 303);
