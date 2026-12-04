@@ -256,6 +256,11 @@ class StorefrontController extends Controller
         app(PurchaseService::class)->expireUnpaid($order);
         $order = $order->fresh();
 
+        if ($order->status === 'pending' && $order->gateway_status === 'pending_review' && $order->payment_provider === 'PayPal') {
+            rescue(fn () => app(\App\Services\PaypalService::class)->refreshPendingReview($order, $request->ip()));
+            $order->refresh();
+        }
+
         return response()->json(['status' => $order->status, 'gateway_status' => $order->gateway_status, 'updated' => $order->updated_at->toIso8601String()])->header('Cache-Control', 'private, no-store');
     }
 }

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\LicenseEvent;
 use App\Models\PurchaseOrder;
 use App\Support\PaypalSettings;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -17,7 +18,7 @@ class PaypalService
         return $mode === 'production' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
     }
 
-    private function accessToken(string $mode): string
+    private function accessToken(string $mode, int $timeout = 15): string
     {
         $clientId = PaypalSettings::secret('client_id', $mode);
         $clientSecret = PaypalSettings::secret('client_secret', $mode);
@@ -26,7 +27,7 @@ class PaypalService
         }
 
         $response = Http::acceptJson()->asForm()->withBasicAuth($clientId, $clientSecret)
-            ->connectTimeout(5)->timeout(15)
+            ->connectTimeout(min(5, $timeout))->timeout($timeout)
             ->post($this->baseUrl($mode).'/v1/oauth2/token', ['grant_type' => 'client_credentials']);
 
         $token = $response->json('access_token');
@@ -196,6 +197,25 @@ class PaypalService
         }
 
         return $this->settleCapturedOrder($order, $paypalOrderId, $payload, $ip);
+    }
+
+    public function refreshPendingReview(PurchaseOrder $order, ?string $ip = null): void
+    {
+        $paypalOrderId = $order->gateway_payment_id;
+        if ($order->payment_provider !== 'PayPal' || $order->status !== 'pending'
+            || $order->gateway_status !== 'pending_review' || ! $paypalOrderId
+            || ! Cache::add('paypal:review:'.$order->id, true, 8)) {
+            return;
+        }
+
+        $mode = $order->gateway_mode;
+        $token = $this->accessToken($mode, 3);
+        $lookup = Http::acceptJson()->withToken($token)->connectTimeout(2)->timeout(3)
+            ->get($this->baseUrl($mode).'/v2/checkout/orders/'.rawurlencode($paypalOrderId));
+
+        if ($lookup->successful() && $lookup->json('purchase_units.0.payments.captures.0.status') === 'COMPLETED') {
+            $this->settleCapturedOrder($order, $paypalOrderId, $lookup->json(), $ip);
+        }
     }
 
     private function settleCapturedOrder(PurchaseOrder $order, string $paypalOrderId, mixed $payload, ?string $ip): PurchaseOrder
