@@ -11,13 +11,6 @@
     $statusKey = $isPaid ? 'ok' : ($isCancelled ? 'no' : ($confirming ? 'wait' : 'pend'));
     $amountEn = $isPaid ? ($order->gateway_mode==='sandbox'?'Confirmed · simulation':'Paid · verified') : ($isCancelled ? 'Order cancelled' : 'Not paid yet');
     $amountId = $isPaid ? ($order->gateway_mode==='sandbox'?'Terkonfirmasi · simulasi':'Lunas · terverifikasi') : ($isCancelled ? 'Pesanan dibatalkan' : 'Belum dibayar');
-    $fmt = fn ($v) => \App\Support\Money::format((int) $v, $order->currency ?: 'IDR');
-    $base = $order->base_amount ?? $order->amount;
-    $prodDisc = (int) $order->product_discount_amount;
-    $couponDisc = (int) ($order->coupon_discount_amount ?? 0);
-    $hasProdDisc = $prodDisc > 0;
-    $hasCoupon = !empty($order->coupon_code);
-    $editablePrice = $order->status === 'pending' && ! $order->gateway_status && ! $order->gateway_payment_id && ! $order->gateway_payment_url;
 @endphp
 <div class="cko" data-invoice-state="{{ $invoiceState }}" data-payment-watch="{{ route('checkout.status',$order) }}" data-order-status="{{ $order->status }}" data-gateway-status="{{ $order->gateway_status }}">
 
@@ -78,7 +71,7 @@
             <div class="ck-pkg">
                 <h2 class="ck-name">{{ $order->product_name }}</h2>
                 <p class="ck-meta">
-                    <span class="i18n" data-en="Duration: {{ $order->is_lifetime ? 'Lifetime' : \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}" data-id="Durasi: {{ $order->is_lifetime ? 'Lifetime' : \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'id') }}">Duration: {{ $order->is_lifetime ? 'Lifetime' : \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}</span>
+                    <span class="i18n" data-en="Duration: {{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}" data-id="Durasi: {{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'id') }}">Duration: {{ \App\Support\LicenseDuration::localizedLabel($order->duration_seconds ?? $order->days*86400, 'en') }}</span>
                     <span class="ck-meta-sep" aria-hidden="true">·</span>
                     <span class="i18n" data-en="{{ $renew?'Renewal':'New key purchase' }}" data-id="{{ $renew?'Perpanjangan':'Pembelian key baru' }}">{{ $renew?'Renewal':'New key purchase' }}</span>
                     @if(!empty($order->game_snapshot))
@@ -93,53 +86,19 @@
             </div>
             <div class="ck-total">
                 <span class="ck-total-label i18n" data-en="Total" data-id="Total">Total</span>
-                <strong class="ck-amount">{{ $fmt($order->amount) }}</strong>
+                <strong class="ck-amount"><small>Rp</small> {{ number_format($order->amount,0,',','.') }}</strong>
                 <span class="ck-badge ck-badge-{{ $statusKey }}">
                     <i aria-hidden="true"></i>
                     <span class="i18n" data-en="{{ $amountEn }}" data-id="{{ $amountId }}">{{ $amountEn }}</span>
                 </span>
             </div>
         </div>
-        @if($hasProdDisc || $hasCoupon)
-        <div class="ck-breakdown" aria-label="Price breakdown">
-            @if($base > 0 && ($hasProdDisc || $hasCoupon))
-            <div class="ck-line"><span class="i18n" data-en="Base price" data-id="Harga normal">Base price</span><span>{{ $fmt($base) }}</span></div>
-            @endif
-            @if($hasProdDisc)
-            <div class="ck-line is-discount"><span class="i18n" data-en="Product discount ({{ $order->product_discount_percent }}%)" data-id="Diskon produk ({{ $order->product_discount_percent }}%)">Product discount ({{ $order->product_discount_percent }}%)</span><span>−{{ $fmt($prodDisc) }}</span></div>
-            @endif
-            @if($hasCoupon)
-            <div class="ck-line is-discount"><span class="i18n" data-en="Coupon {{ $order->coupon_code }}" data-id="Kupon {{ $order->coupon_code }}">Coupon {{ $order->coupon_code }}</span><span>−{{ $fmt($couponDisc) }}</span></div>
-            @endif
-            <div class="ck-line is-total"><span class="i18n" data-en="Total due" data-id="Total tagihan">Total due</span><span>{{ $fmt($order->amount) }}</span></div>
-        </div>
-        @endif
         <div class="ck-ref-row">
             <span class="ck-ref-label i18n" data-en="Invoice" data-id="Invoice">Invoice</span>
             <code>{{ $order->number }}</code>
             <button type="button" class="ck-copy" data-copy="{{ $order->number }}" aria-label="Copy invoice number"><x-icon name="copy" size="15"/></button>
         </div>
     </section>
-
-    @if($editablePrice)
-    <section class="ck-coupon" aria-label="Coupon">
-        @if($hasCoupon)
-        <div class="ck-coupon-applied">
-            <span class="ck-coupon-tag"><x-icon name="tag" size="15"/> Kupon <code>{{ $order->coupon_code }}</code></span>
-            <form method="post" action="{{ route('checkout.coupon.remove',$order) }}" data-once>@csrf @method('DELETE')<button type="submit" class="ck-btn ck-btn-ghost"><span class="i18n" data-en="Remove" data-id="Hapus">Remove</span></button></form>
-        </div>
-        @else
-        <form method="post" action="{{ route('checkout.coupon.apply',$order) }}" class="ck-coupon-form" data-coupon-form>
-            @csrf
-            <input type="text" name="coupon_code" maxlength="40" placeholder="Kode kupon" aria-label="Kode kupon" required>
-            <button type="submit" class="ck-btn ck-btn-ghost" data-coupon-submit><span class="i18n" data-en="Apply coupon" data-id="Terapkan kupon">Apply coupon</span></button>
-        </form>
-        @endif
-        @error('coupon_code')<p class="ck-coupon-error">{{ $message }}</p>@enderror
-        @error('coupon')<p class="ck-coupon-error">{{ $message }}</p>@enderror
-        @if($hasCoupon)<p class="ck-coupon-hint i18n" data-en="Coupon applied to this invoice." data-id="Kupon diterapkan pada invoice ini.">Coupon applied to this invoice.</p>@endif
-    </section>
-    @endif
 
     <section class="ck-details">
         <div class="ck-detail">
@@ -191,9 +150,6 @@
     @elseif($isCancelled)
         <a class="ck-btn ck-btn-ghost ck-btn-full" href="{{ route('shop') }}"><x-icon name="shopping" size="16"/> <span class="i18n" data-en="Back to packages" data-id="Kembali ke paket">Back to packages</span></a>
     @elseif($selecting)
-        @if($order->currency !== 'IDR')
-        <div class="ck-notice"><x-icon name="info" size="20"/><div><strong class="i18n" data-en="USD payment not auto-available" data-id="Pembayaran USD belum tersedia otomatis">USD payment not auto-available</strong><p class="i18n" data-en="Auto payment methods currently support IDR only. Contact admin with your invoice number to settle this order." data-id="Metode pembayaran otomatis saat ini hanya mendukung IDR. Hubungi admin dengan nomor invoice untuk menyelesaikan pesanan ini.">Auto payment methods currently support IDR only. Contact admin with your invoice number to settle this order.</p></div></div>
-        @else
         <form class="ck-payarea" method="post" action="{{ route('checkout.payment',$order) }}" data-once>
             @csrf
             <fieldset class="ck-methods">
@@ -229,13 +185,12 @@
             </div>
             <button type="submit" class="ck-btn ck-btn-primary ck-btn-full"><x-icon name="wallet" size="16"/> <span class="i18n" data-en="Continue to payment" data-id="Lanjutkan ke pembayaran">Continue to payment</span> <x-icon name="arrow" size="17"/></button>
         </form>
-        @endif
     @endif
 
 </div>
     <style>
-    .checkout-shell,.cko{--ck-bg:#0e0b15;--ck-surf:#171022;--ck-surf-2:#1d1529;--ck-line:oklch(72% .04 310 / .16);--ck-line-soft:oklch(72% .04 310 / .09);--ck-text:#ece7f5;--ck-muted:#a89dc1;--ck-accent:#b18cff;--ck-ok:#58d68d;--ck-warn:#f0b45b;--ck-danger:#f0848a}
-    .cko{margin-inline:auto;max-width:840px;padding:0 24px 56px;font-family:var(--font-sans,var(--font-ui,inherit));color:var(--ck-text);display:flex;flex-direction:column;gap:32px}
+    .cko{--ck-bg:#0e0b15;--ck-surf:#171022;--ck-surf-2:#1d1529;--ck-line:oklch(72% .04 310 / .16);--ck-line-soft:oklch(72% .04 310 / .09);--ck-text:#ece7f5;--ck-muted:#a89dc1;--ck-accent:#b18cff;--ck-ok:#58d68d;--ck-warn:#f0b45b;--ck-danger:#f0848a;
+      margin-inline:auto;max-width:840px;padding:0 24px 56px;font-family:var(--font-sans,var(--font-ui,inherit));color:var(--ck-text);display:flex;flex-direction:column;gap:32px}
     .cko a{color:var(--ck-accent);text-decoration:none}
     .cko code{font-family:var(--font-mono,ui-monospace,monospace);font-size:.92em}
     /* stepper */
@@ -288,19 +243,6 @@
     .ck-badge-no i{background:var(--ck-danger)}
     .ck-badge-sandbox{color:var(--ck-warn);background:oklch(80% .14 80 / .14);border-color:oklch(80% .14 80 / .28)}
     .ck-ref-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ck-muted);border-top:1px solid var(--ck-line-soft);padding-top:12px}
-    .ck-breakdown{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--ck-line-soft);padding-top:12px;font-size:14px}
-    .ck-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:var(--ck-muted)}
-    .ck-line.is-discount{color:var(--ck-ok)}
-    .ck-line.is-total{border-top:1px solid var(--ck-line-soft);margin-top:4px;padding-top:8px;font-weight:650;color:var(--ck-text);font-size:16px}
-    .ck-coupon{display:flex;flex-direction:column;gap:10px;background:var(--ck-surf);border:1px dashed var(--ck-line);border-radius:12px;padding:14px 16px}
-    .ck-coupon-form{display:flex;gap:10px}
-    .ck-coupon-form input{flex:1;min-width:0;background:var(--ck-surf-2);border:1px solid var(--ck-line);border-radius:10px;color:var(--ck-text);padding:0 14px;min-height:44px;font-size:14px}
-    .ck-coupon-form input:focus{outline:2px solid var(--ck-accent);outline-offset:1px}
-    .ck-coupon-applied{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-    .ck-coupon-tag{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ck-text)}
-    .ck-coupon-tag code{color:var(--ck-accent);background:var(--ck-surf-2);border:1px solid var(--ck-line);padding:2px 8px;border-radius:7px}
-    .ck-coupon-error{font-size:12.5px;color:var(--ck-danger);margin:0}
-    .ck-coupon-hint{font-size:12.5px;color:var(--ck-muted);margin:0}
     .ck-ref-label{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--ck-muted)}
     .ck-ref-row code{color:var(--ck-text)}
     .ck-copy{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;border:1px solid var(--ck-line);background:transparent;color:var(--ck-muted);cursor:pointer}
@@ -361,25 +303,8 @@
     .ck-back{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ck-muted)}
     .ck-back:hover{color:var(--ck-accent)}
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-    .checkout-shell{background:var(--ck-bg)!important;color:var(--ck-text)}
-    .ck-page-header{max-width:840px;width:100%;margin:0 auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--ck-line-soft)}
-    .ck-brand-link{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ck-text);flex-shrink:0}
-    .ck-brand-mark{width:36px;height:36px;border-radius:10px;object-fit:cover}
-    .ck-brand-copy{display:flex;flex-direction:column;line-height:1.1}
-    .ck-brand-copy strong{font-size:15px;font-weight:700;letter-spacing:-.02em;color:var(--ck-text)}
-    .ck-brand-copy small{font-size:10px;letter-spacing:.12em;color:var(--ck-muted);font-weight:600;margin-top:2px}
-    .ck-site-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
-    .ck-text-link{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:9px;color:var(--ck-muted);font-size:13px;font-weight:600;text-decoration:none;transition:color .15s,background .15s}
-    .ck-text-link:hover{color:var(--ck-text);background:var(--ck-surf)}
-    .ck-secondary-cta{padding:8px 12px;font-size:13px;min-height:36px}
-    .ck-lang{display:inline-flex;align-items:center;background:var(--ck-surf);border:1px solid var(--ck-line);border-radius:9px;padding:2px}
-    .ck-lang-btn{border:0;background:transparent;color:var(--ck-muted);font-size:11px;font-weight:700;padding:5px 9px;border-radius:7px;cursor:pointer;transition:color .15s,background .15s}
-    .ck-lang-btn.is-active,.ck-lang-btn:hover{background:var(--ck-surf-2);color:var(--ck-text)}
-    .ck-page-footer{max-width:840px;width:100%;margin:auto auto 0;padding:20px 24px 32px;border-top:1px solid var(--ck-line-soft);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--ck-muted);font-size:12px}
-    .ck-footer-copy,.ck-license-note{margin:0;display:inline-flex;align-items:center;gap:6px}
+    .checkout-shell{background:var(--ck-bg)!important}
     @media(max-width:720px){
-      .ck-page-header{padding:14px 16px;flex-wrap:wrap}
-      .ck-page-footer{padding:18px 16px 28px}
       .cko{max-width:100%;padding:0 16px 48px;gap:26px}
       .ck-title{font-size:22px}
       .ck-summary-main{flex-direction:column;gap:14px}

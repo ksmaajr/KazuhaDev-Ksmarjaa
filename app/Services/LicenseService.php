@@ -18,9 +18,8 @@ class LicenseService
     {
         return DB::transaction(function () use ($data, $actorId, $ip, $package): array {
             $plain = 'KF-'.implode('-', str_split(strtoupper(bin2hex(random_bytes(16))), 8));
-            $isLifetime = ! empty($data['is_lifetime']);
-            $duration = $isLifetime ? 0 : LicenseDuration::seconds($data);
-            $license = LicenseKey::create(['label' => $data['label'], 'member_name' => $data['member_name'] ?? $data['label'], 'notes' => $data['notes'] ?? null, 'key_hash' => hash('sha256', $plain), 'key_hint' => 'KF-'.substr($plain, 3, 4).'••••'.substr($plain, -4), 'duration_seconds' => $duration, 'is_lifetime' => $isLifetime, 'key_value' => $plain, 'expires_at' => null]);
+            $duration = LicenseDuration::seconds($data);
+            $license = LicenseKey::create(['label' => $data['label'], 'member_name' => $data['member_name'] ?? $data['label'], 'notes' => $data['notes'] ?? null, 'key_hash' => hash('sha256', $plain), 'key_hint' => 'KF-'.substr($plain, 3, 4).'••••'.substr($plain, -4), 'duration_seconds' => $duration, 'key_value' => $plain, 'expires_at' => null]);
             $license->games()->sync($data['game_ids'] ?? [Game::where('code', 'rules-of-survival')->firstOrFail()->id]);
             $reference = null;
             if ($package !== null && (int) $package['price'] > 0) {
@@ -58,7 +57,7 @@ class LicenseService
             if ($license->revoked_at) {
                 return $this->deny($license, 'revoked', 403, $ip, $fingerprint);
             }
-            if (! $license->is_lifetime && $license->expires_at?->lessThanOrEqualTo(now())) {
+            if ($license->expires_at?->lessThanOrEqualTo(now())) {
                 return $this->deny($license, 'expired', 403, $ip, $fingerprint);
             }
             $game = Game::where('code', $gameCode)->lockForUpdate()->first();
@@ -78,9 +77,7 @@ class LicenseService
                 $license->hwid = $hwid;
                 if ($license->activated_at === null) {
                     $license->activated_at = now();
-                    if (! $license->is_lifetime) {
-                        $license->expires_at = now()->addSeconds($license->duration_seconds);
-                    }
+                    $license->expires_at = now()->addSeconds($license->duration_seconds);
                 }
                 $license->bound_at = now();
                 $newlyBound = true;
@@ -104,8 +101,7 @@ class LicenseService
                     'games' => $license->games()->get(['games.code', 'games.name'])->map(fn (Game $accessGame): array => ['code' => $accessGame->code, 'name' => $accessGame->name])->all()],
                 'game' => ['code' => $game->code, 'name' => $game->name], 'license_id' => $license->id, 'label' => $license->label, 'status' => 'active', 'hwid_bound' => true, 'newly_bound' => $newlyBound,
                 'created_at' => $license->created_at->toIso8601String(), 'activated_at' => $license->activated_at?->toIso8601String(),
-                'expires_at' => $license->expires_at?->toIso8601String(), 'remaining_seconds' => $license->is_lifetime ? null : max(0, $license->expires_at->getTimestamp() - now()->getTimestamp()),
-                'is_lifetime' => $license->is_lifetime,
+                'expires_at' => $license->expires_at->toIso8601String(), 'remaining_seconds' => max(0, $license->expires_at->getTimestamp() - now()->getTimestamp()),
                 'server_time' => now()->toIso8601String(), 'heartbeat_interval' => (int) Setting::valueFor('heartbeat_interval', '60'),
             ]]];
         }, 3);
@@ -152,9 +148,6 @@ class LicenseService
             if ($locked->revoked_at) {
                 throw ValidationException::withMessages(['days' => 'Key yang dicabut tidak dapat diperpanjang.']);
             }
-            if ($locked->is_lifetime) {
-                throw ValidationException::withMessages(['days' => 'Key Lifetime tidak memerlukan perpanjangan.']);
-            }
 
             $update = ['duration_seconds' => $locked->duration_seconds + $seconds];
             if ($locked->activated_at !== null) {
@@ -171,7 +164,7 @@ class LicenseService
         DB::transaction(function () use ($license, $data, $actorId, $ip): void {
             $locked = LicenseKey::whereKey($license->id)->lockForUpdate()->firstOrFail();
             if (isset($data['days']) || isset($data['hours'])) {
-                if ($locked->is_lifetime || $locked->activated_at !== null || $locked->revoked_at) {
+                if ($locked->activated_at !== null || $locked->revoked_at) {
                     throw ValidationException::withMessages([isset($data['hours']) ? 'hours' : 'days' => 'Durasi key yang sudah aktif diubah melalui menu Perpanjang.']);
                 }
                 $locked->duration_seconds = LicenseDuration::seconds($data);

@@ -3,7 +3,6 @@
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\CouponController;
 use App\Http\Controllers\DiscordAccountController;
 use App\Http\Controllers\DiscordJoinController;
 use App\Http\Controllers\DiscordPublicationController;
@@ -11,7 +10,6 @@ use App\Http\Controllers\DiscordSettingsController;
 use App\Http\Controllers\DiscordSupportController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\GameController;
-use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LicenseController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\NotificationController;
@@ -29,11 +27,15 @@ use App\Http\Middleware\AuthenticateMember;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/lang/{lang}', [LanguageController::class, 'switch'])->whereIn('lang', ['id', 'en'])->name('lang.switch');
-Route::get('/currency/{currency}', [StorefrontController::class, 'switchCurrency'])->whereIn('currency', ['idr', 'usd'])->name('currency.switch');
+Route::get('/lang/{lang}', function (string $lang) {
+    $lang = in_array($lang, ['id', 'en'], true) ? $lang : 'en';
+    session()->put('locale', $lang);
+    app()->setLocale($lang);
+
+    return redirect()->back();
+})->whereIn('lang', ['id', 'en'])->name('lang.switch');
 Route::get('/game-artwork/{game}/{kind}', [GameController::class, 'artwork'])->where('kind', 'banner|logo')->name('games.artwork');
 Route::get('/screenshots/{screenshot}/image', [ScreenshotController::class, 'image'])->name('screenshots.image');
-Route::redirect('/shortlink', '/free-access');
 Route::prefix('free-access')->name('shortlink.')->group(function (): void {
     Route::get('/', [ShortlinkController::class, 'show'])->name('free');
     Route::post('/start', [ShortlinkController::class, 'start'])->middleware('throttle:12,1,shortlink-start')->block(15, 10)->name('start');
@@ -50,8 +52,6 @@ Route::get('/payment/cancel', [StorefrontController::class, 'paymentReturn'])->m
 Route::get('/checkout/{order:number}', [StorefrontController::class, 'receipt'])->name('checkout.receipt');
 Route::get('/checkout/{order:number}/status', [StorefrontController::class, 'status'])->middleware('throttle:60,1')->name('checkout.status');
 Route::post('/checkout/{order:number}/payment', [StorefrontController::class, 'payment'])->middleware('throttle:10,1')->name('checkout.payment');
-Route::post('/checkout/{order:number}/coupon', [StorefrontController::class, 'applyCoupon'])->middleware('throttle:10,1')->name('checkout.coupon.apply');
-Route::delete('/checkout/{order:number}/coupon', [StorefrontController::class, 'removeCoupon'])->middleware('throttle:10,1')->name('checkout.coupon.remove');
 Route::post('/checkout/{order:number}/discord', [StorefrontController::class, 'linkDiscord'])->middleware('throttle:10,1')->name('checkout.discord');
 Route::post('/checkout/{order:number}/cancel', [StorefrontController::class, 'cancel'])->middleware('throttle:10,1')->name('checkout.cancel');
 Route::middleware('guest')->group(function (): void {
@@ -67,7 +67,6 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
         Route::patch('/keys/{ticket}/expiry', [ShortlinkAdminController::class, 'expiry'])->name('expiry');
         Route::get('/settings', [ShortlinkAdminController::class, 'settings'])->name('settings');
         Route::patch('/settings', [ShortlinkAdminController::class, 'save'])->name('save');
-        Route::get('/packages', [ShortlinkAdminController::class, 'settings'])->name('packages');
     });
     Route::get('/discord/account', [DiscordAccountController::class, 'show'])->name('discord.account.admin');
     Route::post('/discord/account', [DiscordAccountController::class, 'authorizeLink'])->middleware('throttle:8,1')->name('discord.account.admin.authorize');
@@ -82,26 +81,15 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
     Route::post('/discord-settings/test', [DiscordSettingsController::class, 'test'])->middleware('throttle:4,1')->name('discord.settings.test');
     Route::post('/discord-settings/commands', [DiscordSettingsController::class, 'commands'])->middleware('throttle:4,1')->name('discord.settings.commands');
     Route::get('/payment-settings', [PaymentSettingsController::class, 'edit'])->name('payments.settings');
-    Route::put('/payment-settings/mode', [PaymentSettingsController::class, 'updateMode'])->name('payments.settings.mode');
-    Route::post('/payment-settings/paypal/test', [PaymentSettingsController::class, 'testPaypal'])->name('payments.paypal.test');
-    Route::get('/payment-settings/{gateway}', [PaymentSettingsController::class, 'configure'])->name('payments.gateway.configure');
-    Route::put('/payment-settings/{gateway}', [PaymentSettingsController::class, 'update'])->name('payments.gateway.update');
     Route::put('/payment-settings', [PaymentSettingsController::class, 'update'])->name('payments.settings.update');
     Route::get('/finance', [FinanceController::class, 'index'])->name('finance.index');
     Route::get('/finance/export', [FinanceController::class, 'export'])->middleware('throttle:10,1')->name('finance.export');
     Route::post('/finance', [FinanceController::class, 'store'])->name('finance.store');
     Route::post('/finance/{transaction}/void', [FinanceController::class, 'void'])->name('finance.void');
-    Route::get('/coupons', [CouponController::class, 'index'])->name('coupons.index');
-    Route::post('/coupons', [CouponController::class, 'store'])->name('coupons.store');
-    Route::post('/coupons/generate', [CouponController::class, 'generate'])->name('coupons.generate');
-    Route::put('/coupons/{coupon}', [CouponController::class, 'update'])->name('coupons.update');
-    Route::post('/coupons/{coupon}/toggle', [CouponController::class, 'toggle'])->name('coupons.toggle');
-    Route::delete('/coupons/{coupon}', [CouponController::class, 'destroy'])->name('coupons.destroy');
     Route::get('/products', [PurchaseController::class, 'products'])->name('products.index');
     Route::get('/records/{kind}/{id}', [RecordDetailsController::class, 'admin'])->whereNumber('id')->name('records.show');
     Route::get('/orders', [PurchaseController::class, 'index'])->name('orders.index');
     Route::post('/products', [PurchaseController::class, 'product'])->name('products.store');
-    Route::post('/products/preview', [PurchaseController::class, 'previewDescription'])->name('products.preview');
     Route::put('/products/{product}', [PurchaseController::class, 'updateProduct'])->name('products.update');
     Route::post('/products/{product}/toggle', [PurchaseController::class, 'toggle'])->name('products.toggle');
     Route::get('/screenshots', [ScreenshotController::class, 'index'])->name('screenshots.index');

@@ -1,7 +1,6 @@
 <x-landing-layout :title="__('KazuhaDev — Game Access for Rules of Survival')">
 @php
-    $currency = $currency ?? \App\Support\CurrencyContext::current();
-    $durLabel = fn($p) => $p->is_lifetime ? __('Lifetime') : \App\Support\LicenseDuration::localizedLabel($p->duration_seconds ?? $p->days * 86400, app()->getLocale());
+    $durLabel = fn($p) => \App\Support\LicenseDuration::localizedLabel($p->duration_seconds ?? $p->days * 86400, app()->getLocale());
 @endphp
 <a class="skip-link" href="#katalog">{{ __('Skip to catalog') }}</a>
 <header class="header" data-header>
@@ -18,13 +17,8 @@
     </nav>
     <div class="header__actions">
       <div class="lang-switch" role="group" aria-label="{{ __('Change language') }}">
-        @php $currentUri = request()->getRequestUri(); @endphp
-        <a class="lang-switch__link {{ app()->getLocale() === 'id' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'id', 'return' => $currentUri]) }}" aria-current="{{ app()->getLocale() === 'id' ? 'true' : 'false' }}">ID</a>
-        <a class="lang-switch__link {{ app()->getLocale() === 'en' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'en', 'return' => $currentUri]) }}" aria-current="{{ app()->getLocale() === 'en' ? 'true' : 'false' }}">EN</a>
-      </div>
-      <div class="currency-switch" role="group" aria-label="{{ __('Change currency') }}">
-        <a class="currency-switch__link {{ $currency === 'IDR' ? 'is-active' : '' }}" href="{{ route('currency.switch', ['currency' => 'idr', 'return' => $currentUri]) }}" aria-current="{{ $currency === 'IDR' ? 'true' : 'false' }}">IDR</a>
-        <a class="currency-switch__link {{ $currency === 'USD' ? 'is-active' : '' }}" href="{{ route('currency.switch', ['currency' => 'usd', 'return' => $currentUri]) }}" aria-current="{{ $currency === 'USD' ? 'true' : 'false' }}">USD</a>
+        <a class="lang-switch__link {{ app()->getLocale() === 'id' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'id']) }}" aria-current="{{ app()->getLocale() === 'id' ? 'true' : 'false' }}">ID</a>
+        <a class="lang-switch__link {{ app()->getLocale() === 'en' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'en']) }}" aria-current="{{ app()->getLocale() === 'en' ? 'true' : 'false' }}">EN</a>
       </div>
       <button type="button" class="btn btn--primary btn--sm" data-open-auth="member" aria-label="{{ __('Member Area') }}"><x-icon name="lock" size="14"/><span class="member-btn__label">{{ __('Member Area') }}</span></button>
     </div>
@@ -144,7 +138,6 @@
               $tier = match(true){ str_contains($product->name,'Starter') => ['starter', __('Starter')], str_contains($product->name,'Standar') || str_contains($product->name,'Standard') => ['standard', __('Standard')], default => ['premium', __('Premium')] };
               $gameCount = count((array) $product->game_ids);
               $hasTier = (bool) preg_match('/Starter|Standar|Standard|Premium/i', $product->name);
-              $cp = \App\Support\CatalogPrice::for($product, $currency);
           @endphp
           <article class="pkg pkg--{{ $tier[0] }}" data-reveal-item data-games="{{ implode(' ', array_map('intval', (array) $product->game_ids)) }}" data-haystack="{{ mb_strtolower($product->name.' '.$product->description) }}">
             <div class="pkg__media">
@@ -160,13 +153,8 @@
                 <h3 class="pkg__name">{{ $product->name }}</h3>
                 @if($hasTier)<span class="pkg__tier">{{ $tier[1] }}</span>@endif
               </div>
-              @php $descPoints = \App\Support\PackageText::points((string) $product->description); @endphp
-              @if(count($descPoints) === 1)
-              <p class="pkg__desc">{{ $descPoints[0] }}</p>
-              @elseif(count($descPoints) > 1)
-              <ul class="pkg__features">
-                @foreach($descPoints as $point)<li>{{ $point }}</li>@endforeach
-              </ul>
+              @if($product->description)
+              <p class="pkg__desc">{{ $product->description ?: __('Device license with access to the listed game(s).') }}</p>
               @endif
               <div class="pkg__specs">
                 <span class="spec"><x-icon name="clock" size="14"/> {{ $durLabel($product) }}</span>
@@ -176,15 +164,10 @@
             </div>
             <div class="pkg__foot">
               <div class="pkg__price-row">
-                @if($cp['available'])
-                  @if($cp['has_discount'])<span class="pkg__price-old">{{ \App\Support\Money::format($cp['base'], $cp['currency']) }}</span>@endif
-                  <span class="pkg__price">{{ \App\Support\Money::format($cp['final'], $cp['currency']) }}</span>
-                @else
-                  <span class="pkg__price-unavailable">{{ __('Harga USD belum tersedia') }}</span>
-                @endif
+                <span class="pkg__price">Rp {{ number_format($product->price, 0, ',', '.') }}</span>
               </div>
               <p class="pkg__activation"><x-icon name="shield" size="13"/> {{ __('From first activation') }}</p>
-              <button type="button" class="btn btn--primary btn--block" data-open-dialog="checkout-product-{{ $product->id }}" {{ $cp['available'] ? '' : 'disabled' }}>{{ __('Choose Package') }} <x-icon name="arrow" size="16"/></button>
+              <button type="button" class="btn btn--primary btn--block" data-open-dialog="checkout-product-{{ $product->id }}">{{ __('Choose Package') }} <x-icon name="arrow" size="16"/></button>
             </div>
           </article>
         @empty
@@ -200,13 +183,11 @@
       @forelse($products as $product)
         @php
             $isErrorTarget = (string) old('product_id') === (string) $product->id;
-            $cp = \App\Support\CatalogPrice::for($product, $currency);
         @endphp
         <dialog id="checkout-product-{{ $product->id }}" class="modal">
           <form method="post" action="{{ route('checkout.store') }}">
             @csrf
             <input type="hidden" name="product_id" value="{{ $product->id }}">
-            <input type="hidden" name="currency" value="{{ $currency }}">
             <input type="hidden" name="idempotency_key" value="{{ Illuminate\Support\Str::uuid() }}">
             <div class="modal-heading">
               <div>
@@ -217,11 +198,7 @@
             </div>
             <div class="checkout-summary">
               <span>{{ $product->name }}<small>{{ $durLabel($product) }}</small></span>
-              @if($cp['available'])
-              <strong>@if($cp['has_discount'])<s>{{ \App\Support\Money::format($cp['base'], $cp['currency']) }}</s> @endif{{ \App\Support\Money::format($cp['final'], $cp['currency']) }}</strong>
-              @else
-              <strong>{{ __('Harga USD belum tersedia') }}</strong>
-              @endif
+              <strong>Rp {{ number_format($product->price, 0, ',', '.') }}</strong>
             </div>
             @if($isErrorTarget && $errors->any())
               <div class="form-alert"><x-icon name="info" size="16"/><span>{{ __('Please review the details below before continuing.') }}</span></div>

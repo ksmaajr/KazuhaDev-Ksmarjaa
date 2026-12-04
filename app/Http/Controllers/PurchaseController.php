@@ -8,15 +8,12 @@ use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
 use App\Models\Setting;
 use App\Services\PurchaseService;
-use App\Support\CurrencyContext;
 use App\Support\LicenseDuration;
 use App\Support\ListFilters;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PurchaseController extends Controller
@@ -40,7 +37,7 @@ class PurchaseController extends Controller
     public function order(Request $request, PurchaseService $service): RedirectResponse
     {
         $data = $request->validate(['product_id' => ['required', 'integer', 'exists:license_products,id'], 'idempotency_key' => ['required', 'uuid']]);
-        $order = $service->order($request->attributes->get('member_license'), $data['product_id'], $data['idempotency_key'], $request->ip(), false, CurrencyContext::current());
+        $order = $service->order($request->attributes->get('member_license'), $data['product_id'], $data['idempotency_key'], $request->ip());
 
         return redirect()->route('member.shop')->with('success', 'Pesanan '.$order->number.' dibuat. Menunggu verifikasi pembayaran admin.');
     }
@@ -78,81 +75,10 @@ class PurchaseController extends Controller
         return view('products', ['products' => $query->paginate($filters['per_page'] ?? 10)->withQueryString(), 'games' => Game::orderBy('name')->get()]);
     }
 
-    /**
-     * Shared validation for product create/update, including promo fields,
-     * USD price, per-card accent color, and description format.
-     */
-    private function validatedProductData(Request $request): array
-    {
-        $isLifetime = $request->input('duration_type', 'limited') === 'lifetime';
-
-        $rules = [
-            'name' => ['required', 'string', 'max:100'],
-            'description' => ['nullable', 'string', 'max:20000'],
-            'description_format' => ['nullable', 'in:plain,markdown'],
-            'price' => ['required', 'integer', 'between:1,100000000000'],
-            'price_usd' => ['nullable', 'integer', 'between:1,1000000000'],
-            'discount_percent' => ['nullable', 'integer', 'between:1,99'],
-            'discount_starts_at' => ['nullable', 'date'],
-            'discount_ends_at' => ['nullable', 'date'],
-            'accent_color' => ['nullable', 'string', 'max:20', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (! \App\Support\ProductAppearance::isValid($value)) {
-                    $fail('Warna aksen tidak diizinkan.');
-                }
-            }],
-            'game_ids' => ['required', 'array', 'min:1', 'max:100'],
-            'game_ids.*' => ['required', 'integer', 'distinct', 'exists:games,id'],
-            'duration_type' => ['sometimes', Rule::in(['limited', 'lifetime'])],
-            'bonus_days' => ['nullable', 'integer', 'between:1,90'],
-        ];
-
-        if (! $isLifetime) {
-            $rules += LicenseDuration::rules($request->all());
-        }
-
-        $data = $request->validate($rules);
-
-        $tz = 'Asia/Jakarta';
-        foreach (['discount_starts_at', 'discount_ends_at'] as $key) {
-            if (! empty($data[$key])) {
-                try {
-                    $data[$key] = CarbonImmutable::parse($data[$key], $tz)->utc()->format('Y-m-d H:i:s');
-                } catch (\Throwable) {
-                    unset($data[$key]);
-                }
-            }
-        }
-
-        $data['accent_color'] = \App\Support\ProductAppearance::normalize($data['accent_color'] ?? null);
-        $data['description_format'] = $data['description_format'] ?? 'plain';
-        $data['is_lifetime'] = $isLifetime;
-
-        if ($isLifetime) {
-            $data['duration_seconds'] = 0;
-            $data['days'] = 0;
-            $data['bonus_days'] = null;
-            unset($data['duration_type']);
-
-            return $data;
-        }
-
-        $data['bonus_days'] = ! empty($data['bonus_days']) ? (int) $data['bonus_days'] : null;
-        unset($data['duration_type']);
-
-        return LicenseDuration::productData($data);
-    }
-
-    public function previewDescription(Request $request): JsonResponse
-    {
-        $data = $request->validate(['description' => ['nullable', 'string', 'max:20000'], 'format' => ['required', 'in:plain,markdown']]);
-        $format = $data['format'] === 'markdown' ? 'markdown' : 'plain';
-
-        return response()->json(['html' => \App\Support\DescriptionRenderer::toHtml($data['description'] ?? '', $format), 'plain' => \App\Support\DescriptionRenderer::toPlain($data['description'] ?? '', $format)]);
-    }
-
     public function product(Request $request): RedirectResponse
     {
-        $data = $this->validatedProductData($request);
+        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:500'], 'price' => ['required', 'integer', 'between:1,100000000000'], 'game_ids' => ['required', 'array', 'min:1', 'max:100'], 'game_ids.*' => ['required', 'integer', 'distinct', 'exists:games,id']] + LicenseDuration::rules($request->all()));
+        $data = LicenseDuration::productData($data);
         $product = LicenseProduct::create($data + ['is_active' => true]);
         LicenseEvent::create(['user_id' => $request->user()->id, 'action' => 'product_created', 'ip_address' => $request->ip(), 'metadata' => ['product_name' => $product->name]]);
 
@@ -161,7 +87,8 @@ class PurchaseController extends Controller
 
     public function updateProduct(Request $request, LicenseProduct $product): RedirectResponse
     {
-        $data = $this->validatedProductData($request);
+        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:500'], 'price' => ['required', 'integer', 'between:1,100000000000'], 'game_ids' => ['required', 'array', 'min:1', 'max:100'], 'game_ids.*' => ['required', 'integer', 'distinct', 'exists:games,id']] + LicenseDuration::rules($request->all()));
+        $data = LicenseDuration::productData($data);
         DB::transaction(function () use ($product, $data, $request): void {
             $locked = LicenseProduct::whereKey($product->id)->lockForUpdate()->firstOrFail();
             $locked->update($data);

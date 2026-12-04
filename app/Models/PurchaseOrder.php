@@ -16,24 +16,7 @@ class PurchaseOrder extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'base_amount' => 'integer', 'product_discount_percent' => 'integer', 'product_discount_amount' => 'integer', 'coupon_discount_amount' => 'integer', 'price_snapshot' => 'array', 'days' => 'integer', 'duration_seconds' => 'integer', 'game_ids' => 'array', 'game_snapshot' => 'array', 'gateway_expires_at' => 'immutable_datetime', 'gateway_fee' => 'integer', 'paid_at' => 'immutable_datetime', 'verified_at' => 'immutable_datetime', 'cancelled_at' => 'immutable_datetime', 'is_lifetime' => 'boolean', 'bonus_days' => 'integer'];
-    }
-
-    public function coupon(): BelongsTo
-    {
-        return $this->belongsTo(Coupon::class);
-    }
-
-    /**
-     * Whether the order is still editable (coupon can be applied/removed).
-     * Once a gateway payment has been initiated, the amount is locked.
-     */
-    public function isPriceEditable(): bool
-    {
-        return $this->status === 'pending'
-            && $this->gateway_status === null
-            && $this->gateway_payment_id === null
-            && $this->gateway_payment_url === null;
+        return ['amount' => 'integer', 'days' => 'integer', 'duration_seconds' => 'integer', 'game_ids' => 'array', 'game_snapshot' => 'array', 'gateway_expires_at' => 'immutable_datetime', 'gateway_fee' => 'integer', 'paid_at' => 'immutable_datetime', 'verified_at' => 'immutable_datetime', 'cancelled_at' => 'immutable_datetime'];
     }
 
     public function canBeDeleted(): bool

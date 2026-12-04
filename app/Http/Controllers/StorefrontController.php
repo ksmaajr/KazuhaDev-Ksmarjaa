@@ -11,10 +11,8 @@ use App\Models\Setting;
 use App\Models\Video;
 use App\Services\PurchaseService;
 use App\Services\SumoPodService;
-use App\Support\CurrencyContext;
 use App\Support\ListFilters;
 use App\Support\PaymentSettings;
-use App\Support\SafeReturn;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -112,7 +110,7 @@ class StorefrontController extends Controller
     public function renew(Request $request): View
     {
         $license = $request->attributes->get('member_license');
-        $items = LicenseProduct::where('is_active', true)->where('is_lifetime', false)->orderBy('price')->get();
+        $items = LicenseProduct::where('is_active', true)->orderBy('price')->get();
         $page = Paginator::resolveCurrentPage();
         $products = new LengthAwarePaginator($items->forPage($page, 8)->values(), $items->count(), 8, $page, ['path' => $request->url()]);
 
@@ -125,19 +123,18 @@ class StorefrontController extends Controller
         if ($pending = $this->pendingInvoices($request, 'purchase')->firstWhere('license_product_id', (int) $productId)) {
             return redirect()->route('checkout.receipt', ['order' => $pending->number]);
         }
-        $data = $request->validate(['product_id' => ['required', 'integer', 'exists:license_products,id'], 'idempotency_key' => ['required', 'uuid'], 'member_name' => ['required', 'string', 'max:100'], 'customer_contact' => ['required', 'string', 'max:100'], 'customer_email' => ['nullable', 'email', 'max:255'],             'currency' => ['sometimes', 'string', 'in:IDR,USD']]);
+        $data = $request->validate(['product_id' => ['required', 'integer', 'exists:license_products,id'], 'idempotency_key' => ['required', 'uuid'], 'member_name' => ['required', 'string', 'max:100'], 'customer_contact' => ['required', 'string', 'max:100'], 'customer_email' => ['nullable', 'email', 'max:255']]);
         if (! $request->session()->has('checkout_secret')) {
             $request->session()->put('checkout_secret', Str::random(64));
         }
-        $currency = $data['currency'] ?? CurrencyContext::current();
         $member = LicenseKey::find($request->session()->get('member_license_id'));
         if ($member && ! $member->revoked_at) {
-            $order = $service->order($member, (int) $data['product_id'], $data['idempotency_key'], $request->ip(), false, $currency);
+            $order = $service->order($member, (int) $data['product_id'], $data['idempotency_key'], $request->ip());
             if ($order->wasRecentlyCreated) {
                 $order->update(['member_name' => $data['member_name'], 'customer_contact' => $data['customer_contact'], 'customer_email' => $data['customer_email'] ?? null]);
             }
         } else {
-            $order = $service->guestOrder($data, (int) $data['product_id'], $data['idempotency_key'], hash('sha256', $request->session()->get('checkout_secret')), $request->ip(), $currency);
+            $order = $service->guestOrder($data, (int) $data['product_id'], $data['idempotency_key'], hash('sha256', $request->session()->get('checkout_secret')), $request->ip());
         }
 
         return redirect()->route('checkout.receipt', ['order' => $order->number]);
@@ -213,35 +210,9 @@ class StorefrontController extends Controller
         return view('checkout', ['order' => $order->load('issuedLicense'), 'gatewayReady' => PaymentSettings::ready(), 'gatewayMode' => PaymentSettings::mode(), 'gatewayIssue' => PaymentSettings::unavailableReason()]);
     }
 
-    public function applyCoupon(Request $request, PurchaseOrder $order, PurchaseService $service): RedirectResponse
-    {
-        $this->authorizeOrder($request, $order);
-        $code = $request->validate(['coupon_code' => ['required', 'string', 'max:40']])['coupon_code'];
-        try {
-            $service->applyCoupon($order, $code);
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return back()->withInput()->withErrors($e->errors());
-        }
-
-        return back()->with('success', 'Kupon diterapkan. Total tagihan diperbarui.');
-    }
-
-    public function removeCoupon(Request $request, PurchaseOrder $order, PurchaseService $service): RedirectResponse
-    {
-        $this->authorizeOrder($request, $order);
-        try {
-            $service->removeCoupon($order);
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return back()->withInput()->withErrors($e->errors());
-        }
-
-        return back()->with('success', 'Kupon dihapus. Total tagihan dikembalikan.');
-    }
-
     public function payment(Request $request, PurchaseOrder $order, SumoPodService $service): RedirectResponse
     {
         $this->authorizeOrder($request, $order);
-        abort_unless($order->currency === 'IDR', 409, 'Pembayaran USD belum didukung. Silakan pilih metode lain atau hubungi admin.');
         $data = $request->validate(['method' => ['required', 'in:QRIS,QRIS_INSTANT'], 'accept_terms' => ['accepted']], ['accept_terms.accepted' => 'Anda wajib menyetujui Syarat & Ketentuan sebelum melanjutkan pembayaran.']);
         $invoice = $service->createLink($order, $data['method']);
         if ($invoice->gateway_payment_id) {
@@ -279,22 +250,5 @@ class StorefrontController extends Controller
         $this->authorizeOrder($request, $order);
 
         return response()->json(['status' => $order->status, 'gateway_status' => $order->gateway_status, 'updated' => $order->updated_at->toIso8601String()])->header('Cache-Control', 'private, no-store');
-    }
-
-    /**
-     * Manual IDR/USD preference. Stored in the session, never overridden by
-     * geo-detection; validated to exactly IDR/USD. Redirects back to a safe
-     * internal page (named `home` fallback), never to media/assets.
-     */
-    public function switchCurrency(Request $request): RedirectResponse
-    {
-        $currency = strtoupper((string) $request->route('currency'));
-        if (! in_array($currency, ['IDR', 'USD'], true)) {
-            abort(404);
-        }
-
-        $request->session()->put('currency', $currency);
-
-        return redirect(SafeReturn::target($request->input('return')))->header('Cache-Control', 'private, no-store');
     }
 }

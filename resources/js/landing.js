@@ -578,12 +578,12 @@ gsap.registerPlugin(ScrollTrigger);
     const root = $('[data-hero-carousel]');
     if (!root) return;
     const track = $('.hero__carousel', root);
-    const slides = $('[data-slide]', root);
+    const slides = $$('[data-slide]', root);
     if (!track || slides.length === 0) return;
 
     const prev = $('[data-carousel-prev]', root);
     const next = $('[data-carousel-next]', root);
-    const dots = $('[data-dot]', root);
+    const dots = $$('[data-dot]', root);
     const dotsWrap = $('[data-carousel-dots]', root);
     const playBtn = $('[data-carousel-play]', root);
 
