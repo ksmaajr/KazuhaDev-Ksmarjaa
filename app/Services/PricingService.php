@@ -57,7 +57,7 @@ class PricingService
     public function calculate(LicenseProduct $product, string $currency, ?string $couponCode = null, string $purpose = 'purchase', ?CarbonImmutable $at = null): array
     {
         $currency = Str::upper($currency);
-        $at ??= now();
+        $at ??= CarbonImmutable::now();
         $base = $this->baseAmount($product, $currency);
 
         $result = [
@@ -127,7 +127,7 @@ class PricingService
      */
     public function validateCoupon(Coupon $coupon, string $currency, int $subtotalAfterProduct, string $purpose, ?int $productId = null, ?CarbonImmutable $at = null, bool $productDiscountActive = false): ?string
     {
-        $at ??= now();
+        $at ??= CarbonImmutable::now();
         if (! $coupon->is_active) {
             return 'Kupon tidak aktif.';
         }
@@ -211,7 +211,7 @@ class PricingService
             } elseif (! $coupon->is_active) {
                 $result['coupon_error'] = 'Kupon tidak aktif.';
             } else {
-                $error = $this->validateCoupon($coupon, $currency, $subtotalAfter, $purpose, $productId, now(), $productActive);
+                $error = $this->validateCoupon($coupon, $currency, $subtotalAfter, $purpose, $productId, CarbonImmutable::now(), $productActive);
                 if ($error !== null) {
                     $result['coupon_error'] = $error;
                 } else {

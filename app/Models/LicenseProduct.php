@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,7 +17,7 @@ class LicenseProduct extends Model
         return ['price' => 'integer', 'price_usd' => 'integer', 'discount_percent' => 'integer', 'discount_starts_at' => 'immutable_datetime', 'discount_ends_at' => 'immutable_datetime', 'days' => 'integer', 'duration_seconds' => 'integer', 'game_ids' => 'array', 'is_active' => 'boolean'];
     }
 
-    public function isDiscountActive(?Carbon\CarbonImmutable $at = null): bool
+    public function isDiscountActive(?\Carbon\CarbonImmutable $at = null): bool
     {
         $at ??= now();
         if (! $this->discount_percent || $this->discount_percent <= 0 || $this->discount_percent >= 100) {

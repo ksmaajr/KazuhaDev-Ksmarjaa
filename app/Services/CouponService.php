@@ -6,6 +6,7 @@ use App\Models\Coupon;
 use App\Models\CouponRedemption;
 use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -39,7 +40,7 @@ class CouponService
             $subtotal,
             $order->purpose,
             $order->license_product_id,
-            now(),
+            CarbonImmutable::now(),
             ! empty($snapshot['product_discount_rate'])
         );
         if ($error !== null) {

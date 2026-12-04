@@ -76,7 +76,15 @@ final class DescriptionRenderer
         $converter = new CommonMarkConverter([], $environment);
         $html = $converter->convert($description)->getContent();
 
-        return self::sanitize($html);
+        // Normalize any heading level to the small subheading marker.
+        $html = preg_replace('/<h[1-6]\b[^>]*>(.*?)<\/h[1-6]>/is', '<h4>$1</h4>', $html);
+
+        // Strict allow-list: strip every other tag (attributes included). Raw
+        // HTML was already escaped by CommonMark, so executable markup cannot
+        // survive here.
+        $allowed = '<p><br><strong><em><ul><ol><li><h4><hr>';
+
+        return strip_tags($html, $allowed);
     }
 
     /**

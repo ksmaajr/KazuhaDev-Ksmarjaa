@@ -19,7 +19,6 @@ return new class extends Migration
             $t->unsignedBigInteger('base_amount')->nullable()->after('amount');
             $t->unsignedTinyInteger('product_discount_percent')->nullable()->after('base_amount');
             $t->unsignedBigInteger('product_discount_amount')->nullable()->after('product_discount_percent');
-            $t->string('purpose', 12)->default('purchase')->after('currency');
             $t->foreignId('coupon_id')->nullable()->after('product_discount_amount');
             $t->string('coupon_code', 40)->nullable()->after('coupon_id');
             $t->unsignedBigInteger('coupon_discount_amount')->nullable()->after('coupon_code');
@@ -32,7 +31,7 @@ return new class extends Migration
     {
         Schema::table('purchase_orders', function (Blueprint $t): void {
             $t->dropConstrainedForeignId('coupon_id');
-            $t->dropColumn(['base_amount', 'product_discount_percent', 'product_discount_amount', 'purpose', 'coupon_id', 'coupon_code', 'coupon_discount_amount', 'price_snapshot']);
+            $t->dropColumn(['base_amount', 'product_discount_percent', 'product_discount_amount', 'coupon_id', 'coupon_code', 'coupon_discount_amount', 'price_snapshot']);
             $t->string('product_description', 500)->nullable()->change();
         });
     }

@@ -45,7 +45,7 @@ class PricingCouponTest extends TestCase
     {
         $snap = $this->snapshot($p);
 
-        return PurchaseOrder::create(array_merge(['number' => 'KZ-TEST-'.uniqid(), 'idempotency_key' => uniqid(), 'license_product_id' => $p->id, 'member_name' => 'Tester', 'product_name' => $p->name, 'days' => $p->days, 'duration_seconds' => $p->duration_seconds ?? $p->days * 86400, 'amount' => $snap['payable_amount'], 'base_amount' => $snap['base_amount'], 'product_discount_percent' => $snap['product_discount_rate'], 'product_discount_amount' => $snap['product_discount_amount'], 'purpose' => 'purchase', 'currency' => 'IDR', 'status' => 'pending', 'payment_method' => 'manual', 'price_snapshot' => $snap], $attrs));
+        return PurchaseOrder::create(array_merge(['number' => 'KZ-TEST-'.uniqid(), 'idempotency_key' => uniqid(), 'license_product_id' => $p->id, 'member_name' => 'Tester', 'product_name' => $p->name, 'days' => $p->days, 'duration_seconds' => $p->duration_seconds ?? $p->days * 86400, 'amount' => $snap['payable_amount'], 'base_amount' => $snap['base_amount'], 'product_discount_percent' => $snap['product_discount_rate'], 'product_discount_amount' => $snap['product_discount_amount'], 'purpose' => 'purchase', 'currency' => 'IDR', 'status' => 'pending', 'payment_method' => 'manual', 'game_ids' => $p->game_ids, 'price_snapshot' => $snap], $attrs));
     }
 
     private function coupon(array $overrides = []): Coupon
@@ -149,7 +149,7 @@ class PricingCouponTest extends TestCase
     {
         $p = $this->product();
         $cp = $this->coupon();
-        $legacy = PurchaseOrder::create(['number' => 'KZ-LEGACY', 'idempotency_key' => uniqid(), 'license_product_id' => $p->id, 'member_name' => 'Old', 'product_name' => $p->name, 'amount' => $p->price, 'currency' => 'IDR', 'status' => 'pending', 'payment_method' => 'manual']);
+        $legacy = PurchaseOrder::create(['number' => 'KZ-LEGACY', 'idempotency_key' => uniqid(), 'license_product_id' => $p->id, 'member_name' => 'Old', 'product_name' => $p->name, 'days' => $p->days, 'duration_seconds' => $p->days * 86400, 'game_ids' => $p->game_ids, 'amount' => $p->price, 'currency' => 'IDR', 'status' => 'pending', 'payment_method' => 'manual']);
         $this->expectException(ValidationException::class);
         app(PurchaseService::class)->applyCoupon($legacy, $cp->code);
     }
@@ -163,8 +163,9 @@ class PricingCouponTest extends TestCase
         $o2->forceFill(['gateway_mode' => 'production'])->save();
         $o1->forceFill(['gateway_mode' => 'production'])->save();
 
-        app(PurchaseService::class)->applyCoupon($o1, $cp->code);
-        app(PurchaseService::class)->applyCoupon($o2, $cp->code);
+        $service = app(PurchaseService::class);
+        $o1 = $service->applyCoupon($o1, $cp->code);
+        $o2 = $service->applyCoupon($o2, $cp->code);
 
         $coupons = app(CouponService::class);
         $coupons->reserve($o1);
