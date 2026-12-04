@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\LicenseEvent;
 use App\Models\PaymentGateway;
 use App\Models\Setting;
+use App\Support\ExchangeRates;
 use App\Support\PaymentSettings;
 use App\Support\PaypalSettings;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +22,7 @@ class PaymentSettingsController extends Controller
 
         return view('payment-settings', [
             'gateways' => $gateways,
+            'usdQuote' => ExchangeRates::idrQuote('USD'),
             'sumopodMode' => PaymentSettings::mode(),
             'paypalMode' => PaypalSettings::mode(),
         ]);
@@ -75,7 +77,6 @@ class PaymentSettingsController extends Controller
                 'configured' => $configured,
                 'currencies' => \App\Support\PaypalSettings::CURRENCIES,
                 'paypalCurrency' => \App\Support\PaypalSettings::currency(),
-                'idrPerUnit' => \App\Support\PaypalSettings::idrPerUnit(),
                 'paypalIssue' => \App\Support\PaypalSettings::unavailableReason(),
             ]);
         }
@@ -110,7 +111,6 @@ class PaymentSettingsController extends Controller
                 'regions.*' => ['string', 'regex:/^(?:GLOBAL|[A-Z]{2})$/D', 'distinct'],
                 'enabled' => ['nullable', 'boolean'],
                 'currency' => ['required', 'in:'.implode(',', \App\Support\PaypalSettings::CURRENCIES)],
-                'idr_per_unit' => ['required', 'numeric', 'gt:0', 'max:1000000000'],
                 'sandbox_client_id' => ['nullable', 'string', 'max:2048'],
                 'sandbox_client_secret' => ['nullable', 'string', 'max:2048'],
                 'sandbox_webhook_id' => ['nullable', 'string', 'max:2048'],
@@ -118,6 +118,15 @@ class PaymentSettingsController extends Controller
                 'production_client_secret' => ['nullable', 'string', 'max:2048'],
                 'production_webhook_id' => ['nullable', 'string', 'max:2048'],
             ]);
+
+            if ($data['currency'] !== PaypalSettings::currency() && ExchangeRates::idrPerUnit($data['currency']) <= 0) {
+                try {
+                    ExchangeRates::refreshIdrQuote($data['currency']);
+                } catch (\Throwable $exception) {
+                    report($exception);
+                    throw ValidationException::withMessages(['currency' => 'Kurs mata uang ini belum tersedia. Coba lagi setelah sinkronisasi kurs.']);
+                }
+            }
 
             DB::transaction(function () use ($data, $request, $provider): void {
                 foreach (['sandbox', 'production'] as $environment) {
@@ -130,7 +139,6 @@ class PaymentSettingsController extends Controller
                     }
                 }
                 Setting::updateOrCreate(['name' => 'paypal_currency'], ['value' => $data['currency']]);
-                Setting::updateOrCreate(['name' => 'paypal_idr_per_unit'], ['value' => (string) $data['idr_per_unit']]);
                 $provider->update([
                     'enabled' => ! empty($data['enabled']),
                     'regions' => $data['regions'] ?? $provider->regions,

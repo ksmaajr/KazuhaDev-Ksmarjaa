@@ -20,6 +20,21 @@
         <button class="btn primary" type="submit">Save environment</button>
     </form>
 </section>
+<section class="panel settings-payment">
+    <div class="panel-heading"><div><h2>Kurs otomatis</h2><p>Kurs referensi dari Frankfurter, diperiksa setiap jam.</p></div><x-icon name="wallet"/></div>
+    <div class="form-content">
+        @if($usdQuote)
+            <div class="gateway-meta">
+                <div><span>USD ke IDR</span><strong>$1 = Rp {{ number_format($usdQuote['rate'], 2, ',', '.') }}</strong></div>
+                <div><span>IDR ke USD</span><strong>Rp 1 = {{ '$'.number_format(1 / $usdQuote['rate'], 8) }}</strong></div>
+                <div><span>Tanggal kurs</span><strong>{{ $usdQuote['date'] }}</strong></div>
+            </div>
+            <p class="field-help">Invoice menyimpan kurs saat dibuat. Penyedia pembayaran dapat menerapkan kurs tersendiri saat mengonversi saldo.</p>
+        @else
+            <p role="status">Kurs referensi USD–IDR belum tersedia.</p>
+        @endif
+    </div>
+</section>
 <div class="gateway-grid">
 @foreach($gateways as $item)
 <section class="panel gateway-card">

@@ -40,12 +40,11 @@ final class StorefrontPricing
     public static function usdRate(Request $request): ?float
     {
         $country = self::country($request);
-        if ($country === null || $country === 'ID' || ! self::gatewayAllowed('paypal', $country)
-            || PaypalSettings::currency() !== 'USD') {
+        if ($country === null || $country === 'ID' || ! self::gatewayAllowed('paypal', $country)) {
             return null;
         }
 
-        $rate = round(PaypalSettings::idrPerUnit(), 6);
+        $rate = ExchangeRates::idrPerUnit('USD');
 
         return $rate > 0 ? $rate : null;
     }

@@ -45,8 +45,7 @@ class PaypalSettings
 
     public static function idrPerUnit(): float
     {
-        $rate = (float) Setting::valueFor('paypal_idr_per_unit', '0');
-        return is_finite($rate) && $rate > 0 ? $rate : 0;
+        return ExchangeRates::idrPerUnit(self::currency());
     }
 
     public static function enabled(): bool
@@ -74,15 +73,15 @@ class PaypalSettings
         if (self::secret('client_id', $mode) === '') return 'PayPal Client ID belum diatur untuk '.($mode === 'sandbox' ? 'Sandbox' : 'Live').'.';
         if (self::secret('client_secret', $mode) === '') return 'PayPal Client Secret belum diatur untuk '.($mode === 'sandbox' ? 'Sandbox' : 'Live').'.';
         if (self::secret('webhook_id', $mode) === '') return 'PayPal Webhook ID belum diatur untuk '.($mode === 'sandbox' ? 'Sandbox' : 'Live').'.';
-        if (self::idrPerUnit() <= 0) return 'Kurs konversi IDR per unit mata uang PayPal harus diisi lebih dari 0.';
+        if (self::idrPerUnit() <= 0) return 'Kurs otomatis belum tersedia. Cek bagian Kurs otomatis di halaman Payment Gateway.';
         if (! self::connectionVerified($mode)) return 'Uji koneksi OAuth PayPal '.($mode === 'sandbox' ? 'Sandbox' : 'Live').' belum berhasil. Jalankan Test connection sebelum mengaktifkan gateway.';
         if ($mode === 'production' && app()->environment('local')) return 'PayPal Live tidak tersedia di server lokal.';
         return null;
     }
 
-    public static function amountInPaypalCurrency(int $idr): string
+    public static function amountInPaypalCurrency(int $idr, ?float $rate = null): string
     {
-        $rate = self::idrPerUnit();
+        $rate ??= self::idrPerUnit();
         if ($rate <= 0) throw new \RuntimeException('PayPal exchange rate is not configured.');
         $converted = round($idr / $rate, 2);
         if ($converted < 0.01) {

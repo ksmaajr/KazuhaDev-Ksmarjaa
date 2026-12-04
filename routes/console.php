@@ -8,6 +8,8 @@ use App\Services\DiscordJoinService;
 use App\Services\DiscordOperationsDelivery;
 use App\Services\DiscordPublicOrderDelivery;
 use App\Services\DiscordToolUpdateDelivery;
+use App\Support\ExchangeRates;
+use App\Support\PaypalSettings;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,6 +17,24 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('payments:refresh-exchange-rates', function (): int {
+    $failed = false;
+    foreach (array_unique(['USD', PaypalSettings::currency()]) as $currency) {
+        try {
+            ExchangeRates::refreshIdrQuote($currency);
+            $quote = ExchangeRates::idrQuote($currency);
+            $this->info($currency.'/IDR '.$quote['rate'].' ('.$quote['date'].')');
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->error('Unable to refresh '.$currency.'/IDR.');
+            $failed = true;
+        }
+    }
+
+    return $failed ? 1 : 0;
+})->purpose('Refresh the payment exchange-rate reference');
+Schedule::command('payments:refresh-exchange-rates')->hourly()->withoutOverlapping();
 
 Schedule::command('invoices:expire')->everyMinute()->withoutOverlapping();
 

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\LicenseEvent;
 use App\Models\PurchaseOrder;
+use App\Support\ExchangeRates;
 use App\Support\PaypalSettings;
 use App\Support\StorefrontPricing;
 use Illuminate\Support\Facades\Cache;
@@ -71,8 +72,9 @@ class PaypalService
             }
             $usdRate = $locked->checkout_usd_rate;
             $currency = $usdRate === null ? PaypalSettings::currency() : 'USD';
+            $rate = $usdRate === null ? ExchangeRates::idrPerUnit($currency) : (float) $usdRate;
             $amount = $usdRate === null
-                ? PaypalSettings::amountInPaypalCurrency((int) $locked->amount)
+                ? PaypalSettings::amountInPaypalCurrency((int) $locked->amount, $rate)
                 : number_format(StorefrontPricing::wholeUsd($locked->amount, (float) $usdRate), 2, '.', '');
             if ((float) $amount <= 0) {
                 throw ValidationException::withMessages(['payment' => 'Invalid PayPal amount.']);
@@ -84,7 +86,7 @@ class PaypalService
                 'payment_method' => 'paypal',
                 'gateway_currency' => $currency,
                 'gateway_amount' => $amount,
-                'gateway_exchange_rate' => $usdRate ?? PaypalSettings::idrPerUnit(),
+                'gateway_exchange_rate' => $rate,
             ]);
             return true;
         }, 3);
@@ -299,7 +301,7 @@ class PaypalService
             return $order->fresh();
         }
 
-        $rate = (float) ($order->gateway_exchange_rate ?: PaypalSettings::idrPerUnit());
+        $rate = (float) ($order->gateway_exchange_rate ?: ExchangeRates::idrPerUnit($order->gateway_currency));
         $paypalFee = $capture['seller_receivable_breakdown']['paypal_fee'] ?? [];
         $feeIdr = ($paypalFee['currency_code'] ?? null) === $order->gateway_currency && is_numeric($paypalFee['value'] ?? null)
             ? (int) round((float) $paypalFee['value'] * $rate)
