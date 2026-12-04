@@ -7,7 +7,8 @@
         $messages = [
             'discord_required' => ['Join the Discord server to receive your key.', 'Gabung ke server Discord untuk menerima key.'],
             'discord_joined' => ['Discord membership verified. Your key is ready.', 'Keanggotaan Discord terverifikasi. Key sudah siap.'],
-            'discord_pending' => ['Finish Discord server screening, then try again.', 'Selesaikan persyaratan masuk server Discord, lalu coba lagi.'],
+            'discord_pending' => ['Finish Discord server screening, then verify again.', 'Selesaikan screening server Discord, lalu verifikasi kembali.'],
+            'discord_not_member' => ['You are not a member of the KazuhaDev Discord server yet. Join the server, then verify again.', 'Kamu belum bergabung ke server Discord KazuhaDev. Join server, lalu verifikasi kembali.'],
             'discord_retry' => ['Discord authorization expired or was canceled. Try again.', 'Otorisasi Discord kedaluwarsa atau dibatalkan. Coba lagi.'],
             'discord_unavailable' => ['Discord membership could not be verified. Your progress is saved.', 'Keanggotaan Discord belum bisa diverifikasi. Progres tetap tersimpan.'],
             'saved' => ['Progress saved.', 'Progres tersimpan.'],
