@@ -4,3 +4,4 @@
 - [Auto-commit & deploy ke VPS](feedback_auto_commit.md) — perubahan kode lokal yang baru wajib commit+push ke repo DAN deploy ke VPS live
 - [Landing catalog card design](feedback_landing_cards.md) — kartu paket: quiet hierarchy, harga lavender, CTA violet, tanpa pink/gradient, tier hanya dari data
 - [Checkout design direction](feedback_checkout_design.md) — halaman konfirmasi terpusat, bukan invoice panjang kiri; status menunggu terpusat, bg ungu kehitaman
+- [Panduan deploy VPS & commit GitHub](reference_deploy_commit.md) — langkah lengkap commit+push serta upload ke VPS + rebuild + verifikasi live
