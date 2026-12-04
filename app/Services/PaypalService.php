@@ -286,11 +286,7 @@ class PaypalService
 
     public function handleWebhook(\Illuminate\Http\Request $request, string $mode): void
     {
-        $rawEvent = $request->getContent();
-        $event = json_decode($rawEvent, true);
-
-        abort_unless(is_array($event) && str_starts_with(ltrim($rawEvent), '{'), 400, 'Invalid PayPal webhook JSON.');
-
+        $token = $this->accessToken($mode);
         $verification = [
             'auth_algo' => $request->header('paypal-auth-algo'),
             'cert_url' => $request->header('paypal-cert-url'),
@@ -298,12 +294,13 @@ class PaypalService
             'transmission_sig' => $request->header('paypal-transmission-sig'),
             'transmission_time' => $request->header('paypal-transmission-time'),
             'webhook_id' => PaypalSettings::secret('webhook_id', $mode),
+            'webhook_event' => $request->all(),
         ];
         Log::warning('paypal.webhook.verification_diagnostics', [
             'mode' => $mode,
-            'event_id' => $event['id'] ?? null,
-            'event_type' => $event['event_type'] ?? null,
-            'resource_type' => $event['resource_type'] ?? null,
+            'event_id' => $request->input('id'),
+            'event_type' => $request->input('event_type'),
+            'resource_type' => $request->input('resource_type'),
             'headers_present' => [
                 'auth_algo' => is_string($verification['auth_algo']) && $verification['auth_algo'] !== '',
                 'cert_url' => is_string($verification['cert_url']) && $verification['cert_url'] !== '',
@@ -320,8 +317,11 @@ class PaypalService
             'transmission_sig_length' => is_string($verification['transmission_sig']) ? strlen($verification['transmission_sig']) : 0,
             'webhook_id_configured' => $verification['webhook_id'] !== '',
             'webhook_id_sha256' => hash('sha256', (string) $verification['webhook_id']),
-            'raw_body_sha256' => hash('sha256', $rawEvent),
-            'raw_body_length' => strlen($rawEvent),
+            'webhook_event_id_matches_request' => ($verification['webhook_event']['id'] ?? null) === $request->input('id'),
+            'raw_json_decodes' => is_array(json_decode($request->getContent(), true)),
+            'raw_json_event_id_matches' => (json_decode($request->getContent(), true)['id'] ?? null) === $request->input('id'),
+            'raw_body_sha256' => hash('sha256', $request->getContent()),
+            'raw_body_length' => strlen($request->getContent()),
         ]);
         if (in_array(null, array_slice($verification, 0, 5), true) || $verification['webhook_id'] === '') {
             Log::warning('paypal.webhook.verification_headers_missing', [
@@ -331,45 +331,6 @@ class PaypalService
             ]);
             abort(401, 'Missing PayPal webhook verification headers.');
         }
-        // PayPal requires the original JSON bytes for webhook_event during verification.
-        $verificationBody = substr(json_encode($verification, JSON_THROW_ON_ERROR), 0, -1)
-            .',"webhook_event":'.$rawEvent.'}';
-        $token = $this->accessToken($mode);
-        $verified = Http::acceptJson()->withBody($verificationBody, 'application/json')->withToken($token)
-            ->connectTimeout(5)->timeout(15)
-            ->post($this->baseUrl($mode).'/v1/notifications/verify-webhook-signature');
-        if (! $verified->successful() || $verified->json('verification_status') !== 'SUCCESS') {
-            Log::warning('paypal.webhook.signature_verification_failed', [
-                'mode' => $mode,
-                'http_status' => $verified->status(),
-                'verification_status' => $verified->json('verification_status'),
-                'paypal_error' => $verified->json('name'),
-                'paypal_message' => is_string($verified->json('message')) ? substr($verified->json('message'), 0, 240) : null,
-            ]);
-            abort(401, 'Invalid PayPal webhook signature.');
-        }
-
-        $eventType = $event['event_type'] ?? '';
-        $resource = $event['resource'] ?? [];
-
-        // Capture server-side when PayPal reports buyer approval, even if the browser never returns.
-        if ($eventType === 'CHECKOUT.ORDER.APPROVED') {
-            $paypalOrderId = $resource['id'] ?? null;
-            if (! is_string($paypalOrderId) || $paypalOrderId === '') return;
-            $order = PurchaseOrder::where('gateway_payment_id', $paypalOrderId)->where('payment_provider', 'PayPal')->first();
-            if (! $order || $order->gateway_mode !== $mode || $order->status === 'paid') return;
-            $this->captureApproved($order, $paypalOrderId, $request->ip());
-            return;
-        }
-
-        if (! in_array($eventType, ['PAYMENT.CAPTURE.PENDING', 'PAYMENT.CAPTURE.COMPLETED'], true)) return;
-        $paypalOrderId = $resource['supplementary_data']['related_ids']['order_id'] ?? null;
-        if (! is_string($paypalOrderId) || $paypalOrderId === '') return;
-        $order = PurchaseOrder::where('gateway_payment_id', $paypalOrderId)->where('payment_provider', 'PayPal')->first();
-        if (! $order || $order->gateway_mode !== $mode || $order->status === 'paid') return;
-        $lookup = Http::acceptJson()->withToken($token)->connectTimeout(5)->timeout(15)
-            ->get($this->baseUrl($mode).'/v2/checkout/orders/'.$paypalOrderId);
-        abort_unless($lookup->successful(), 503, 'Unable to reconcile PayPal order.');
-        $this->settleCapturedOrder($order, $paypalOrderId, $lookup->json(), $request->ip());
-    }
-}
+        $verified = Http::acceptJson()->asJson()->withToken($token)->connectTimeout(5)->timeout(15)
+            ->post($this->baseUrl($mode).'/v1/notifications/verify-webhook-signature', $verification);
+        if (! $ver
