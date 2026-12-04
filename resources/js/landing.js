@@ -573,6 +573,91 @@ gsap.registerPlugin(ScrollTrigger);
     });
   }
 
+  /* Hero rotating phrase (baris kedua judul): setiap frasa tampil 3 detik,
+     lalu naik singkat + fade 300ms; timer independen dari carousel bg.
+     Pause otomatis saat hero keluar viewport / tab tidak aktif, + kontrol manual. */
+  function initHeroRotate() {
+    const root = $('[data-hero-rotate]');
+    if (!root) return;
+    const items = $$('.hero__rotate-item', root);
+    if (items.length < 2) return;
+    const hero = $('.hero');
+    const toggle = $('[data-hero-rotate-toggle]');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const HOLD = 3;
+    const DUR = 0.3;
+
+    // Reduced motion: satu frasa statis (yang lain disembunyikan CSS), tanpa animasi.
+    if (reduce) {
+      gsap.set(items[0], { opacity: 1, y: 0 });
+      if (toggle) toggle.hidden = true;
+      return;
+    }
+
+    gsap.set(items[0], { opacity: 1, y: 0 });
+    gsap.set(items.slice(1), { opacity: 0, y: 16 });
+
+    // Scheduler deterministik (satu timer). Frasa pertama langsung tampil; tiap item
+    // menahan HOLD lalu crossfade (naik singkat + fade) DUR ke item berikutnya.
+    // Tidak ada jeda kosong karena pergantian hanya dipicu timer, bukan loop timeline.
+    let idx = 0;
+    let timer = null;
+
+    const switchTo = (next) => {
+      gsap.to(items[idx], { y: -16, opacity: 0, duration: DUR, ease: 'power2.out' });
+      gsap.fromTo(items[next], { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: DUR, ease: 'power2.out' });
+      idx = next;
+    };
+
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        switchTo((idx + 1) % items.length);
+        schedule();
+      }, HOLD * 1000);
+    };
+
+    let userPaused = false;
+    let heroVisible = true;
+    let tabVisible = !document.hidden;
+
+    const setPlaying = (playing) => {
+      if (playing) schedule(); else clearTimeout(timer);
+      if (toggle) {
+        toggle.setAttribute('aria-pressed', String(playing));
+        toggle.setAttribute('aria-label', playing ? toggle.dataset.pauseLabel : toggle.dataset.playLabel);
+        const pauseIc = toggle.querySelector('.hero__rotate-toggle-ic--pause');
+        const playIc = toggle.querySelector('.hero__rotate-toggle-ic--play');
+        if (pauseIc) pauseIc.hidden = !playing;
+        if (playIc) playIc.hidden = playing;
+      }
+    };
+
+    const sync = () => setPlaying(!userPaused && heroVisible && tabVisible);
+
+    if (toggle) {
+      toggle.addEventListener('click', () => {
+        userPaused = !userPaused;
+        sync();
+      });
+    }
+
+    if (hero && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        heroVisible = entries[0].isIntersecting;
+        sync();
+      }, { threshold: 0.05 });
+      io.observe(hero);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      tabVisible = !document.hidden;
+      sync();
+    });
+
+    sync();
+  }
+
   /* Hero background carousel (crossfade slides) */
   function initHeroCarousel() {
     const root = $('[data-hero-carousel]');
@@ -872,6 +957,7 @@ gsap.registerPlugin(ScrollTrigger);
     safe(initRevealGroup);
     safe(initStepsConnect);
     safe(initKineticTypography);
+    safe(initHeroRotate);
     safe(initHeroCarousel);
     safe(initLightbox);
     if (document.readyState === 'complete') {

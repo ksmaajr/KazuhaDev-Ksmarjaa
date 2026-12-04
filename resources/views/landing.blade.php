@@ -28,18 +28,26 @@
   <section class="hero" id="beranda" aria-labelledby="hero-title">
     <div class="container hero__inner">
       <div class="hero__content">
-        <span class="hero__eyebrow"><x-icon name="gamepad" size="12"/> {{ __('Game Access') }}</span>
+        <span class="hero__eyebrow"><x-icon name="gamepad" size="12"/> {{ __('Rules of Survival Cheats') }}</span>
         <h1 class="hero__title" id="hero-title" data-hero-title>
-          <span class="hero__line">{{ __('KazuhaDev access') }}</span>
-          <span class="hero__line">{{ __('for Rules of Survival.') }}</span>
+          <span class="hero__line">{{ __('Enter the battlefield.') }}</span>
+          <span class="hero__rotate" data-hero-rotate>
+            <span class="hero__rotate-item is-active">{{ __('Take over.') }}</span>
+            <span class="hero__rotate-item">{{ __('Sweep the lobby.') }}</span>
+            <span class="hero__rotate-item">{{ __('Leave your mark.') }}</span>
+          </span>
         </h1>
-        <p class="hero__desc">{{ __('Choose the duration that suits you. One key per device, with your access period starting at first activation.') }}</p>
+        <p class="hero__desc">{{ __('Rules of Survival cheats by KazuhaDev. Choose your access duration—your license starts at first activation.') }}</p>
         <div class="hero__cta">
           <a href="#katalog" class="btn btn--primary">{{ __('View packages') }} <x-icon name="arrow" size="16"/></a>
           <a href="{{ route('shortlink.free') }}" class="btn btn--ghost" data-free-access><x-icon name="sparkles" size="16"/> {{ __('Try for free') }}</a>
         </div>
         <p class="hero__note"><x-icon name="check" size="16"/> {{ __('Your access period starts when you first activate your key.') }}</p>
       </div>
+      <button type="button" class="hero__rotate-toggle" data-hero-rotate-toggle aria-label="{{ __('Pause rotating phrases') }}" data-pause-label="{{ __('Pause rotating phrases') }}" data-play-label="{{ __('Play rotating phrases') }}" aria-pressed="false">
+        <span class="hero__rotate-toggle-ic hero__rotate-toggle-ic--pause"><x-icon name="pause" size="16"/></span>
+        <span class="hero__rotate-toggle-ic hero__rotate-toggle-ic--play" hidden><x-icon name="play" size="16"/></span>
+      </button>
     </div>
     @php
         $heroSlides = [
