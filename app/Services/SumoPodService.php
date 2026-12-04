@@ -21,7 +21,7 @@ class SumoPodService
         if ($mode === 'production' && $method !== 'QRIS') {
             throw ValidationException::withMessages(['payment' => 'Metode ini belum tersedia di production.']);
         }
-        $claimed = DB::transaction(function () use ($order, $mode): bool {
+        $claimed = DB::transaction(function () use ($order, $mode, $method): bool {
             $locked = PurchaseOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'pending' || $locked->gateway_payment_id) {
                 return false;
@@ -35,7 +35,7 @@ class SumoPodService
             if ($locked->gateway_status) {
                 throw ValidationException::withMessages(['payment' => 'Permintaan pembayaran sebelumnya sudah dikirim. Jangan bayar ulang; tunggu rekonsiliasi atau hubungi admin dengan nomor pesanan.']);
             }
-            $locked->update(['gateway_mode' => $mode, 'gateway_status' => 'creating', 'payment_provider' => 'SumoPod', 'payment_method' => 'qris']);
+            $locked->update(['gateway_mode' => $mode, 'gateway_status' => 'creating', 'payment_provider' => 'SumoPod', 'payment_method' => strtolower($method)]);
 
             return true;
         }, 3);
@@ -74,7 +74,15 @@ class SumoPodService
             $diagnostics['payment_url_relative'] = $url !== '' && $host === '';
             $diagnostics['payment_id_present'] = is_array($data) && ! empty($data['payment_id']);
             $diagnostics['order_matches'] = is_array($data) && ($data['order_id'] ?? null) === $order->number;
-            $diagnostics['amount_matches'] = is_array($data) && is_numeric($data['amount'] ?? null) && (float) $data['amount'] === (float) $order->amount;
+            $apiAmount = is_array($data) && is_numeric($data['amount'] ?? null) ? (int) round((float) $data['amount']) : null;
+            $apiFee = is_array($data) && is_numeric($data['fee'] ?? null) ? (int) round((float) $data['fee']) : null;
+            // SumoPod can return the customer-paid total when its "Charge fee to customer" setting is enabled.
+            // In that case amount = invoice amount + fee; otherwise amount = invoice amount.
+            $diagnostics['response_amount'] = $apiAmount;
+            $diagnostics['response_fee'] = $apiFee;
+            $diagnostics['requested_amount'] = (int) $order->amount;
+            $diagnostics['amount_matches'] = $apiAmount !== null && ($apiAmount === (int) $order->amount || ($apiFee !== null && $apiAmount - $apiFee === (int) $order->amount));
+            $diagnostics['amount_includes_fee'] = $apiAmount !== null && $apiFee !== null && $apiAmount - $apiFee === (int) $order->amount && $apiAmount !== (int) $order->amount;
             $diagnostics['payment_url_valid'] = $scheme === 'https' && ($host === 'sumopod.com' || str_ends_with($host, '.sumopod.com') || ($mode === 'sandbox' && $host === 'sumo.sandbox.pymnt.global')) && filter_var($url, FILTER_VALIDATE_URL) !== false && ! isset($parts['user']) && ! isset($parts['pass']) && (! isset($parts['port']) || $parts['port'] === 443) && ! str_contains($url, '\\');
             $diagnostics['fee_present'] = isset($data['fee']);
             $diagnostics['expires_at_present'] = isset($data['expires_at']);

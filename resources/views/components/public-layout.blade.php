@@ -2,7 +2,7 @@
 @php($isCheckout = $ctx === 'checkout')
 @php($memberSessionLicense = \App\Models\LicenseKey::find(session('member_license_id')))
 @php($memberSessionLicense = $memberSessionLicense && !$memberSessionLicense->revoked_at ? $memberSessionLicense : null)
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $title }} · KazuhaDev.</title><link rel="icon" href="{{ asset('favicon.png') }}" type="image/png"><x-theme-head/>@vite(['resources/css/app.css','resources/js/app.js'])<style>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $title }} · KazuhaDev.</title><link rel="icon" href="{{ asset('kz-brand.webp') }}" type="image/webp"><x-theme-head/>@vite(['resources/css/app.css','resources/js/app.js'])<style>
 .storefront-body .store-header-v2{position:relative;display:flex;align-items:center;justify-content:space-between;gap:20px;max-width:1110px;margin:16px auto 0;padding:14px 20px;min-height:76px;height:auto;border:1px solid var(--line);border-radius:18px;background:linear-gradient(110deg,#b580c60e,transparent 52%),var(--panel);box-shadow:0 8px 26px #00000012}
 .storefront-body .store-header-v2 .brand{display:flex;align-items:center;gap:11px;flex-shrink:0}
 .storefront-body .store-header-v2 .brand-mark{width:44px;height:44px;object-fit:cover;border-radius:12px}
@@ -138,27 +138,37 @@
 .storefront-body .store-header-v2 .store-member-cta>svg:first-child{display:none}
 }
 @media(max-width:340px){.storefront-body .store-header-v2{grid-template-areas:"brand brand" "actions actions" "nav nav"}.storefront-body .store-header-v2 .member-header-actions{width:100%;justify-self:stretch}}
+
+/* Checkout-specific compact navigation; keep every control aligned on mobile. */
+.ck-page-header{width:100%;box-sizing:border-box}
+.ck-page-header .ck-site-nav{min-width:0}
+@media(max-width:600px){
+ .ck-page-header{flex-wrap:nowrap;align-items:center}
+ .ck-page-header .ck-site-nav{flex-wrap:nowrap}
+ .ck-page-header .ck-site-nav>*{min-width:0}
+ .ck-page-header .ck-site-nav .theme-switch{flex:0 0 38px}
+}
 /* Checkout root: full-viewport theme surface, fill layout, no member-body leak. */
-.checkout-shell{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow-x:clip;background:var(--bg)}
+.checkout-shell{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow-x:clip;background:radial-gradient(1200px 640px at 50% -6%,oklch(35% 0.10 303 / .32),transparent 55%),var(--bg)}
 .checkout-shell .storefront-main{width:100%}
-[data-theme="light"] .checkout-shell{background:var(--bg)}
+[data-theme="light"] .checkout-shell{background:radial-gradient(1200px 640px at 50% -6%,#b78ce032,transparent 55%),var(--bg)}
 </style></head><body class="{{ $isCheckout ? 'storefront-body checkout-shell' : 'member-body storefront-body' }}"><header class="{{ $isCheckout ? 'ck-page-header' : 'member-header store-header-v2' }}">
 @if($isCheckout)
     <a class="ck-brand-link" href="{{ route('home') }}"><img class="ck-brand-mark kz-brand-image" src="{{ asset('kz-brand.webp') }}" width="38" height="38" alt=""><span class="ck-brand-copy"><strong>KazuhaDev<span class="brand-dot">.</span></strong><small>LICENSE STORE</small></span></a>
     <nav class="ck-site-nav" aria-label="Navigasi toko">
-        <a class="ck-text-link" href="{{ route('shop') }}"><x-icon name="package" size="16"/> <span class="i18n" data-en="License catalog" data-id="Katalog lisensi">License catalog</span></a>
+        <a class="ck-text-link" href="{{ route('home') }}"><x-icon name="package" size="16"/> <span class="i18n" data-en="License catalog" data-id="Katalog lisensi">License catalog</span></a>
         <a class="ck-btn ck-btn-ghost ck-secondary-cta" href="{{ $memberSessionLicense ? route('member.dashboard') : route('member.login') }}"><x-icon name="user" size="15"/> <span class="i18n" data-en="{{ $memberSessionLicense?'Dashboard member':'Sign in' }}" data-id="{{ $memberSessionLicense?'Dashboard member':'Masuk member' }}">{{ $memberSessionLicense?'Dashboard member':'Masuk member' }}</span> <x-icon name="arrow" size="14"/></a>
         <div class="ck-lang" role="group" aria-label="Language"><button type="button" class="ck-lang-btn" data-set-lang="en">EN</button><button type="button" class="ck-lang-btn" data-set-lang="id">ID</button></div>
         <x-theme-toggle/>
     </nav>
 @else
-    <a class="brand" href="{{ route('home') }}"><img class="brand-mark admin-brand-mark kz-brand-image" src="{{ asset('kz-brand.webp') }}" width="44" height="44" alt=""><span class="store-brand-copy"><strong>KazuhaDev<span class="brand-dot">.</span></strong><small>LICENSE STORE</small></span></a><nav class="store-header-nav" aria-label="Navigasi toko"><a href="{{ route('shop') }}" @if(request()->routeIs('home','shop')) aria-current="page" @endif><x-icon name="package" size="16"/> Katalog lisensi</a></nav><div class="member-header-actions"><a class="btn primary compact store-member-cta" href="{{ $memberSessionLicense ? route('member.dashboard') : route('member.login') }}"><x-icon name="user" size="16"/> {{ $memberSessionLicense?'Dashboard member':'Masuk member' }} <x-icon name="arrow" size="14"/></a><x-theme-toggle/></div>
+    <a class="brand" href="{{ route('home') }}"><img class="brand-mark admin-brand-mark kz-brand-image" src="{{ asset('kz-brand.webp') }}" width="44" height="44" alt=""><span class="store-brand-copy"><strong>KazuhaDev<span class="brand-dot">.</span></strong><small>LICENSE STORE</small></span></a><nav class="store-header-nav" aria-label="Navigasi toko"><a href="{{ route('home') }}" @if(request()->routeIs('home','shop')) aria-current="page" @endif><x-icon name="package" size="16"/> Katalog lisensi</a></nav><div class="member-header-actions"><a class="btn primary compact store-member-cta" href="{{ $memberSessionLicense ? route('member.dashboard') : route('member.login') }}"><x-icon name="user" size="16"/> {{ $memberSessionLicense?'Dashboard member':'Masuk member' }} <x-icon name="arrow" size="14"/></a><x-theme-toggle/></div>
 @endif
 </header><main class="storefront-main"><x-flash-messages/><div data-live-content>{{ $slot }}</div><footer class="{{ $isCheckout ? 'ck-page-footer' : 'footer store-footer-v3' }}">
 @if($isCheckout)
     <p class="ck-footer-copy">© {{ now()->year }} KazuhaDev. License Store</p>
     <p class="ck-license-note"><x-icon name="shield" size="15"/> Lisensi perangkat · masa berlaku sejak aktivasi</p>
 @else
-    <div class="store-footer-brand"><img src="{{ asset('kz-brand.webp') }}" width="36" height="36" alt=""><div><strong>KazuhaDev.</strong><small>© {{ now()->year }} · License Store</small></div></div><div class="store-footer-info"><x-icon name="shield" size="19"/><div><strong>Lisensi perangkat</strong><small>Masa berlaku sejak aktivasi</small></div></div><nav aria-label="Navigasi footer"><a href="{{ route('shop') }}">Katalog lisensi <x-icon name="arrow" size="13"/></a><a href="{{ route($memberSessionLicense ? 'member.dashboard' : 'member.login') }}">{{ $memberSessionLicense ? 'Dashboard member' : 'Portal member' }} <x-icon name="arrow" size="13"/></a></nav>
+    <div class="store-footer-brand"><img src="{{ asset('kz-brand.webp') }}" width="36" height="36" alt=""><div><strong>KazuhaDev.</strong><small>© {{ now()->year }} · License Store</small></div></div><div class="store-footer-info"><x-icon name="shield" size="19"/><div><strong>Lisensi perangkat</strong><small>Masa berlaku sejak aktivasi</small></div></div><nav aria-label="Navigasi footer"><a href="{{ route('home') }}">Katalog lisensi <x-icon name="arrow" size="13"/></a><a href="{{ route($memberSessionLicense ? 'member.dashboard' : 'member.login') }}">{{ $memberSessionLicense ? 'Dashboard member' : 'Portal member' }} <x-icon name="arrow" size="13"/></a></nav>
 @endif
 </footer></main><x-feedback/></body></html>

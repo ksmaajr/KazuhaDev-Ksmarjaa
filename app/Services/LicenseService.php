@@ -14,12 +14,13 @@ use Illuminate\Validation\ValidationException;
 
 class LicenseService
 {
-    public function issue(array $data, ?int $actorId, ?string $ip, ?array $package = null): array
+    public function issue(array $data, ?int $actorId, ?string $ip, ?array $package = null, string $source = 'manual', ?string $sourcePackageName = null): array
     {
-        return DB::transaction(function () use ($data, $actorId, $ip, $package): array {
+        return DB::transaction(function () use ($data, $actorId, $ip, $package, $source, $sourcePackageName): array {
             $plain = 'KF-'.implode('-', str_split(strtoupper(bin2hex(random_bytes(16))), 8));
             $duration = LicenseDuration::seconds($data);
-            $license = LicenseKey::create(['label' => $data['label'], 'member_name' => $data['member_name'] ?? $data['label'], 'notes' => $data['notes'] ?? null, 'key_hash' => hash('sha256', $plain), 'key_hint' => 'KF-'.substr($plain, 3, 4).'••••'.substr($plain, -4), 'duration_seconds' => $duration, 'key_value' => $plain, 'expires_at' => null]);
+            $source = $package !== null && (int) ($package['price'] ?? 0) > 0 ? 'paid' : $source;
+            $license = LicenseKey::create(['label' => $data['label'], 'member_name' => $data['member_name'] ?? $data['label'], 'notes' => $data['notes'] ?? null, 'key_hash' => hash('sha256', $plain), 'key_hint' => 'KF-'.substr($plain, 3, 4).'••••'.substr($plain, -4), 'duration_seconds' => $duration, 'key_value' => $plain, 'expires_at' => null, 'source' => $source, 'source_package_name' => $sourcePackageName ?? ($package['name'] ?? null)]);
             $license->games()->sync($data['game_ids'] ?? [Game::where('code', 'rules-of-survival')->firstOrFail()->id]);
             $reference = null;
             if ($package !== null && (int) $package['price'] > 0) {
@@ -37,10 +38,30 @@ class LicenseService
                     'paid_at' => now(),
                 ]);
             }
-            $this->record($license, 'created', $ip, null, $actorId, ['game_ids' => $license->games()->allRelatedIds()->all(), 'issued_package' => $package, 'issuance_source' => 'manual', 'reference' => $reference]);
+            $this->record($license, 'created', $ip, null, $actorId, ['game_ids' => $license->games()->allRelatedIds()->all(), 'issued_package' => $package, 'issuance_source' => $source, 'reference' => $reference]);
 
             return [$license, $plain];
         });
+    }
+
+    public function issueFreeAccess(array $data, string $packageName, ?int $sessionId, ?string $ip = null): array
+    {
+        return DB::transaction(function () use ($data, $packageName, $sessionId, $ip): array {
+            $plain = 'KF-'.implode('-', str_split(strtoupper(bin2hex(random_bytes(16))), 8));
+            $duration = (int) $data['duration_seconds'];
+            $license = LicenseKey::create([
+                'label' => $data['label'], 'member_name' => $data['member_name'], 'notes' => $data['notes'] ?? null,
+                'key_hash' => hash('sha256', $plain), 'key_hint' => 'KF-'.substr($plain, 3, 4).'••••'.substr($plain, -4),
+                'duration_seconds' => $duration, 'key_value' => $plain, 'expires_at' => null,
+                'source' => 'free', 'source_package_name' => $packageName,
+            ]);
+            $license->games()->sync($data['game_ids']);
+            $this->record($license, 'created', $ip, null, null, [
+                'issuance_source' => 'free_access', 'package_name' => $packageName,
+                'shortlink_session_id' => $sessionId, 'game_ids' => $license->games()->allRelatedIds()->all(),
+            ]);
+            return [$license, $plain];
+        }, 3);
     }
 
     public function check(string $key, string $hwid, bool $bind, ?string $ip, string $gameCode = 'rules-of-survival'): array

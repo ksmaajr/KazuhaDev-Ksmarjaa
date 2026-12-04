@@ -16,8 +16,9 @@ class DashboardController extends Controller
 {
     public function index(Request $request): View
     {
-        $filters = ListFilters::read($request, ['status' => ['nullable', 'in:active,unbound,expired,revoked'], 'game' => ['nullable', 'integer', 'exists:games,id']]);
+        $filters = ListFilters::read($request, ['status' => ['nullable', 'in:active,unbound,expired,revoked'], 'game' => ['nullable', 'integer', 'exists:games,id'], 'source' => ['nullable', 'in:free,paid,manual']]);
         $query = LicenseKey::with('games');
+        if ($filters['source'] ?? null) { $query->where('source', $filters['source']); }
         if ($search = $filters['q'] ?? null) {
             $query->where(function ($query) use ($search): void {
                 $query->where('label', 'like', '%'.$search.'%')->orWhere('member_name', 'like', '%'.$search.'%')->orWhere('key_hint', 'like', '%'.$search.'%');

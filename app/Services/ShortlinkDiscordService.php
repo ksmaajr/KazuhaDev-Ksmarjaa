@@ -68,18 +68,19 @@ class ShortlinkDiscordService
                 return 'discord_unavailable';
             }
 
+            // Verify existing server membership only. Being in the configured guild is sufficient.
             $path = '/guilds/'.config('discord.guild_id').'/members/'.$user;
-            $joined = $this->bot->request('PUT', $path, ['access_token' => $token]);
-            if (! in_array($joined->status(), [201, 204], true)) {
-                return 'discord_unavailable';
-            }
-
             $member = $this->bot->request('GET', $path);
+
+            if ($member->status() === 404) {
+                return 'discord_not_member';
+            }
             if (! $member->successful() || $member->json('user.id') !== $user) {
                 return 'discord_unavailable';
             }
 
-            return $member->json('pending') === true ? 'discord_pending' : 'discord_joined';
+            // Membership alone is the requirement. No screening or role is required.
+            return 'discord_joined';
         } catch (ConnectionException|RuntimeException) {
             return 'discord_unavailable';
         }

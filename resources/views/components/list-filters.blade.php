@@ -13,6 +13,7 @@
         @unless(in_array($scope,['admins','activity','games']))
         <div><label for="{{ $scope }}-status">Status</label><select id="{{ $scope }}-status" name="status"><option value="">Semua status</option>@foreach($statuses as $value=>$label)<option value="{{ $value }}" @selected(request('status')===$value)>{{ $label }}</option>@endforeach</select></div>
         @endunless
+        @if($scope==='licenses')<div><label for="licenses-source">Kategori lisensi</label><select id="licenses-source" name="source"><option value="">Semua kategori</option><option value="free" @selected(request('source')==='free')>Free Access</option><option value="paid" @selected(request('source')==='paid')>Paid</option><option value="manual" @selected(request('source')==='manual')>Manual</option></select></div>@endif
         @if($games->isNotEmpty())<div><label for="{{ $scope }}-game">Game</label><select id="{{ $scope }}-game" name="game"><option value="">Semua game</option>@foreach($games as $game)<option value="{{ $game->id }}" @selected((string)request('game')===(string)$game->id)>{{ $game->name }}</option>@endforeach</select></div>@endif
         @if($scope==='activity')<div><label for="activity-action">Aktivitas</label><select id="activity-action" name="action"><option value="">Semua aktivitas</option>@foreach($actions as $action)<option value="{{ $action }}" @selected(request('action')===$action)>{{ str_replace('_',' ',$action) }}</option>@endforeach</select></div>@endif
         @if(in_array($scope,['orders','finance']))

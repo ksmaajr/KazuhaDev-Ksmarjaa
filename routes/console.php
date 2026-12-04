@@ -8,6 +8,8 @@ use App\Services\DiscordJoinService;
 use App\Services\DiscordOperationsDelivery;
 use App\Services\DiscordPublicOrderDelivery;
 use App\Services\DiscordToolUpdateDelivery;
+use App\Support\ExchangeRates;
+use App\Support\PaypalSettings;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -16,7 +18,25 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('invoices:prune')->everyMinute()->withoutOverlapping();
+Artisan::command('payments:refresh-exchange-rates', function (): int {
+    $failed = false;
+    foreach (array_unique(['USD', PaypalSettings::currency()]) as $currency) {
+        try {
+            ExchangeRates::refreshIdrQuote($currency);
+            $quote = ExchangeRates::idrQuote($currency);
+            $this->info($currency.'/IDR '.$quote['rate'].' ('.$quote['date'].')');
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->error('Unable to refresh '.$currency.'/IDR.');
+            $failed = true;
+        }
+    }
+
+    return $failed ? 1 : 0;
+})->purpose('Refresh the payment exchange-rate reference');
+Schedule::command('payments:refresh-exchange-rates')->hourly()->withoutOverlapping();
+
+Schedule::command('invoices:expire')->everyMinute()->withoutOverlapping();
 
 Artisan::command('shortlink:prune-errors', function (): void {
     ShortlinkActivity::whereIn('event', ['provider_unauthorized', 'provider_unavailable', 'verification_failed'])
@@ -33,9 +53,9 @@ Artisan::command('discord:deliver-public-orders {--diagnose}', function (Discord
         $enabled = filled(config('discord.public_orders.channel_id')) && filled($since);
         $this->info('Public order feed configuration: '.($enabled ? 'enabled' : 'disabled'));
         if ($enabled) {
-            $counts = LicenseEvent::query()->whereIn('action', ['order_created', 'order_paid', 'payment_test_completed'])
+            $counts = LicenseEvent::query()->whereIn('action', DiscordPublicOrderDelivery::EVENTS)
                 ->where('created_at', '>=', $since)->selectRaw('action, count(*) as total')->groupBy('action')->pluck('total', 'action');
-            foreach (['order_created', 'order_paid', 'payment_test_completed'] as $action) {
+            foreach (DiscordPublicOrderDelivery::EVENTS as $action) {
                 $this->line($action.': '.($counts[$action] ?? 0));
             }
         }

@@ -151,98 +151,56 @@ class ShortlinkAdminController extends Controller
         ]);
     }
 
-    public function save(Request $request, WorkinkService $provider, ShortlinkDiscordService $discord): RedirectResponse
+    public function save(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
+        $data = $request->validate([
             'enabled' => ['required', 'boolean'],
             'provider_api_key' => ['nullable', 'string', 'max:512', 'regex:/^[!-~]+$/D'],
-            'existing_workink_url' => ['nullable', 'required_with:existing_workink_id', 'url:https', 'max:255'],
-            'existing_workink_id' => ['nullable', 'required_with:existing_workink_url', 'regex:/^[1-9][0-9]{0,19}$/D'],
-            'ticket_checkpoints' => ['required', 'integer', 'between:1,20'],
-            'download_checkpoints' => ['required', 'integer', 'between:0,20'],
-            'default_name' => ['required', 'string', 'max:100'],
-            'package_name' => ['required', 'string', 'max:100'],
-            'discord_invite_url' => ['nullable', 'string', 'max:255'],
-            'download_url' => ['nullable', 'required_if:enabled,1', 'url:https', 'max:2048'],
-            'application_name' => ['nullable', 'string', 'max:100'],
-            'application_version' => ['nullable', 'string', 'max:60'],
+            'download_url' => ['required_if:enabled,1', 'nullable', 'url:https', 'max:2048'],
             'download_button' => ['required', 'string', 'max:40'],
+            'discord_invite_url' => ['nullable', 'url:https', 'max:255'],
         ]);
-        $credentials['session_minutes'] = $this->durationMinutes($request, 'session_duration', 'session_minutes', 5);
-        $credentials['ticket_minutes'] = $this->durationMinutes($request, 'ticket_duration', 'ticket_minutes', 5);
 
-        if (! empty($credentials['download_url']) && ! WorkinkService::isDownloadUrl($credentials['download_url'])) {
-            throw ValidationException::withMessages(['download_url' => __('Enter a valid HTTPS download URL without embedded credentials.')]);
+        if (! empty($data['download_url']) && ! WorkinkService::isDownloadUrl($data['download_url'])) {
+            throw ValidationException::withMessages(['download_url' => 'Enter a valid HTTPS download URL without embedded credentials.']);
+        }
+        if (! empty($data['discord_invite_url']) && ! ShortlinkDiscordService::inviteCode($data['discord_invite_url'])) {
+            throw ValidationException::withMessages(['discord_invite_url' => 'Use a valid Discord invite URL.']);
         }
 
-        $existingUrl = $credentials['existing_workink_url'] ?? null;
-        $existingId = $credentials['existing_workink_id'] ?? null;
-        unset($credentials['existing_workink_url'], $credentials['existing_workink_id']);
-        if ($existingUrl && ! WorkinkService::isLink($existingUrl)) {
-            throw ValidationException::withMessages(['existing_workink_url' => __('Enter an existing Work.ink short link.')]);
-        }
-
-        $invite = $credentials['discord_invite_url'] ?? null;
-        if ($invite && ! ShortlinkDiscordService::inviteCode($invite)) {
-            throw ValidationException::withMessages(['discord_invite_url' => __('Use a Discord invite URL beginning with https://discord.gg/ or https://discord.com/invite/.')]);
-        }
-
-        DB::transaction(function () use ($credentials, $provider, $discord, $existingUrl, $existingId): void {
+        DB::transaction(function () use ($data): void {
             ShortlinkSetting::query()->insertOrIgnore(['id' => 1, 'created_at' => now(), 'updated_at' => now()]);
             $settings = ShortlinkSetting::lockForUpdate()->findOrFail(1);
             $storedKey = $settings->provider_api_key;
-            $apiKey = $credentials['provider_api_key'] ?? $storedKey;
+            $apiKey = filled($data['provider_api_key'] ?? null) ? $data['provider_api_key'] : $storedKey;
             $keyChanged = $apiKey !== $storedKey;
-            unset($credentials['provider_api_key']);
+            $settings->enabled = (bool) $data['enabled'];
+            $settings->download_url = $data['download_url'] ?? null;
+            $settings->download_button = $data['download_button'];
+            $settings->discord_invite_url = $data['discord_invite_url'] ?? null;
             if ($keyChanged) {
                 $settings->provider_api_key = $apiKey;
-                $settings->provider_link_url = null;
-                $settings->provider_link_id = null;
             }
 
-            $settings->fill($credentials);
-            if ($existingUrl && $existingId) {
-                $settings->provider_link_url = $existingUrl;
-                $settings->provider_link_id = $existingId;
-            }
-            if ($settings->enabled && $settings->discord_invite_url
-                && ($settings->isDirty(['enabled', 'discord_invite_url']))
-                && ! $discord->inviteMatchesGuild($settings->discord_invite_url)) {
+            if ($settings->enabled && ! $apiKey) {
                 throw ValidationException::withMessages([
-                    'discord_invite_url' => __('The invite must be active and belong to the configured Discord server. Check the bot and OAuth settings.'),
+                    'provider_api_key' => __('Enter a Work.ink API key before enabling Free Access.'),
                 ]);
             }
-            if ($settings->enabled && ! $apiKey) {
-                throw ValidationException::withMessages(['provider_api_key' => __('Enter a Work.ink API key before enabling ShortLink.')]);
-            }
-            if ($settings->enabled && (! $settings->provider_link_id || ! WorkinkService::isLink($settings->provider_link_url ?? ''))) {
-                $link = $provider->createAccessLink($apiKey);
-                if (isset($link['error'])) {
-                    $message = match ($link['error']) {
-                        'authentication' => __('Work.ink rejected access. Check whether the Link API key is active and has permission to create links.'),
-                        'rate_limit' => __('Work.ink is limiting link creation requests. Wait a few minutes and try again.'),
-                        'connection' => __('The server could not connect to Work.ink. Try again later.'),
-                        'unexpected_response' => __('Work.ink responded but did not return a supported link and ID. Check your Work.ink dashboard before retrying.'),
-                        default => __('Work.ink could not create the link (:status).', ['status' => str_replace('http_', 'HTTP ', $link['error'])]),
-                    };
-                    throw ValidationException::withMessages(['provider_api_key' => $message]);
-                }
 
-                $settings->provider_link_url = $link['url'];
-                $settings->provider_link_id = $link['id'];
-            }
-
-            if (! $settings->enabled || $settings->isDirty(['provider_api_key', 'provider_link_id', 'provider_link_url', 'download_url', 'discord_invite_url'])) {
+            if (! $settings->enabled || $keyChanged) {
                 $revokedAt = now();
-                ShortlinkSession::whereNull('revoked_at')->where('expires_at', '>', $revokedAt)->update(['revoked_at' => $revokedAt]);
-                ShortlinkDownloadTicket::whereNull('revoked_at')->whereIn('shortlink_session_id',
-                    ShortlinkSession::where('revoked_at', $revokedAt)->select('id')
-                )->update(['revoked_at' => $revokedAt]);
+                $sessionIds = ShortlinkSession::whereNull('revoked_at')
+                    ->where('expires_at', '>', $revokedAt)->pluck('id');
+                ShortlinkSession::whereIn('id', $sessionIds)->update(['revoked_at' => $revokedAt]);
+                ShortlinkDownloadTicket::whereIn('shortlink_session_id', $sessionIds)
+                    ->whereNull('revoked_at')->update(['revoked_at' => $revokedAt]);
             }
+
             $settings->save();
         });
 
-        return redirect()->route('shortlink.settings')->with('success', 'ShortLink settings saved.');
+        return redirect()->route('shortlink.settings')->with('success', 'Provider settings saved.');
     }
 
     private function durationMinutes(Request $request, string $field, string $legacyField, int $minimum): int

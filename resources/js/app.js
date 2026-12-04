@@ -76,6 +76,20 @@ function updateTimers() {
         const minutes = Math.floor(seconds / 60); seconds %= 60;
         el.textContent = days + ' hari ' + hours + 'j ' + minutes + 'm ' + seconds + 'd';
     });
+    document.querySelectorAll('[data-invoice-countdown]').forEach(el => {
+        const deadline = Number(el.dataset.invoiceCountdown) * 1000;
+        if (!Number.isFinite(deadline) || deadline <= 0) return;
+        let seconds = Math.max(0, Math.floor((deadline - now) / 1000));
+        if (seconds <= 0) {
+            el.textContent = 'EXPIRED';
+            el.closest('.ck-expiry')?.classList.add('is-expired');
+            return;
+        }
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        seconds %= 60;
+        el.textContent = [hours, minutes, seconds].map(value => String(value).padStart(2, '0')).join(':');
+    });
 }
 updateTimers(); setInterval(updateTimers, 1000);
 document.addEventListener('submit', async (event) => {

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Free Access · KazuhaDev.</title>
-    <link rel="icon" href="{{ asset('favicon.png') }}" type="image/png">
+    <link rel="icon" href="{{ asset('kz-brand.webp') }}" type="image/webp">
     <x-theme-head/>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -32,7 +32,7 @@
         {{ $slot }}
         <footer class="footer">
             <span>© {{ now()->year }} KazuhaDev.</span>
-            <a href="{{ route('shop') }}"><x-shortlink-text en="License catalog" id="Katalog lisensi"/></a>
+            <a href="{{ route('home') }}"><x-shortlink-text en="License catalog" id="Katalog lisensi"/></a>
         </footer>
     </main>
     <x-feedback/>

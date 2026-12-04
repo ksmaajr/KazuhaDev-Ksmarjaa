@@ -97,7 +97,7 @@ class DiscordMemberDashboard
                 if ($verb === 'purchase-package') {
                     return $this->panel('**'.$product->name.'** · '.$this->planSummary($product)
                         ."\n\nPay by QRIS. When the invoice shows Paid, select **Link Discord** to unlock the member dashboard.",
-                        [$this->link('Open Checkout', route('shop', ['product' => $product->id]))], true);
+                        [$this->link('Open Checkout', route('home', ['product' => $product->id]))], true);
                 }
 
                 return $this->linkPrompt();
@@ -197,7 +197,7 @@ class DiscordMemberDashboard
         $rows = [$this->link('Verify Key and Link Discord', route('discord.account.member'))];
         if ($purchase) {
             return $this->panel('Open the store in the browser you used for checkout to see your first purchase invoice.',
-                [$this->link('Open Store & Invoices', route('shop'))], true);
+                [$this->link('Open Store & Invoices', route('home'))], true);
         }
 
         return $this->panel($description, $rows, $purchase);
