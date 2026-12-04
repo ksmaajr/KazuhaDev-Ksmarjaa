@@ -16,7 +16,7 @@ class PurchaseOrder extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'base_amount' => 'integer', 'product_discount_percent' => 'integer', 'product_discount_amount' => 'integer', 'coupon_discount_amount' => 'integer', 'price_snapshot' => 'array', 'days' => 'integer', 'duration_seconds' => 'integer', 'game_ids' => 'array', 'game_snapshot' => 'array', 'gateway_expires_at' => 'immutable_datetime', 'gateway_fee' => 'integer', 'paid_at' => 'immutable_datetime', 'verified_at' => 'immutable_datetime', 'cancelled_at' => 'immutable_datetime'];
+        return ['amount' => 'integer', 'base_amount' => 'integer', 'product_discount_percent' => 'integer', 'product_discount_amount' => 'integer', 'coupon_discount_amount' => 'integer', 'price_snapshot' => 'array', 'days' => 'integer', 'duration_seconds' => 'integer', 'game_ids' => 'array', 'game_snapshot' => 'array', 'gateway_expires_at' => 'immutable_datetime', 'gateway_fee' => 'integer', 'paid_at' => 'immutable_datetime', 'verified_at' => 'immutable_datetime', 'cancelled_at' => 'immutable_datetime', 'is_lifetime' => 'boolean', 'bonus_days' => 'integer'];
     }
 
     public function coupon(): BelongsTo

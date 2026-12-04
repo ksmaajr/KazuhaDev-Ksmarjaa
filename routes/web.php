@@ -30,6 +30,7 @@ use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/lang/{lang}', [LanguageController::class, 'switch'])->whereIn('lang', ['id', 'en'])->name('lang.switch');
+Route::get('/currency/{currency}', [StorefrontController::class, 'switchCurrency'])->whereIn('currency', ['idr', 'usd'])->name('currency.switch');
 Route::get('/game-artwork/{game}/{kind}', [GameController::class, 'artwork'])->where('kind', 'banner|logo')->name('games.artwork');
 Route::get('/screenshots/{screenshot}/image', [ScreenshotController::class, 'image'])->name('screenshots.image');
 Route::prefix('free-access')->name('shortlink.')->group(function (): void {

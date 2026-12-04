@@ -14,7 +14,27 @@ class LicenseProduct extends Model
 
     protected function casts(): array
     {
-        return ['price' => 'integer', 'price_usd' => 'integer', 'discount_percent' => 'integer', 'discount_starts_at' => 'immutable_datetime', 'discount_ends_at' => 'immutable_datetime', 'days' => 'integer', 'duration_seconds' => 'integer', 'game_ids' => 'array', 'is_active' => 'boolean'];
+        return ['price' => 'integer', 'price_usd' => 'integer', 'discount_percent' => 'integer', 'discount_starts_at' => 'immutable_datetime', 'discount_ends_at' => 'immutable_datetime', 'days' => 'integer', 'duration_seconds' => 'integer', 'game_ids' => 'array', 'is_active' => 'boolean', 'is_lifetime' => 'boolean', 'bonus_days' => 'integer'];
+    }
+
+    public function isLifetime(): bool
+    {
+        return (bool) $this->is_lifetime;
+    }
+
+    /**
+     * Total applied duration in seconds for a limited package (main + bonus),
+     * or null for a lifetime package.
+     */
+    public function effectiveDurationSeconds(): ?int
+    {
+        if ($this->isLifetime()) {
+            return null;
+        }
+
+        $main = $this->duration_seconds ?? $this->days * 86400;
+
+        return $main + (int) $this->bonus_days * 86400;
     }
 
     public function isDiscountActive(?\Carbon\CarbonImmutable $at = null): bool

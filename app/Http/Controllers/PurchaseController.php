@@ -8,12 +8,14 @@ use App\Models\LicenseProduct;
 use App\Models\PurchaseOrder;
 use App\Models\Setting;
 use App\Services\PurchaseService;
+use App\Support\CurrencyContext;
 use App\Support\LicenseDuration;
 use App\Support\ListFilters;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PurchaseController extends Controller
@@ -37,7 +39,7 @@ class PurchaseController extends Controller
     public function order(Request $request, PurchaseService $service): RedirectResponse
     {
         $data = $request->validate(['product_id' => ['required', 'integer', 'exists:license_products,id'], 'idempotency_key' => ['required', 'uuid']]);
-        $order = $service->order($request->attributes->get('member_license'), $data['product_id'], $data['idempotency_key'], $request->ip());
+        $order = $service->order($request->attributes->get('member_license'), $data['product_id'], $data['idempotency_key'], $request->ip(), false, CurrencyContext::current());
 
         return redirect()->route('member.shop')->with('success', 'Pesanan '.$order->number.' dibuat. Menunggu verifikasi pembayaran admin.');
     }
@@ -81,7 +83,9 @@ class PurchaseController extends Controller
      */
     private function validatedProductData(Request $request): array
     {
-        $data = $request->validate([
+        $isLifetime = $request->input('duration_type', 'limited') === 'lifetime';
+
+        $rules = [
             'name' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:20000'],
             'description_format' => ['nullable', 'in:plain,markdown'],
@@ -97,7 +101,15 @@ class PurchaseController extends Controller
             }],
             'game_ids' => ['required', 'array', 'min:1', 'max:100'],
             'game_ids.*' => ['required', 'integer', 'distinct', 'exists:games,id'],
-        ] + LicenseDuration::rules($request->all()));
+            'duration_type' => ['sometimes', Rule::in(['limited', 'lifetime'])],
+            'bonus_days' => ['nullable', 'integer', 'between:1,90'],
+        ];
+
+        if (! $isLifetime) {
+            $rules += LicenseDuration::rules($request->all());
+        }
+
+        $data = $request->validate($rules);
 
         $tz = 'Asia/Jakarta';
         foreach (['discount_starts_at', 'discount_ends_at'] as $key) {
@@ -112,6 +124,19 @@ class PurchaseController extends Controller
 
         $data['accent_color'] = \App\Support\ProductAppearance::normalize($data['accent_color'] ?? null);
         $data['description_format'] = $data['description_format'] ?? 'plain';
+        $data['is_lifetime'] = $isLifetime;
+
+        if ($isLifetime) {
+            $data['duration_seconds'] = 0;
+            $data['days'] = 0;
+            $data['bonus_days'] = null;
+            unset($data['duration_type']);
+
+            return $data;
+        }
+
+        $data['bonus_days'] = ! empty($data['bonus_days']) ? (int) $data['bonus_days'] : null;
+        unset($data['duration_type']);
 
         return LicenseDuration::productData($data);
     }

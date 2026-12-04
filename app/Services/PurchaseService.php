@@ -16,9 +16,9 @@ use Illuminate\Validation\ValidationException;
 
 class PurchaseService
 {
-    public function order(LicenseKey $owner, int $productId, string $token, ?string $ip, bool $renewal = false): PurchaseOrder
+    public function order(LicenseKey $owner, int $productId, string $token, ?string $ip, bool $renewal = false, string $currency = 'IDR'): PurchaseOrder
     {
-        return DB::transaction(function () use ($owner, $productId, $token, $ip, $renewal): PurchaseOrder {
+        return DB::transaction(function () use ($owner, $productId, $token, $ip, $renewal, $currency): PurchaseOrder {
             $locked = LicenseKey::whereKey($owner->id)->lockForUpdate()->firstOrFail();
             if ($locked->revoked_at) {
                 throw ValidationException::withMessages(['order' => 'Key Anda sudah dicabut.']);
@@ -36,10 +36,16 @@ class PurchaseService
             if (! $product->is_active) {
                 throw ValidationException::withMessages(['product' => 'Paket tidak tersedia.']);
             }
+            if ($renewal && ($product->is_lifetime || $locked->is_lifetime)) {
+                throw ValidationException::withMessages(['product' => 'Paket Lifetime tidak memerlukan perpanjangan.']);
+            }
             // Renewal purchases add time only; the existing game entitlements remain unchanged.
             $gameIds = $renewal ? $locked->games()->allRelatedIds()->all() : $product->game_ids;
-            $pricing = $this->pricingFor($product, 'IDR', $renewal ? 'renewal' : 'purchase');
-            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => $locked->id, 'license_product_id' => $product->id, 'member_name' => $locked->member_name ?: $locked->label, 'product_name' => $product->name, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'product_description' => $product->description, 'game_snapshot' => Game::whereIn('id', $gameIds)->get(['id', 'name', 'code'])->toArray(), 'game_ids' => $gameIds, 'amount' => $pricing['payable_amount'], 'base_amount' => $pricing['base_amount'], 'product_discount_percent' => $pricing['product_discount_rate'], 'product_discount_amount' => $pricing['product_discount_amount'], 'purpose' => $renewal ? 'renewal' : 'purchase', 'price_snapshot' => $pricing['snapshot']]);
+            $pricing = $this->pricingFor($product, $currency, $renewal ? 'renewal' : 'purchase');
+            if ((int) $pricing['base_amount'] < 1) {
+                throw ValidationException::withMessages(['product' => 'Paket tidak tersedia dalam mata uang ini.']);
+            }
+            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => $locked->id, 'license_product_id' => $product->id, 'member_name' => $locked->member_name ?: $locked->label, 'product_name' => $product->name, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'is_lifetime' => (bool) $product->is_lifetime, 'bonus_days' => $product->is_lifetime ? null : (int) $product->bonus_days, 'currency' => $currency, 'product_description' => $product->description, 'game_snapshot' => Game::whereIn('id', $gameIds)->get(['id', 'name', 'code'])->toArray(), 'game_ids' => $gameIds, 'amount' => $pricing['payable_amount'], 'base_amount' => $pricing['base_amount'], 'product_discount_percent' => $pricing['product_discount_rate'], 'product_discount_amount' => $pricing['product_discount_amount'], 'purpose' => $renewal ? 'renewal' : 'purchase', 'price_snapshot' => $pricing['snapshot']]);
             $order->update(['purpose' => $renewal ? 'renewal' : 'purchase', 'target_license_id' => $renewal ? $locked->id : null, 'target_key_hint' => $locked->key_hint]);
             LicenseEvent::create(['license_key_id' => $locked->id, 'action' => 'order_created', 'ip_address' => $ip, 'metadata' => ['order_number' => $order->number, 'amount' => $order->amount, 'mode' => PaymentSettings::mode()]]);
 
@@ -47,9 +53,9 @@ class PurchaseService
         }, 3);
     }
 
-    public function guestOrder(array $buyer, int $productId, string $token, string $guestHash, ?string $ip): PurchaseOrder
+    public function guestOrder(array $buyer, int $productId, string $token, string $guestHash, ?string $ip, string $currency = 'IDR'): PurchaseOrder
     {
-        return DB::transaction(function () use ($buyer, $productId, $token, $guestHash, $ip): PurchaseOrder {
+        return DB::transaction(function () use ($buyer, $productId, $token, $guestHash, $ip, $currency): PurchaseOrder {
             $product = LicenseProduct::whereKey($productId)->where('is_active', true)->lockForUpdate()->firstOrFail();
             if ($existing = PurchaseOrder::where('idempotency_key', $token)->first()) {
                 abort_unless($existing->guest_token_hash && hash_equals($existing->guest_token_hash, $guestHash), 403);
@@ -59,8 +65,11 @@ class PurchaseService
             if ($pending = PurchaseOrder::where('guest_token_hash', $guestHash)->where('license_product_id', $productId)->where('status', 'pending')->lockForUpdate()->first()) {
                 return $pending;
             }
-            $pricing = $this->pricingFor($product, 'IDR', 'purchase');
-            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => null, 'guest_token_hash' => $guestHash, 'license_product_id' => $product->id, 'member_name' => $buyer['member_name'], 'customer_contact' => $buyer['customer_contact'], 'customer_email' => $buyer['customer_email'] ?? null, 'product_name' => $product->name, 'product_description' => $product->description, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'game_ids' => $product->game_ids, 'game_snapshot' => Game::whereIn('id', $product->game_ids)->get(['id', 'name', 'code'])->toArray(), 'amount' => $pricing['payable_amount'], 'base_amount' => $pricing['base_amount'], 'product_discount_percent' => $pricing['product_discount_rate'], 'product_discount_amount' => $pricing['product_discount_amount'], 'purpose' => 'purchase', 'price_snapshot' => $pricing['snapshot']]);
+            $pricing = $this->pricingFor($product, $currency, 'purchase');
+            if ((int) $pricing['base_amount'] < 1) {
+                throw ValidationException::withMessages(['product' => 'Paket tidak tersedia dalam mata uang ini.']);
+            }
+            $order = PurchaseOrder::create(['number' => 'KZ-'.now()->format('ymd').'-'.strtoupper(Str::random(8)), 'idempotency_key' => $token, 'owner_license_id' => null, 'guest_token_hash' => $guestHash, 'license_product_id' => $product->id, 'member_name' => $buyer['member_name'], 'customer_contact' => $buyer['customer_contact'], 'customer_email' => $buyer['customer_email'] ?? null, 'product_name' => $product->name, 'product_description' => $product->description, 'days' => $product->days, 'duration_seconds' => $product->duration_seconds ?? $product->days * 86400, 'is_lifetime' => (bool) $product->is_lifetime, 'bonus_days' => $product->is_lifetime ? null : (int) $product->bonus_days, 'currency' => $currency, 'game_ids' => $product->game_ids, 'game_snapshot' => Game::whereIn('id', $product->game_ids)->get(['id', 'name', 'code'])->toArray(), 'amount' => $pricing['payable_amount'], 'base_amount' => $pricing['base_amount'], 'product_discount_percent' => $pricing['product_discount_rate'], 'product_discount_amount' => $pricing['product_discount_amount'], 'purpose' => 'purchase', 'price_snapshot' => $pricing['snapshot']]);
             LicenseEvent::create(['action' => 'order_created', 'ip_address' => $ip, 'metadata' => ['order_number' => $order->number, 'amount' => $order->amount, 'mode' => PaymentSettings::mode()]]);
 
             return $order;
@@ -86,7 +95,15 @@ class PurchaseService
             if ($locked->purpose === 'renewal') {
                 $license = $this->applyRenewal($locked, $actor, $ip, false);
             } else {
-                [$license] = app(LicenseService::class)->issue(['label' => $locked->product_name.' · '.$locked->number, 'member_name' => $locked->member_name, 'hours' => intdiv($locked->duration_seconds ?? $locked->days * 86400, 3600), 'minutes' => intdiv(($locked->duration_seconds ?? $locked->days * 86400) % 3600, 60), 'game_ids' => $locked->game_ids], $actor, $ip);
+                $totalSeconds = ($locked->duration_seconds ?? $locked->days * 86400) + (int) $locked->bonus_days * 86400;
+                $issueData = ['label' => $locked->product_name.' · '.$locked->number, 'member_name' => $locked->member_name, 'game_ids' => $locked->game_ids];
+                if ($locked->is_lifetime) {
+                    $issueData['is_lifetime'] = true;
+                } else {
+                    $issueData['hours'] = intdiv($totalSeconds, 3600);
+                    $issueData['minutes'] = intdiv($totalSeconds % 3600, 60);
+                }
+                [$license] = app(LicenseService::class)->issue($issueData, $actor, $ip);
             }
             $paidAt = isset($payment['gateway_paid_at']) ? CarbonImmutable::parse($payment['gateway_paid_at'])->utc() : (isset($payment['paid_at']) ? CarbonImmutable::createFromFormat('Y-m-d\TH:i', $payment['paid_at'], 'Asia/Jakarta')->utc() : now());
             FinancialTransaction::create(['reference' => $locked->number, 'order_id' => $locked->id, 'created_by' => $actor, 'direction' => 'income', 'source' => ! empty($payment['gateway_verified']) ? 'gateway' : 'manual', 'external_reference' => $reference, 'amount' => $locked->amount, 'fee' => (int) ($payment['fee'] ?? 0), 'description' => ($locked->purpose === 'renewal' ? 'Perpanjangan ' : 'Pembelian ').$locked->product_name, 'paid_at' => $paidAt]);
@@ -117,6 +134,8 @@ class PurchaseService
             'payable_amount' => $break['payable_amount'],
             'description_format' => $product->description_format ?? 'plain',
             'description' => $product->description,
+            'is_lifetime' => (bool) $product->is_lifetime,
+            'bonus_days' => $product->is_lifetime ? null : (int) $product->bonus_days,
         ];
 
         return $break;
@@ -185,9 +204,10 @@ class PurchaseService
         abort_unless($order->purpose === 'renewal' && $order->status === 'pending', 409);
         $license = LicenseKey::whereKey($order->target_license_id)->lockForUpdate()->firstOrFail();
         abort_unless($license->id === $order->owner_license_id, 409);
+        abort_unless(! $order->is_lifetime && ! $license->is_lifetime, 409, 'Paket Lifetime tidak memerlukan perpanjangan.');
         $demo = PurchaseOrder::where('issued_license_id', $license->id)->where('gateway_mode', 'sandbox')->where('purpose', 'purchase')->where('status', 'paid')->exists();
         abort_unless($demo === $sandbox, 409, 'Renewal payment mode does not match license environment.');
-        $seconds = $order->duration_seconds ?? $order->days * 86400;
+        $seconds = ($order->duration_seconds ?? $order->days * 86400) + (int) $order->bonus_days * 86400;
         abort_unless($seconds > 0, 409, 'Invalid renewal duration.');
         app(LicenseService::class)->extendSeconds($license, $seconds, $actor, $ip);
 

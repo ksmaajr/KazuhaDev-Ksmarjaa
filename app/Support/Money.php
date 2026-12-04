@@ -19,6 +19,16 @@ final class Money
     }
 
     /**
+     * Format a minor-unit amount WITHOUT a currency symbol (e.g. "100.000").
+     */
+    public static function amount(int $amount, string $currency = 'IDR'): string
+    {
+        return strtoupper($currency) === 'USD'
+            ? number_format($amount / 100, 2, '.', ',')
+            : number_format($amount, 0, ',', '.');
+    }
+
+    /**
      * Whether a product/price offers a given currency.
      */
     public static function minorUnit(string $currency): int

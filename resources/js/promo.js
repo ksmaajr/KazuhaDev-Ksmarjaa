@@ -108,6 +108,46 @@ function initDescriptionFormat() {
   });
 }
 
+// ---- Package duration: limited ↔ lifetime toggle + bonus preview ----
+function initProductDuration() {
+  promo$$('[data-pk-editor]').forEach((form) => {
+    const radios = promo$$('[data-pk-duration-type]', form);
+    const days = promo$('[data-pk-days]', form);
+    const bonus = promo$('[data-pk-bonus]', form);
+    const sample = promo$('[data-pk-duration-sample]', form);
+    const reviewDur = promo$('[data-pk-duration]', form);
+    if (!radios.length || !days || !bonus) return;
+
+    const render = () => {
+      const lifetime = radios.some((r) => r.checked && r.value === 'lifetime');
+      days.disabled = lifetime;
+      bonus.disabled = lifetime;
+      const d = parseInt(days.value, 10) || 0;
+      const b = parseInt(bonus.value, 10) || 0;
+      let text, review;
+      if (lifetime) {
+        text = 'Lifetime — akses permanen; tidak memerlukan perpanjangan.';
+        review = 'Lifetime';
+      } else if (d > 0 && b > 0) {
+        text = `${d} hari + ${b} hari bonus = ${d + b} hari`;
+        review = `${d} hari + ${b} hari bonus`;
+      } else if (d > 0) {
+        text = `${d} hari`;
+        review = `${d} hari`;
+      } else {
+        text = 'Masukkan durasi utama (maks 30 hari).';
+        review = '—';
+      }
+      if (sample) sample.textContent = text;
+      if (reviewDur) reviewDur.textContent = review;
+    };
+
+    radios.forEach((r) => r.addEventListener('change', render));
+    [days, bonus].forEach((input) => input.addEventListener('input', render));
+    render();
+  });
+}
+
 function initGenerateCoupon() {
   promo$$('[data-generate-coupon]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -165,6 +205,7 @@ function init() {
   initCouponForm();
   initAccentPicker();
   initDescriptionFormat();
+  initProductDuration();
   initGenerateCoupon();
   initMdEditor();
 }

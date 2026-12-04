@@ -18,7 +18,7 @@ class LicenseKey extends Model
 
     protected function casts(): array
     {
-        return ['key_value' => 'encrypted', 'hwid' => 'encrypted', 'expires_at' => 'immutable_datetime', 'activated_at' => 'immutable_datetime', 'bound_at' => 'immutable_datetime', 'last_seen_at' => 'immutable_datetime', 'revoked_at' => 'immutable_datetime', 'duration_seconds' => 'integer'];
+        return ['key_value' => 'encrypted', 'hwid' => 'encrypted', 'expires_at' => 'immutable_datetime', 'activated_at' => 'immutable_datetime', 'bound_at' => 'immutable_datetime', 'last_seen_at' => 'immutable_datetime', 'revoked_at' => 'immutable_datetime', 'duration_seconds' => 'integer', 'is_lifetime' => 'boolean'];
     }
 
     public function games(): BelongsToMany
@@ -33,6 +33,10 @@ class LicenseKey extends Model
 
     public function status(): string
     {
+        if ($this->is_lifetime) {
+            return $this->revoked_at !== null ? 'revoked' : ($this->hwid_hash !== null ? 'active' : 'unbound');
+        }
+
         return match (true) {
             $this->revoked_at !== null => 'revoked', $this->expires_at?->lessThanOrEqualTo(now()) => 'expired', $this->hwid_hash !== null => 'active', default => 'unbound'
         };

@@ -236,6 +236,9 @@ h1,h2,h3,h4{font-weight:var(--weight-bold);line-height:var(--leading-tight);lett
 .md-preview-empty{color:var(--color-text-tertiary)}
 .pk-price-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pk-discount-field{margin-top:14px}
+.pk-duration-type{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.pk-duration-type label{display:inline-flex;align-items:center;gap:.5rem;padding:.55rem .8rem;border:1px solid rgba(255,255,255,.1);border-radius:.625rem;cursor:pointer;font-weight:600;font-size:.875rem}
+.pk-duration-type input[type=radio]{accent-color:#7c3aed}
 .pk-schedule{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
 .pk-accent-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pk-swatch{appearance:none;width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;background:var(--swatch);transition:transform .15s ease,border-color .15s ease}
