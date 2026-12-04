@@ -71,7 +71,11 @@ gsap.registerPlugin(ScrollTrigger);
         const s = document.createElement('strong');
         s.textContent = String(visible);
         countEl.appendChild(s);
-        countEl.appendChild(document.createTextNode(document.documentElement.lang === 'id' ? ' paket ditemukan' : ' packages found'));
+        const isId = document.documentElement.lang === 'id';
+        const countText = isId
+          ? (visible === 1 ? ' paket ditemukan' : ' paket ditemukan')
+          : (visible === 1 ? ' package found' : ' packages found');
+        countEl.appendChild(document.createTextNode(countText));
       }
       if (emptyEl) emptyEl.setAttribute('data-visible', String(visible === 0));
       if (resetBtn) resetBtn.setAttribute('data-visible', String(Boolean(state.q.trim() || state.game)));
@@ -222,7 +226,8 @@ gsap.registerPlugin(ScrollTrigger);
         const show = input.type === 'password';
         input.type = show ? 'text' : 'password';
         btn.setAttribute('aria-pressed', String(show));
-        btn.setAttribute('aria-label', show ? 'Sembunyikan' : 'Tampilkan');
+        const isId = document.documentElement.lang === 'id';
+        btn.setAttribute('aria-label', show ? (isId ? 'Sembunyikan' : 'Hide') : (isId ? 'Tampilkan' : 'Show'));
       });
     });
   }
@@ -317,8 +322,7 @@ gsap.registerPlugin(ScrollTrigger);
         scrollTrigger: {
           trigger: el,
           start: 'top 90%',
-          end: 'bottom 10%',
-          toggleActions: 'play reverse play reverse',
+          toggleActions: 'play none none none',
         },
       });
     });

@@ -1,2 +1,2 @@
-@props(['title' => 'KazuhaDev Store'])
+@props(['title' => 'KazuhaDev — Game Access for Rules of Survival'])
 <!doctype html><html lang="{{ app()->getLocale() }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $title }}</title><meta name="description" content="{{ __('Pick a game access package that fits your needs. Activation starts when your license key is first used.') }}"><meta name="theme-color" content="#0B0A14"><link rel="icon" href="{{ asset('favicon.png') }}" type="image/png">@fonts @vite(['resources/css/landing.css','resources/js/landing.js'])</head><body class="landing-body">{{ $slot }}</body></html>

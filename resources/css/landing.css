@@ -452,7 +452,7 @@ h1,h2,h3,h4{font-weight:var(--weight-bold);line-height:var(--leading-tight);lett
 .hero__cta .btn svg{transition:transform var(--duration-fast) var(--ease-out)}
 .hero__cta .btn:hover svg{transform:translateX(3px)}
 
-/* Ghost CTA di hero ("Wanna try this Cheat?") dibuat lebih menonjol:
+/* Ghost CTA di hero ("Try for free") dibuat lebih menonjol:
    batas ungu terang + isi ungu tipis, agar terlihat jelas di atas bg gelap
    namun tetap sekunder dibanding tombol utama. */
 .hero__cta .btn--ghost{

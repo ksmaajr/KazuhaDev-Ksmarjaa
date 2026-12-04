@@ -1,13 +1,6 @@
-<x-landing-layout :title="__('KazuhaDev Store — Official Game License Store')">
+<x-landing-layout :title="__('KazuhaDev — Game Access for Rules of Survival')">
 @php
     $durLabel = fn($p) => \App\Support\LicenseDuration::localizedLabel($p->duration_seconds ?? $p->days * 86400, app()->getLocale());
-    $en = app()->getLocale() !== 'id';
-    $tName = fn(string $name) => !$en ? $name : strtr($name, ['Paket Starter' => 'Starter Package', 'Paket Standar' => 'Standard Package', 'Paket Premium' => 'Premium Package']);
-    $tDesc = function(?string $desc) use ($en) {
-        if (!$en || !$desc) return $desc ?: __('Device license with access to the listed game(s).');
-        $r = preg_replace('/^Akses penuh (.+?) Rules Of Survival$/i', 'Full access for ${1}', $desc);
-        return $r === null ? $desc : str_replace([' hari', ' bulan', ' tahun'], [' days', ' months', ' years'], $r);
-    };
 @endphp
 <a class="skip-link" href="#katalog">{{ __('Skip to catalog') }}</a>
 <header class="header" data-header>
@@ -35,17 +28,17 @@
   <section class="hero" id="beranda" aria-labelledby="hero-title">
     <div class="container hero__inner">
       <div class="hero__content">
-        <span class="hero__eyebrow"><x-icon name="gamepad" size="12"/> {{ __('Official License Store') }}</span>
+        <span class="hero__eyebrow"><x-icon name="gamepad" size="12"/> {{ __('Game Access') }}</span>
         <h1 class="hero__title" id="hero-title" data-hero-title>
-          <span class="hero__line">{{ __('Take the island.') }}</span>
-          <span class="hero__line">{{ __('Play your way.') }}</span>
+          <span class="hero__line">{{ __('KazuhaDev access') }}</span>
+          <span class="hero__line">{{ __('for Rules of Survival.') }}</span>
         </h1>
-        <p class="hero__desc">{{ __('Official Rules of Survival licenses with instant delivery, one key per PC, and real support on Discord. Pick your duration and start playing.') }}</p>
+        <p class="hero__desc">{{ __('Choose the duration that suits you. One key per device, with your access period starting at first activation.') }}</p>
         <div class="hero__cta">
-          <a href="#katalog" class="btn btn--primary">{{ __('View Packages') }} <x-icon name="arrow" size="16"/></a>
-          <a href="{{ route('shortlink.free') }}" class="btn btn--ghost" data-free-access><x-icon name="sparkles" size="16"/> {{ __('Wanna try this Cheat?') }}</a>
+          <a href="#katalog" class="btn btn--primary">{{ __('View packages') }} <x-icon name="arrow" size="16"/></a>
+          <a href="{{ route('shortlink.free') }}" class="btn btn--ghost" data-free-access><x-icon name="sparkles" size="16"/> {{ __('Try for free') }}</a>
         </div>
-        <p class="hero__note"><x-icon name="check" size="16"/> {{ __('Unactivated keys have no expiry — safe to store.') }}</p>
+        <p class="hero__note"><x-icon name="check" size="16"/> {{ __('Your access period starts when you first activate your key.') }}</p>
       </div>
     </div>
     @php
@@ -157,11 +150,11 @@
             </div>
             <div class="pkg__body">
               <div class="pkg__title-row">
-                <h3 class="pkg__name">{{ $tName($product->name) }}</h3>
+                <h3 class="pkg__name">{{ $product->name }}</h3>
                 @if($hasTier)<span class="pkg__tier">{{ $tier[1] }}</span>@endif
               </div>
               @if($product->description)
-              <p class="pkg__desc">{{ $tDesc($product->description) }}</p>
+              <p class="pkg__desc">{{ $product->description ?: __('Device license with access to the listed game(s).') }}</p>
               @endif
               <div class="pkg__specs">
                 <span class="spec"><x-icon name="clock" size="14"/> {{ $durLabel($product) }}</span>
@@ -204,7 +197,7 @@
               <button type="button" class="icon-btn" data-close-dialog aria-label="{{ __('Close') }}"><x-icon name="close"/></button>
             </div>
             <div class="checkout-summary">
-              <span>{{ $tName($product->name) }}<small>{{ $durLabel($product) }}</small></span>
+              <span>{{ $product->name }}<small>{{ $durLabel($product) }}</small></span>
               <strong>Rp {{ number_format($product->price, 0, ',', '.') }}</strong>
             </div>
             @if($isErrorTarget && $errors->any())
@@ -305,7 +298,7 @@
       <div class="section-head section-head--center">
         <span class="section-eyebrow" data-reveal="left">{{ __('Video Showcase') }}</span>
         <h2 class="section-title" id="video-showcase-title" data-motion-text="words">{{ __('Watch the Action') }}</h2>
-        <p class="section-desc" data-reveal="up">{{ __('Experience the thrill of Rules Of Survival on video. Videos are on the way.') }}</p>
+        <p class="section-desc" data-reveal="up">{{ $videos->isEmpty() ? __('Experience the thrill of Rules Of Survival on video. Videos are on the way.') : __('Watch Rules Of Survival gameplay footage in the score below.') }}</p>
       </div>
       @if($videos->isEmpty())
       <div class="showcase-video" data-reveal="up">
@@ -384,8 +377,8 @@
     </div>
   </section>
 
-<div class="lightbox" data-lightbox role="dialog" aria-modal="true" aria-label="{{ __('Preview foto') }}" hidden>
-  <button type="button" class="lightbox__close" data-lightbox-close aria-label="{{ __('Tutup') }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+<div class="lightbox" data-lightbox role="dialog" aria-modal="true" aria-label="{{ __('Preview image') }}" hidden>
+  <button type="button" class="lightbox__close" data-lightbox-close aria-label="{{ __('Close') }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   <figure class="lightbox__frame"><img src="" alt="" data-lightbox-img></figure>
 </div>
 </main>
@@ -470,7 +463,7 @@
     <div class="footer__grid">
       <div class="footer__brand">
         <a href="{{ route('home') }}" class="brand" aria-label="{{ __('KazuhaDev — back to home') }}"><img class="brand__img" src="{{ $logoUrl }}" alt="" width="110" height="32"><span class="brand__word">KazuhaDev</span></a>
-        <p class="footer__desc">{{ __('Official license store for game access packages. Activation starts when your license key is first used.') }}</p>
+        <p class="footer__desc">{{ __('Game access packages for Rules of Survival. Activation starts when your license key is first used.') }}</p>
       </div>
       <nav aria-label="{{ __('Footer navigation') }}">
         <h3 class="footer__title">{{ __('Navigation') }}</h3>
