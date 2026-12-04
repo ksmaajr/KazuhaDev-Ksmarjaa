@@ -436,6 +436,20 @@ h1,h2,h3,h4{font-weight:var(--weight-bold);line-height:var(--leading-tight);lett
 .hero__cta .btn svg{transition:transform var(--duration-fast) var(--ease-out)}
 .hero__cta .btn:hover svg{transform:translateX(3px)}
 
+/* Ghost CTA di hero ("Wanna try this Cheat?") dibuat lebih menonjol:
+   batas ungu terang + isi ungu tipis, agar terlihat jelas di atas bg gelap
+   namun tetap sekunder dibanding tombol utama. */
+.hero__cta .btn--ghost{
+  background:linear-gradient(180deg,rgba(124,58,237,.16),rgba(124,58,237,.05));
+  border-color:rgba(167,139,250,.45);
+  color:var(--color-purple-soft);
+}
+.hero__cta .btn--ghost:hover{
+  background:linear-gradient(180deg,rgba(124,58,237,.26),rgba(124,58,237,.10));
+  border-color:rgba(167,139,250,.7);
+  color:var(--color-text);
+}
+
 /* Scrim (cinematic, purple) ditetapkan di blok dasar hero — lihat .hero__scrim & media 1024px di atas */
 
 /* Tombol Join Discord — floating pojok kanan-bawah */
