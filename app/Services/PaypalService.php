@@ -286,7 +286,11 @@ class PaypalService
 
     public function handleWebhook(\Illuminate\Http\Request $request, string $mode): void
     {
-        $token = $this->accessToken($mode);
+        $rawEvent = $request->getContent();
+        $event = json_decode($rawEvent, true);
+
+        abort_unless(is_array($event) && str_starts_with(ltrim($rawEvent), '{'), 400, 'Invalid PayPal webhook JSON.');
+
         $verification = [
             'auth_algo' => $request->header('paypal-auth-algo'),
             'cert_url' => $request->header('paypal-cert-url'),
@@ -294,13 +298,12 @@ class PaypalService
             'transmission_sig' => $request->header('paypal-transmission-sig'),
             'transmission_time' => $request->header('paypal-transmission-time'),
             'webhook_id' => PaypalSettings::secret('webhook_id', $mode),
-            'webhook_event' => $request->all(),
         ];
         Log::warning('paypal.webhook.verification_diagnostics', [
             'mode' => $mode,
-            'event_id' => $request->input('id'),
-            'event_type' => $request->input('event_type'),
-            'resource_type' => $request->input('resource_type'),
+            'event_id' => $event['id'] ?? null,
+            'event_type' => $event['event_type'] ?? null,
+            'resource_type' => $event['resource_type'] ?? null,
             'headers_present' => [
                 'auth_algo' => is_string($verification['auth_algo']) && $verification['auth_algo'] !== '',
                 'cert_url' => is_string($verification['cert_url']) && $verification['cert_url'] !== '',
@@ -317,11 +320,8 @@ class PaypalService
             'transmission_sig_length' => is_string($verification['transmission_sig']) ? strlen($verification['transmission_sig']) : 0,
             'webhook_id_configured' => $verification['webhook_id'] !== '',
             'webhook_id_sha256' => hash('sha256', (string) $verification['webhook_id']),
-            'webhook_event_id_matches_request' => ($verification['webhook_event']['id'] ?? null) === $request->input('id'),
-            'raw_json_decodes' => is_array(json_decode($request->getContent(), true)),
-            'raw_json_event_id_matches' => (json_decode($request->getContent(), true)['id'] ?? null) === $request->input('id'),
-            'raw_body_sha256' => hash('sha256', $request->getContent()),
-            'raw_body_length' => strlen($request->getContent()),
+            'raw_body_sha256' => hash('sha256', $rawEvent),
+            'raw_body_length' => strlen($rawEvent),
         ]);
         if (in_array(null, array_slice($verification, 0, 5), true) || $verification['webhook_id'] === '') {
             Log::warning('paypal.webhook.verification_headers_missing', [
@@ -331,8 +331,13 @@ class PaypalService
             ]);
             abort(401, 'Missing PayPal webhook verification headers.');
         }
-        $verified = Http::acceptJson()->asJson()->withToken($token)->connectTimeout(5)->timeout(15)
-            ->post($this->baseUrl($mode).'/v1/notifications/verify-webhook-signature', $verification);
+        // PayPal requires the original JSON bytes for webhook_event during verification.
+        $verificationBody = substr(json_encode($verification, JSON_THROW_ON_ERROR), 0, -1)
+            .',"webhook_event":'.$rawEvent.'}';
+        $token = $this->accessToken($mode);
+        $verified = Http::acceptJson()->withBody($verificationBody, 'application/json')->withToken($token)
+            ->connectTimeout(5)->timeout(15)
+            ->post($this->baseUrl($mode).'/v1/notifications/verify-webhook-signature');
         if (! $verified->successful() || $verified->json('verification_status') !== 'SUCCESS') {
             Log::warning('paypal.webhook.signature_verification_failed', [
                 'mode' => $mode,
@@ -344,7 +349,6 @@ class PaypalService
             abort(401, 'Invalid PayPal webhook signature.');
         }
 
-        $event = $request->all();
         $eventType = $event['event_type'] ?? '';
         $resource = $event['resource'] ?? [];
 
