@@ -12,6 +12,7 @@ use App\Support\CurrencyContext;
 use App\Support\LicenseDuration;
 use App\Support\ListFilters;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
