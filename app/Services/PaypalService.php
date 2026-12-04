@@ -235,8 +235,11 @@ class PaypalService
         $unit = $payload['purchase_units'][0] ?? [];
         $amount = $unit['payments']['captures'][0]['amount'] ?? [];
         $capture = $unit['payments']['captures'][0] ?? [];
-        $expectedAmount = number_format((float) $order->gateway_amount, 2, '.', '');
-        $actualAmount = isset($amount['value']) ? number_format((float) $amount['value'], 2, '.', '') : '';
+        $expectedAmount = (string) $order->gateway_amount;
+        $captureValue = $amount['value'] ?? null;
+        $actualAmount = is_string($captureValue) && preg_match('/^[0-9]+(?:\.[0-9]{1,2})?$/D', $captureValue)
+            ? number_format((float) $captureValue, 2, '.', '')
+            : null;
         $captureId = $capture['id'] ?? null;
         $captureStatus = $capture['status'] ?? null;
         $valid = ($unit['reference_id'] ?? null) === $order->number
@@ -296,19 +299,21 @@ class PaypalService
             return $order->fresh();
         }
 
+        $rate = (float) ($order->gateway_exchange_rate ?: PaypalSettings::idrPerUnit());
         $paypalFee = $capture['seller_receivable_breakdown']['paypal_fee'] ?? [];
         $feeIdr = ($paypalFee['currency_code'] ?? null) === $order->gateway_currency && is_numeric($paypalFee['value'] ?? null)
-            ? (int) round((float) $paypalFee['value'] * (float) ($order->gateway_exchange_rate ?: PaypalSettings::idrPerUnit()))
+            ? (int) round((float) $paypalFee['value'] * $rate)
             : 0;
-        app(PurchaseService::class)->settle($order, null, 'paypal:'.$captureId, $ip, [
+
+        return app(PurchaseService::class)->settle($order, null, 'paypal:'.$captureId, $ip, [
             'gateway_verified' => true,
             'payment_method' => 'paypal',
             'payment_provider' => 'PayPal',
             'gateway_paid_at' => $paidAt,
             'fee' => $feeIdr,
+            'gross_amount_idr' => $rate > 0 ? (int) round((float) $actualAmount * $rate) : $order->amount,
+            'paypal_capture_amount' => $actualAmount,
         ]);
-        $order->refresh()->update(['gateway_status' => 'completed', 'gateway_fee' => $feeIdr]);
-        return $order->fresh();
     }
 
     public function handleWebhook(\Illuminate\Http\Request $request, string $mode): void

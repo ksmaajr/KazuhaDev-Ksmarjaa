@@ -87,9 +87,17 @@ class PurchaseService
                 [$license] = app(LicenseService::class)->issue(['label' => $locked->product_name.' · '.$locked->number, 'member_name' => $locked->member_name, 'hours' => intdiv($locked->duration_seconds ?? $locked->days * 86400, 3600), 'minutes' => intdiv(($locked->duration_seconds ?? $locked->days * 86400) % 3600, 60), 'game_ids' => $locked->game_ids], $actor, $ip, null, 'paid', $locked->product_name);
             }
             $paidAt = isset($payment['gateway_paid_at']) ? CarbonImmutable::parse($payment['gateway_paid_at'])->utc() : (isset($payment['paid_at']) ? CarbonImmutable::createFromFormat('Y-m-d\TH:i', $payment['paid_at'], 'Asia/Jakarta')->utc() : now());
-            FinancialTransaction::create(['reference' => $locked->number, 'order_id' => $locked->id, 'created_by' => $actor, 'direction' => 'income', 'source' => ! empty($payment['gateway_verified']) ? 'gateway' : 'manual', 'external_reference' => $reference, 'amount' => $locked->amount, 'fee' => (int) ($payment['fee'] ?? 0), 'description' => ($locked->purpose === 'renewal' ? 'Perpanjangan ' : 'Pembelian ').$locked->product_name, 'paid_at' => $paidAt]);
+            $incomeAmount = $payment['gross_amount_idr'] ?? $locked->amount;
+            FinancialTransaction::create(['reference' => $locked->number, 'order_id' => $locked->id, 'created_by' => $actor, 'direction' => 'income', 'source' => ! empty($payment['gateway_verified']) ? 'gateway' : 'manual', 'external_reference' => $reference, 'amount' => $incomeAmount, 'fee' => (int) ($payment['fee'] ?? 0), 'description' => ($locked->purpose === 'renewal' ? 'Perpanjangan ' : 'Pembelian ').$locked->product_name, 'paid_at' => $paidAt]);
             $locked->update(['status' => 'paid', 'paid_at' => $paidAt, 'payment_reference' => $reference, 'issued_license_id' => $license->id, 'payment_method' => $payment['payment_method'] ?? 'manual', 'payment_provider' => $payment['payment_provider'] ?? null, 'payer_name' => $payment['payer_name'] ?? null, 'payment_notes' => $payment['payment_notes'] ?? null, 'verified_by' => $actor, 'verified_at' => now()]);
-            LicenseEvent::create(['license_key_id' => $locked->owner_license_id, 'user_id' => $actor, 'action' => 'order_paid', 'ip_address' => $ip, 'metadata' => ['order_number' => $locked->number, 'amount' => $locked->amount, 'payment_method' => $locked->payment_method, 'payment_reference' => $reference, 'mode' => $locked->gateway_mode ?? PaymentSettings::mode()]]);
+            if (isset($payment['paypal_capture_amount'])) {
+                $locked->update([
+                    'gateway_status' => 'completed',
+                    'gateway_amount' => $payment['paypal_capture_amount'],
+                    'gateway_fee' => (int) ($payment['fee'] ?? 0),
+                ]);
+            }
+            LicenseEvent::create(['license_key_id' => $locked->owner_license_id, 'user_id' => $actor, 'action' => 'order_paid', 'ip_address' => $ip, 'metadata' => ['order_number' => $locked->number, 'amount' => $incomeAmount, 'payment_method' => $locked->payment_method, 'payment_reference' => $reference, 'mode' => $locked->gateway_mode ?? PaymentSettings::mode()]]);
 
             return $locked;
         }, 3);
