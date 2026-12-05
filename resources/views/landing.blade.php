@@ -17,8 +17,8 @@
     </nav>
     <div class="header__actions">
       <div class="lang-switch" role="group" aria-label="{{ __('Change language') }}">
-        <a class="lang-switch__link {{ app()->getLocale() === 'id' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'id']) }}" aria-current="{{ app()->getLocale() === 'id' ? 'true' : 'false' }}">ID</a>
-        <a class="lang-switch__link {{ app()->getLocale() === 'en' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'en']) }}" aria-current="{{ app()->getLocale() === 'en' ? 'true' : 'false' }}">EN</a>
+        <a class="lang-switch__link {{ app()->getLocale() === 'id' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'id', 'return' => request()->getRequestUri()]) }}" aria-current="{{ app()->getLocale() === 'id' ? 'true' : 'false' }}">ID</a>
+        <a class="lang-switch__link {{ app()->getLocale() === 'en' ? 'is-active' : '' }}" href="{{ route('lang.switch', ['lang' => 'en', 'return' => request()->getRequestUri()]) }}" aria-current="{{ app()->getLocale() === 'en' ? 'true' : 'false' }}">EN</a>
       </div>
       <button type="button" class="btn btn--primary btn--sm" data-open-auth="member" aria-label="{{ __('Member Area') }}"><x-icon name="lock" size="14"/><span class="member-btn__label">{{ __('Member Area') }}</span></button>
     </div>
@@ -26,12 +26,17 @@
 </header>
 <main id="main">
   <section class="hero" id="beranda" aria-labelledby="hero-title">
+    <canvas class="hero__particles" data-hero-particles aria-hidden="true"></canvas>
     <div class="container hero__inner">
       <div class="hero__content">
         <span class="hero__eyebrow"><x-icon name="gamepad" size="12"/> {{ __('Game Access') }}</span>
         <h1 class="hero__title" id="hero-title" data-hero-title>
-          <span class="hero__line">{{ __('KazuhaDev access') }}</span>
-          <span class="hero__line">{{ __('for Rules of Survival.') }}</span>
+          <span class="hero__line">{{ __('Dominate the lobby.') }}</span>
+          <span class="hero__rotate" data-hero-rotate>
+            <span class="hero__rotate-item is-active">{{ __('Instant activation.') }}</span>
+            <span class="hero__rotate-item">{{ __('One key per device.') }}</span>
+            <span class="hero__rotate-item">{{ __('Climb the ranks faster.') }}</span>
+          </span>
         </h1>
         <p class="hero__desc">{{ __('Choose the duration that suits you. One key per device, with your access period starting at first activation.') }}</p>
         <div class="hero__cta">
@@ -89,17 +94,61 @@
   <section class="stats" id="statistik" aria-labelledby="statistik-title">
     <div class="container stats__inner">
       <div class="stats__item" data-reveal="up">
-        <span class="stats__icon" aria-hidden="true"><x-icon name="users" size="22"/></span>
-        <span class="stats__value">{{ number_format($stats['members'] ?? 0, 0, ',', '.') }}</span>
-        <span class="stats__label">{{ __('Total Members') }}</span>
+        <span class="stats__icon" aria-hidden="true"><x-icon name="users" size="24"/></span>
+        <span class="stats__body">
+          <span class="stats__value">{{ number_format($stats['members'] ?? 0, 0, ',', '.') }}</span>
+          <span class="stats__label">{{ __('Total Members') }}</span>
+          <span class="stats__badge"><span class="dot" aria-hidden="true"></span>{{ __('Live') }}</span>
+        </span>
       </div>
       <div class="stats__item" data-reveal="up">
-        <span class="stats__icon" aria-hidden="true"><x-icon name="shield" size="22"/></span>
-        <span class="stats__value">{{ number_format($stats['active_licenses'] ?? 0, 0, ',', '.') }}</span>
-        <span class="stats__label">{{ __('Active Licenses') }}</span>
+        <span class="stats__icon" aria-hidden="true"><x-icon name="shield" size="24"/></span>
+        <span class="stats__body">
+          <span class="stats__value">{{ number_format($stats['active_licenses'] ?? 0, 0, ',', '.') }}</span>
+          <span class="stats__label">{{ __('Active Licenses') }}</span>
+          <span class="stats__badge"><span class="dot" aria-hidden="true"></span>{{ __('Live') }}</span>
+        </span>
       </div>
     </div>
   </section>
+
+  @if($featuresEnabled && $features->isNotEmpty())
+  <section class="section features" id="fitur" aria-labelledby="fitur-title">
+    <div class="container">
+      <div class="section-head section-head--center">
+        <span class="section-eyebrow" data-reveal="up">{{ $featuresEyebrow }}</span>
+        <h2 class="section-title" id="fitur-title" data-motion-text="words">{{ $featuresTitle }}</h2>
+        @if($featuresIntro)
+          <p class="section-desc" data-reveal="up">{{ $featuresIntro }}</p>
+        @endif
+      </div>
+
+      <div class="features__grid" data-reveal-group="features">
+        @foreach($features as $group)
+        <article class="feature" data-reveal-item>
+          @if($group->icon)
+            <span class="feature__icon" aria-hidden="true"><x-icon :name="$group->icon" size="18"/></span>
+          @else
+            <span class="feature__icon feature__icon--plain" aria-hidden="true"></span>
+          @endif
+          <h3 class="feature__title">{{ $group->title }}</h3>
+          @if($group->description)
+            <p class="feature__desc">{{ $group->description }}</p>
+          @endif
+          @if($group->highlights->isNotEmpty())
+            <div class="feature__tags">
+              @foreach($group->highlights->take(5) as $highlight)
+                <span class="feature__tag">{{ $highlight->text }}</span>
+              @endforeach
+            </div>
+          @endif
+        </article>
+        @endforeach
+      </div>
+    </div>
+  </section>
+  @endif
+
   <section class="section" id="katalog" aria-labelledby="katalog-title">
     <div class="container">
       <div class="section-head section-head--center">
@@ -154,8 +203,26 @@
                 @if($hasTier)<span class="pkg__tier">{{ $tier[1] }}</span>@endif
               </div>
               @if($product->description)
-              <p class="pkg__desc">{{ $product->description ?: __('Device license with access to the listed game(s).') }}</p>
-              @endif
+@php
+$__points = [];
+foreach (preg_split('/\s*•\s*/u', trim($product->description)) as $__block) {
+    foreach (preg_split('/\n+/u', trim($__block)) as $__line) {
+        $__line = trim($__line);
+        if ($__line !== '' && !in_array($__line, $__points, true)) {
+            $__points[] = $__line;
+        }
+    }
+}
+@endphp
+@if(count($__points) === 1)
+<p class="pkg__desc">{{ $__points[0] }}</p>
+@elseif(count($__points) > 1)
+<ul class="pkg__features">
+@foreach($__points as $__point)<li>{{ $__point }}</li>@endforeach
+</ul>
+@endif
+@endif
+
               <div class="pkg__specs">
                 <span class="spec"><x-icon name="clock" size="14"/> {{ $durLabel($product) }}</span>
                 <span class="spec__sep" aria-hidden="true">·</span>
@@ -303,9 +370,7 @@
       @if($videos->isEmpty())
       <div class="showcase-video" data-reveal="up">
         <div class="showcase-video__frame" data-reveal="scale" role="img" aria-label="{{ __('Video showcase area — coming soon') }}">
-          <span class="showcase-video__icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
-          <strong>{{ __('Video coming soon') }}</strong>
-          <p>{{ __('Gameplay footage will be displayed in this area.') }}</p>
+          <iframe src="https://www.youtube.com/embed/TZtpXz3NYl8" loading="lazy" title="Rules of Survival gameplay" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
         </div>
       </div>
       @else
@@ -314,7 +379,7 @@
         <div class="showcase-video__item" data-reveal-item>
           <div class="showcase-video__frame">
             @if($video->isFile())
-              <video src="{{ $video->url }}" controls preload="metadata"></video>
+              <video src="{{ $video->displayUrl() }}" controls preload="metadata"></video>
             @else
               <iframe src="{{ $video->embedUrl() }}" loading="lazy" title="{{ $video->title ?: 'Video' }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
             @endif
@@ -373,6 +438,29 @@
         <div class="faq__item" data-open="false"><button type="button" class="faq__question" aria-expanded="false">{{ __('What if I change devices?') }} <x-icon class="faq__chevron" name="chevron" size="18"/></button><div class="faq__answer"><div class="faq__answer-inner"><p>{{ __('An HWID reset can be requested through admin. Keep in mind: your license duration keeps running during the process, so the clock does not pause or move to the new device.') }}</p></div></div></div>
         <div class="faq__item" data-open="false"><button type="button" class="faq__question" aria-expanded="false">{{ __('How do I renew?') }} <x-icon class="faq__chevron" name="chevron" size="18"/></button><div class="faq__answer"><div class="faq__answer-inner"><p>{{ __('Buy a renewal package in the catalog, then contact admin for processing. A renewal adds new duration on top of your current active period — your remaining time is not lost.') }}</p></div></div></div>
         <div class="faq__item" data-open="false"><button type="button" class="faq__question" aria-expanded="false">{{ __('How do I contact admin?') }} <x-icon class="faq__chevron" name="chevron" size="18"/></button><div class="faq__answer"><div class="faq__answer-inner"><p>{{ __('All communication — purchases, activation, HWID resets, and renewals — is handled via admin WhatsApp. The link is available in the footer of this page.') }}</p></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight cta-closing" id="cta-closing" aria-labelledby="cta-closing-title">
+    <div class="container">
+      <div class="cta-panel">
+        <div class="cta-panel__body">
+          <span class="section-eyebrow" data-reveal="left">{{ __('Join KazuhaDev') }}</span>
+          <h2 class="cta-panel__title" id="cta-closing-title">{{ __('Ready for your next match?') }}</h2>
+          <p class="cta-panel__desc">{{ __('Choose your package or connect with the KazuhaDev community.') }}</p>
+          <a href="{{ route('status') }}" class="cta-panel__link">{{ __('Loader status') }} <x-icon name="arrow" size="14"/></a>
+        </div>
+        <div class="cta-panel__actions">
+          <a href="#katalog" class="btn btn--primary">{{ __('Get your key') }} <x-icon name="arrow" size="16"/></a>
+          <a href="https://discord.gg/BE9kGSKQP" target="_blank" rel="noopener noreferrer" class="btn btn--ghost">{{ __('Join Discord') }}</a>
+          <a href="https://www.facebook.com/notskazuhamoe/" target="_blank" rel="noopener noreferrer" class="btn btn--ghost">{{ __('Facebook') }}</a>
+        </div>
+        <div class="cta-panel__pay">
+          <span class="cta-panel__pay-label">{{ __('We accept') }}</span>
+          <span class="pay-badge"><span class="pay-badge__mark">QRIS</span> {{ __('Indonesia') }}</span>
+          <span class="pay-badge">PayPal</span>
+        </div>
       </div>
     </div>
   </section>
@@ -458,36 +546,6 @@
   <span class="discord-fab__label">{{ __('Join Discord') }}</span>
 </a>
 
-<footer class="footer">
-  <div class="container">
-    <div class="footer__grid">
-      <div class="footer__brand">
-        <a href="{{ route('home') }}" class="brand" aria-label="{{ __('KazuhaDev — back to home') }}"><img class="brand__img" src="{{ $logoUrl }}" alt="" width="110" height="32"><span class="brand__word">KazuhaDev</span></a>
-        <p class="footer__desc">{{ __('Game access packages for Rules of Survival. Activation starts when your license key is first used.') }}</p>
-      </div>
-      <nav aria-label="{{ __('Footer navigation') }}">
-        <h3 class="footer__title">{{ __('Navigation') }}</h3>
-        <ul class="footer__links">
-          <li><a href="#beranda">{{ __('Home') }}</a></li>
-          <li><a href="#katalog">{{ __('Catalog') }}</a></li>
-          <li><a href="#cara-beli">{{ __('How to Buy') }}</a></li>
-          <li><a href="#faq">{{ __('FAQ') }}</a></li>
-        </ul>
-      </nav>
-      <div>
-        <h3 class="footer__title">{{ __('Support') }}</h3>
-        @if($whatsapp)
-        <a href="https://wa.me/{{ $whatsapp }}" class="footer__wa" target="_blank" rel="noopener noreferrer"><x-icon name="message" size="16"/> WhatsApp Admin</a>
-        @else
-        <p class="footer__desc">{{ __('Contact admin via the member portal for assistance.') }}</p>
-        @endif
-      </div>
-    </div>
-    <div class="footer__bottom">
-      <span>&copy; {{ now()->year }} KazuhaDev Store. {{ __('All rights reserved.') }}</span>
-      <span>{{ __('License duration starts at first activation.') }}</span>
-    </div>
-  </div>
-</footer>
+<x-landing-footer :whatsapp="$whatsapp" :logoUrl="$logoUrl" />
 
 </x-landing-layout>

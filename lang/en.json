@@ -1,0 +1,11 @@
+{
+  "status.license.ok": "The license endpoint returned a valid response.",
+  "status.license.ok_auth": "The license endpoint is reachable and requires authentication.",
+  "status.license.unreachable": "The license endpoint could not be reached.",
+  "status.license.server_error": "The license endpoint returned a server error.",
+  "status.license.out_of_contract": "The endpoint responded, but its response could not be verified.",
+  "status.download.none_configured": "No loader releases are configured on the server.",
+  "status.download.no_files": "No loader release files are configured on the server.",
+  "status.download.ok": ":count configured loader release files are available on the server.",
+  "status.download.partial": ":ok of :total configured release files are available on the server."
+}

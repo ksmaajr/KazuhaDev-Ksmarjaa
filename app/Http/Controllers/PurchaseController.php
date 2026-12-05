@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Services\PurchaseService;
 use App\Support\LicenseDuration;
 use App\Support\ListFilters;
+use App\Support\ProductSortOrder;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,16 +71,23 @@ class PurchaseController extends Controller
         if ($filters['game'] ?? null) {
             $query->whereJsonContains('game_ids', (int) $filters['game']);
         }
-        ListFilters::sort($query, $filters, 'name', 'price');
+        if ($filters['sort'] ?? null) {
+            ListFilters::sort($query, $filters, 'name', 'price');
+        } else {
+            $query->orderBy('sort_order')->orderBy('id');
+        }
 
         return view('products', ['products' => $query->paginate($filters['per_page'] ?? 10)->withQueryString(), 'games' => Game::orderBy('name')->get()]);
     }
 
     public function product(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:500'], 'price' => ['required', 'integer', 'between:1,100000000000'], 'game_ids' => ['required', 'array', 'min:1', 'max:100'], 'game_ids.*' => ['required', 'integer', 'distinct', 'exists:games,id']] + LicenseDuration::rules($request->all()));
+        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:500'], 'price' => ['required', 'integer', 'between:1,100000000000'], 'game_ids' => ['required', 'array', 'min:1', 'max:100'], 'game_ids.*' => ['required', 'integer', 'distinct', 'exists:games,id'], 'sort_order' => ['nullable', 'integer', 'min:1', 'max:100000']] + LicenseDuration::rules($request->all()));
+        $providedOrder = $data['sort_order'] ?? null;
+        unset($data['sort_order']);
         $data = LicenseDuration::productData($data);
         $product = LicenseProduct::create($data + ['is_active' => true]);
+        ProductSortOrder::apply($product, $providedOrder);
         LicenseEvent::create(['user_id' => $request->user()->id, 'action' => 'product_created', 'ip_address' => $request->ip(), 'metadata' => ['product_name' => $product->name]]);
 
         return redirect()->route('products.index')->with('success', 'Paket ditambahkan ke katalog member.');
@@ -87,11 +95,16 @@ class PurchaseController extends Controller
 
     public function updateProduct(Request $request, LicenseProduct $product): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:500'], 'price' => ['required', 'integer', 'between:1,100000000000'], 'game_ids' => ['required', 'array', 'min:1', 'max:100'], 'game_ids.*' => ['required', 'integer', 'distinct', 'exists:games,id']] + LicenseDuration::rules($request->all()));
+        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:500'], 'price' => ['required', 'integer', 'between:1,100000000000'], 'game_ids' => ['required', 'array', 'min:1', 'max:100'], 'game_ids.*' => ['required', 'integer', 'distinct', 'exists:games,id'], 'sort_order' => ['nullable', 'integer', 'min:1', 'max:100000']] + LicenseDuration::rules($request->all()));
+        $providedOrder = $data['sort_order'] ?? null;
+        unset($data['sort_order']);
         $data = LicenseDuration::productData($data);
-        DB::transaction(function () use ($product, $data, $request): void {
+        DB::transaction(function () use ($product, $data, $request, $providedOrder): void {
             $locked = LicenseProduct::whereKey($product->id)->lockForUpdate()->firstOrFail();
             $locked->update($data);
+            if ($providedOrder !== null) {
+                ProductSortOrder::apply($locked, $providedOrder);
+            }
             LicenseEvent::create(['user_id' => $request->user()->id, 'action' => 'product_updated', 'ip_address' => $request->ip(), 'metadata' => ['product_name' => $locked->name]]);
         });
 

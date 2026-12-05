@@ -1,6 +1,7 @@
 @props(['title'=>'Member','license'])
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>{{ $title }} · KazuhaDev.</title><link rel="icon" href="{{ asset('favicon.png') }}" type="image/png"><x-theme-head/>@vite(['resources/css/app.css','resources/js/app.js'])<style>
-body.member-with-sidebar{font-family:'Manrope','Plus Jakarta Sans','Segoe UI Variable','Segoe UI',system-ui,sans-serif}
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>{{ $title }} · KazuhaDev.</title><link rel="icon" href="{{ asset('favicon.png') }}" type="image/png"><x-theme-head/>@fonts @vite(['resources/css/app.css','resources/js/app.js'])<style>
+body.member-with-sidebar{font-family:'Inter','Plus Jakarta Sans','Segoe UI Variable','Segoe UI',system-ui,sans-serif}
+.member-with-sidebar h1,.member-with-sidebar h2,.member-with-sidebar h3,.member-with-sidebar .ms-topbar-label strong,.member-with-sidebar .breadcrumbs strong{font-family:'Plus Jakarta Sans','Segoe UI',ui-sans-serif,system-ui,sans-serif}
 .member-with-sidebar .member-app-shell .member-header{background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 3px 18px #0000000b}
 .member-with-sidebar .member-header .breadcrumbs{font-weight:500;min-width:0}
 .member-with-sidebar .member-header .breadcrumbs strong{font-weight:700}

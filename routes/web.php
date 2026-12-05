@@ -23,6 +23,7 @@ use App\Http\Controllers\ShortlinkController;
 use App\Http\Controllers\StorefrontController;
 use App\Http\Controllers\ToolUpdateController;
 use App\Http\Controllers\VideoController;
+use App\Http\Controllers\FeatureGroupController;
 use App\Http\Middleware\AuthenticateMember;
 use App\Http\Middleware\EnsureAdmin;
 use Illuminate\Support\Facades\Route;
@@ -32,10 +33,45 @@ Route::get('/lang/{lang}', function (string $lang) {
     session()->put('locale', $lang);
     app()->setLocale($lang);
 
-    return redirect()->back();
+    $home = route('home');
+    $candidate = (string) request()->input('return', request()->headers->get('referer', ''));
+
+    if ($candidate === '') {
+        return redirect($home);
+    }
+
+    $parsed = parse_url($candidate);
+    if ($parsed === false) {
+        return redirect($home);
+    }
+
+    if (isset($parsed['scheme']) || isset($parsed['host'])) {
+        if ((isset($parsed['host']) && $parsed['host'] !== request()->getHost())) {
+            return redirect($home);
+        }
+    }
+
+    $path = $parsed['path'] ?? '';
+    $query = isset($parsed['query']) ? '?'.$parsed['query'] : '';
+
+    if ($path === '') {
+        return redirect($home);
+    }
+
+    if (preg_match('#\.(?:png|jpe?g|webp|gif|svg|ico|css|js|woff2?|ttf|mp4|webm|pdf|zip)$#i', $path)
+        || preg_match('#^/screenshots/[^/]+/image$#i', $path)
+        || preg_match('#^/game-artwork/#i', $path)
+        || preg_match('#^/(?:free-access|shortlink)/download#i', $path)
+        || preg_match('#^/lang/(?:id|en)(?:/|\?|$)#i', $path)) {
+        return redirect($home);
+    }
+
+    return redirect($path.$query);
 })->whereIn('lang', ['id', 'en'])->name('lang.switch');
+
 Route::get('/game-artwork/{game}/{kind}', [GameController::class, 'artwork'])->where('kind', 'banner|logo')->name('games.artwork');
 Route::get('/screenshots/{screenshot}/image', [ScreenshotController::class, 'image'])->name('screenshots.image');
+Route::get('/videos/{video}/file', [VideoController::class, 'file'])->name('videos.file');
 Route::prefix('free-access')->name('shortlink.')->group(function (): void {
     Route::get('/', [ShortlinkController::class, 'show'])->name('free');
     Route::post('/start', [ShortlinkController::class, 'start'])->middleware('throttle:12,1,shortlink-start')->block(15, 10)->name('start');
@@ -45,6 +81,9 @@ Route::prefix('free-access')->name('shortlink.')->group(function (): void {
     Route::post('/download', [ShortlinkController::class, 'download'])->middleware('throttle:12,1,shortlink-download')->name('download');
 });
 Route::get('/', [StorefrontController::class, 'landing'])->name('home');
+Route::get('/terms', [StorefrontController::class, 'terms'])->name('terms');
+Route::get('/status', [StorefrontController::class, 'statusPage'])->name('status');
+Route::post('/status/refresh', [StorefrontController::class, 'refreshStatus'])->middleware('throttle:6,1')->name('status.refresh');
 Route::get('/shop', [StorefrontController::class, 'index'])->name('shop');
 Route::post('/checkout', [StorefrontController::class, 'checkout'])->middleware('throttle:10,1')->name('checkout.store');
 Route::get('/payment/success', [StorefrontController::class, 'paymentReturn'])->middleware('throttle:60,1')->name('payment.success');
@@ -114,6 +153,13 @@ Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
     Route::put('/videos/{video}', [VideoController::class, 'update'])->name('videos.update');
     Route::post('/videos/{video}/toggle', [VideoController::class, 'toggle'])->name('videos.toggle');
     Route::delete('/videos/{video}', [VideoController::class, 'destroy'])->name('videos.destroy');
+    Route::get('/features', [FeatureGroupController::class, 'index'])->name('features.index');
+    Route::post('/features/settings', [FeatureGroupController::class, 'updateSettings'])->name('features.settings');
+    Route::post('/features', [FeatureGroupController::class, 'store'])->name('features.store');
+    Route::put('/features/{group}', [FeatureGroupController::class, 'update'])->name('features.update');
+    Route::post('/features/{group}/toggle', [FeatureGroupController::class, 'toggle'])->name('features.toggle');
+    Route::post('/features/{group}/move', [FeatureGroupController::class, 'move'])->name('features.move');
+    Route::delete('/features/{group}', [FeatureGroupController::class, 'destroy'])->name('features.destroy');
     Route::post('/orders/{order}/settle', [PurchaseController::class, 'settle'])->middleware('throttle:30,1')->name('orders.settle');
     Route::post('/orders/{order}/cancel', [PurchaseController::class, 'cancel'])->name('orders.cancel');
     Route::delete('/orders/{order}', [PurchaseController::class, 'destroy'])->name('orders.destroy');

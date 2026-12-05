@@ -38,6 +38,14 @@ class Video extends Model
     {
         return preg_match('/\.(mp4|webm|ogg|m4v)(\?.*)?$/i', $this->url) === 1;
     }
+    public function displayUrl(): string
+    {
+        if (preg_match('#^https?://#i', $this->url)) {
+            return $this->url;
+        }
+
+        return route('videos.file', $this);
+    }
 
     public function scopeActive($query)
     {

@@ -836,6 +836,153 @@ gsap.registerPlugin(ScrollTrigger);
     });
   }
 
+  /* Particle background hero - canvas ringan: titik bergerak + garis penghubung antar-dekat. */
+  function initHeroParticles() {
+    const canvas = document.querySelector('[data-hero-particles]');
+    if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let w = 0;
+    let h = 0;
+    let dpr = 1;
+    let particles = [];
+    let raf = null;
+    let running = false;
+
+    const PALETTE = ['rgba(124,58,237,', 'rgba(167,139,250,', 'rgba(196,181,253,'];
+    const MAX_DIST = 150;
+    const LINE_ALPHA = 0.28;
+
+    const capCount = () => Math.max(40, Math.min(110, Math.floor(w * h / 12000)));
+
+    const makeParticle = () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: (Math.random() - 0.5) * 0.35,
+      r: 1 + Math.random() * 2,
+      color: PALETTE[Math.floor(Math.random() * PALETTE.length)] + (0.45 + Math.random() * 0.45) + ')',
+    });
+
+    const resize = () => {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      particles = Array.from({ length: capCount() }, () => makeParticle());
+    };
+
+    const step = () => {
+      ctx.clearRect(0, 0, w, h);
+      const n = particles.length;
+
+      for (let i = 0; i < n; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < -8) p.x = w + 8; else if (p.x > w + 8) p.x = -8;
+        if (p.y < -8) p.y = h + 8; else if (p.y > h + 8) p.y = -8;
+      }
+
+      for (let i = 0; i < n; i++) {
+        const a = particles[i];
+        for (let j = i + 1; j < n; j++) {
+          const b = particles[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < MAX_DIST * MAX_DIST) {
+            const dist = Math.sqrt(d2);
+            const alpha = LINE_ALPHA * (1 - dist / MAX_DIST);
+            ctx.strokeStyle = `rgba(167,139,250,${alpha.toFixed(3)})`;
+            ctx.lineWidth = dist < MAX_DIST * 0.4 ? 1.4 : 1;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      for (let i = 0; i < n; i++) {
+        const p = particles[i];
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      raf = requestAnimationFrame(step);
+    };
+
+    const start = () => {
+      if (running) return;
+      running = true;
+      raf = requestAnimationFrame(step);
+    };
+    const stop = () => {
+      running = false;
+      cancelAnimationFrame(raf);
+      raf = null;
+    };
+
+    const onVis = () => { if (document.hidden) stop(); else start(); };
+    window.addEventListener('resize', resize);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', stop);
+
+    resize();
+    start();
+  }
+
+  /* Hero rotating phrase (baris kedua judul): tiap frasa tampil 3 detik lalu
+     crossfade 300ms; pause saat hero keluar viewport / tab tidak aktif. */
+  function initHeroRotate() {
+    const root = document.querySelector('[data-hero-rotate]');
+    if (!root) return;
+    const items = Array.from(root.querySelectorAll('.hero__rotate-item'));
+    if (items.length < 2) return;
+    const hero = document.querySelector('.hero');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const HOLD = 3;
+    const DUR = 0.3;
+    if (reduce || typeof gsap === 'undefined') {
+      if (typeof gsap !== 'undefined') gsap.set(items[0], { opacity: 1, y: 0 });
+      return;
+    }
+    gsap.set(items[0], { opacity: 1, y: 0 });
+    gsap.set(items.slice(1), { opacity: 0, y: 16 });
+    let idx = 0;
+    let timer = null;
+    const switchTo = (next) => {
+      gsap.to(items[idx], { y: -16, opacity: 0, duration: DUR, ease: 'power2.out' });
+      gsap.fromTo(items[next], { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: DUR, ease: 'power2.out' });
+      idx = next;
+    };
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { switchTo((idx + 1) % items.length); schedule(); }, HOLD * 1000);
+    };
+    let heroVisible = true;
+    let tabVisible = !document.hidden;
+    const sync = () => {
+      if (!heroVisible || !tabVisible) clearTimeout(timer);
+      else schedule();
+    };
+    if (hero && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        heroVisible = entries[0].isIntersecting;
+        sync();
+      }, { threshold: 0.05 });
+      io.observe(hero);
+    }
+    document.addEventListener('visibilitychange', () => { tabVisible = !document.hidden; sync(); });
+    sync();
+  }
+
   function bootLanding() {
     // Refresh/reload → selalu kembali ke atas halaman (matikan pemulihan posisi scroll browser).
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -874,6 +1021,8 @@ gsap.registerPlugin(ScrollTrigger);
     safe(initKineticTypography);
     safe(initHeroCarousel);
     safe(initLightbox);
+    safe(initHeroParticles);
+    safe(initHeroRotate);
     if (document.readyState === 'complete') {
       ScrollTrigger.refresh();
     } else {

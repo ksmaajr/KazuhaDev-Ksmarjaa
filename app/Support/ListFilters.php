@@ -15,7 +15,7 @@ class ListFilters
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('from') ? ['after_or_equal:from'] : [])],
             'per_page' => ['nullable', 'integer', 'in:8,10,25,50'],
-            'sort' => ['nullable', 'in:newest,oldest,name,amount_desc,amount_asc'],
+            'sort' => ['nullable', 'in:newest,oldest,name,amount_desc,amount_asc,display_order'],
         ]);
     }
 
@@ -47,6 +47,7 @@ class ListFilters
             'name' => $query->orderBy($name)->orderByDesc('id'),
             'amount_desc' => $query->orderByDesc($amount ?? 'id')->orderByDesc('id'),
             'amount_asc' => $query->orderBy($amount ?? 'id')->orderByDesc('id'),
+            'display_order' => $query->orderBy('sort_order')->orderBy('id'),
             default => $query->orderByDesc('id'),
         };
     }

@@ -9,5 +9,6 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // Administrators are created explicitly with php artisan admin:create.
+        $this->call(FeatureSeeder::class);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FeatureGroup;
 use App\Models\Game;
 use App\Models\LicenseKey;
 use App\Models\LicenseProduct;
@@ -9,9 +10,11 @@ use App\Models\PurchaseOrder;
 use App\Models\Screenshot;
 use App\Models\Setting;
 use App\Models\Video;
+use App\Services\PaypalService;
 use App\Services\PurchaseService;
 use App\Services\SumoPodService;
 use App\Support\ListFilters;
+use App\Support\LoaderStatus;
 use App\Support\PaymentSettings;
 use App\Support\PaypalSettings;
 use App\Support\StorefrontPricing;
@@ -38,7 +41,7 @@ class StorefrontController extends Controller
         if ($filters['game'] ?? null) {
             $query->where(fn ($q) => $q->whereJsonContains('game_ids', (int) $filters['game'])->orWhereJsonContains('game_ids', (string) $filters['game']));
         }
-        ListFilters::sort($query, $filters, 'name', 'price');
+        $query->ordered();
         $games = Game::all()->keyBy('id');
         $featureGame = $games->firstWhere('code', 'rules-of-survival') ?? $games->first();
 
@@ -60,7 +63,46 @@ class StorefrontController extends Controller
 
         $stats = $this->landingStats();
 
-        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout, 'logoUrl' => $logoUrl, 'videos' => $videos, 'stats' => $stats, 'usdRate' => StorefrontPricing::usdRate($request), 'pendingInvoices' => $this->pendingInvoices($request, 'purchase')]);
+        $features = collect();
+        $featuresEnabled = true;
+        try {
+            if (Schema::hasTable('feature_groups')) {
+                $featuresEnabled = (bool) filter_var(Setting::valueFor('features_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
+                $features = FeatureGroup::active()->ordered()->with('highlights')->get();
+            }
+        } catch (\Throwable) {
+            $features = collect();
+        }
+
+        return view('landing', ['products' => $query->paginate($filters['per_page'] ?? 8)->withQueryString(), 'games' => $games, 'featureGame' => $featureGame, 'whatsapp' => Setting::valueFor('whatsapp_number'), 'screenshots' => Screenshot::active()->ordered()->get(), 'galleryLayout' => $galleryLayout, 'logoUrl' => $logoUrl, 'videos' => $videos, 'stats' => $stats, 'usdRate' => StorefrontPricing::usdRate($request), 'pendingInvoices' => $this->pendingInvoices($request, 'purchase'), 'features' => $features, 'featuresEnabled' => $featuresEnabled, 'featuresEyebrow' => Setting::valueFor('features_eyebrow', 'Feature Overview'), 'featuresTitle' => Setting::valueFor('features_title', 'Explore ROS Features'), 'featuresIntro' => Setting::valueFor('features_intro', 'Explore player visuals, aim controls, weapon options, and a customizable in-game interface.')]);
+    }
+
+    public function terms(): View
+    {
+        $logoUrl = Setting::valueFor('site_logo') ? route('settings.logo') : asset('images/brand/IMG_3671.PNG');
+
+        return view('terms', [
+            'whatsapp' => Setting::valueFor('whatsapp_number'),
+            'logoUrl' => $logoUrl,
+        ]);
+    }
+
+    public function statusPage(Request $request): View
+    {
+        $logoUrl = Setting::valueFor('site_logo') ? route('settings.logo') : asset('images/brand/IMG_3671.PNG');
+
+        return view('status', [
+            'whatsapp' => Setting::valueFor('whatsapp_number'),
+            'logoUrl' => $logoUrl,
+            'status' => (new LoaderStatus)->summary(),
+        ]);
+    }
+
+    public function refreshStatus(Request $request): RedirectResponse
+    {
+        (new LoaderStatus)->forget();
+
+        return redirect()->route('status')->with('success', __('Status has been refreshed.'));
     }
 
     /**
@@ -232,7 +274,7 @@ class StorefrontController extends Controller
         ]);
     }
 
-    public function payment(Request $request, PurchaseOrder $order, SumoPodService $service, \App\Services\PaypalService $paypal): RedirectResponse
+    public function payment(Request $request, PurchaseOrder $order, SumoPodService $service, PaypalService $paypal): RedirectResponse
     {
         $this->authorizeOrder($request, $order);
         app(PurchaseService::class)->expireUnpaid($order);
@@ -246,8 +288,10 @@ class StorefrontController extends Controller
             $invoice = $paypal->createOrder($order);
             if ($invoice->gateway_payment_url) {
                 $request->session()->put('payment_return_order', $invoice->number);
+
                 return redirect()->away($invoice->gateway_payment_url);
             }
+
             return redirect()->route('checkout.receipt', ['order' => $order->number]);
         }
         abort_unless(PaymentSettings::ready(), 422, PaymentSettings::unavailableReason());
@@ -255,10 +299,11 @@ class StorefrontController extends Controller
         if ($invoice->gateway_payment_id) {
             $request->session()->put('payment_return_order', $invoice->number);
         }
+
         return redirect()->route('checkout.receipt', ['order' => $order->number]);
     }
 
-    public function paypalReturn(Request $request, PurchaseOrder $order, \App\Services\PaypalService $paypal): RedirectResponse
+    public function paypalReturn(Request $request, PurchaseOrder $order, PaypalService $paypal): RedirectResponse
     {
         $this->authorizeOrder($request, $order);
         $paypalOrderId = $request->query('token');
@@ -269,12 +314,14 @@ class StorefrontController extends Controller
         if ($order->status !== 'paid' && $order->gateway_status === 'pending_review') {
             $redirect->with('info', 'PayPal sedang meninjau pembayaran. Invoice tetap belum dibayar sampai PayPal mengonfirmasi capture. Halaman akan diperbarui setelah konfirmasi.');
         }
+
         return $redirect->header('Cache-Control', 'private, no-store');
     }
 
     public function paypalCancel(Request $request, PurchaseOrder $order): RedirectResponse
     {
         $this->authorizeOrder($request, $order);
+
         return redirect()->route('checkout.receipt', ['order' => $order->number])->with('info', 'PayPal checkout was closed. Your invoice remains unpaid until it expires or is cancelled.');
     }
 
@@ -308,7 +355,7 @@ class StorefrontController extends Controller
         $order = $order->fresh();
 
         if ($order->status === 'pending' && $order->gateway_status === 'pending_review' && $order->payment_provider === 'PayPal') {
-            rescue(fn () => app(\App\Services\PaypalService::class)->refreshPendingReview($order, $request->ip()));
+            rescue(fn () => app(PaypalService::class)->refreshPendingReview($order, $request->ip()));
             $order->refresh();
         }
 
