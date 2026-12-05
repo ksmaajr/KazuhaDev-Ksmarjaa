@@ -230,6 +230,8 @@ function createEmbedPlayer(card, signal, pauseOthers) {
 function mountShowcases(scope) {
   const controller = new AbortController();
   const { signal } = controller;
+  const desktopLayout = window.matchMedia('(min-width: 1200px)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const players = [];
   const cleanups = [];
   const pauseOthers = (exception) => players.forEach((player) => {
@@ -247,7 +249,15 @@ function mountShowcases(scope) {
     if (!cards.length || !stage) return;
     const cardPlayers = cards.map((card) => createVideoPlayer(card, signal, pauseOthers) || createEmbedPlayer(card, signal, pauseOthers));
     players.push(...cardPlayers.filter(Boolean));
+    const layers = [...cards, ...echoes];
+    const animations = new Map();
+    const layerAnimations = new Map();
+    const imageDecodes = new WeakMap();
+    const enhancedMotion = typeof stage.animate === 'function';
+    const easing = getComputedStyle(root).getPropertyValue('--landing-ease').trim();
     let activeIndex = 0;
+    let requestedIndex = 0;
+    let navigationRequest = 0;
     let nearViewport = false;
     let gesture = null;
     let suppressClickUntil = 0;
@@ -255,28 +265,109 @@ function mountShowcases(scope) {
     let lastWheel = 0;
     let lastNavigation = 0;
 
+    if (enhancedMotion) root.dataset.motion = 'enhanced';
+    const stopAnimations = () => {
+      animations.forEach((animation) => animation.cancel());
+      animations.clear();
+      layerAnimations.forEach((animation) => animation.cancel());
+      layerAnimations.clear();
+      delete root.dataset.animating;
+    };
+    const prepareImage = (image) => {
+      if (imageDecodes.get(image)?.src !== image.src) {
+        image.loading = 'eager';
+        imageDecodes.set(image, { src: image.src, ready: image.decode?.().catch(() => {}) || Promise.resolve() });
+      }
+      return imageDecodes.get(image).ready;
+    };
+    const prepareVisibleImages = () => {
+      layers.filter((layer) => !layer.hidden).forEach((layer) => selectAll(layer, 'img').forEach(prepareImage));
+    };
     const render = (announce = false) => {
+      const animate = announce && enhancedMotion && !reducedMotion.matches && !document.hidden;
+      const previous = new Map(animate ? layers.filter((layer) => !layer.hidden).map((layer) => {
+        const style = getComputedStyle(layer);
+        return [layer, { transform: style.transform, opacity: Number(style.opacity), layer: Number(style.zIndex), active: layer.classList.contains('is-active'), offset: Number(layer.style.getPropertyValue('--landing-offset')) }];
+      }) : []);
+      stopAnimations();
+      const targets = [];
       const occupied = new Set();
       cards.forEach((card, index) => {
         let offset = (index - activeIndex + cards.length) % cards.length;
         if (offset > Math.floor(cards.length / 2)) offset -= cards.length;
         const active = offset === 0;
         const depth = Math.abs(offset);
+        const visible = depth <= 2;
         if (depth <= 2) occupied.add(offset);
-        card.hidden = depth > 2;
+        card.hidden = !visible && !previous.has(card);
         card.classList.toggle('is-active', active);
         card.inert = !active;
         card.setAttribute('aria-hidden', String(!active));
-        card.style.setProperty('--landing-offset', String(offset));
+        card.style.setProperty('--landing-offset', String(Math.sign(offset) * Math.min(depth, 3)));
         card.style.setProperty('--landing-scale', String(1 - Math.min(depth, 3) * .07));
-        card.style.setProperty('--landing-opacity', String(active ? 1 : depth === 1 ? .7 : .4));
+        card.style.setProperty('--landing-opacity', String(!visible ? 0 : active ? 1 : depth === 1 ? .7 : .4));
         card.style.setProperty('--landing-layer', String(10 - Math.min(depth, 3) * 2));
+        targets.push({ element: card, visible, offset });
       });
       echoes.forEach((echo) => {
-        echo.hidden = occupied.has(Number(echo.dataset.stackEcho));
+        const offset = Number(echo.dataset.stackEcho);
+        const visible = !occupied.has(offset);
+        echo.hidden = !visible && !previous.has(echo);
         const image = select(echo, 'img');
-        if (image.getAttribute('src') !== cards[activeIndex].dataset.poster) image.src = cards[activeIndex].dataset.poster;
+        if ((!previous.has(echo) || !visible) && image.getAttribute('src') !== cards[activeIndex].dataset.poster) image.src = cards[activeIndex].dataset.poster;
+        targets.push({ element: echo, visible, offset });
       });
+      if (animate) {
+        const step = parseFloat(getComputedStyle(root).getPropertyValue('--landing-step'));
+        const transformAt = (offset) => {
+          const scale = 1 - Math.min(Math.abs(offset), 3) * .07;
+          return `translate3d(${desktopLayout.matches ? offset * step : 0}px, ${desktopLayout.matches ? 0 : offset * step}px, ${(1 - scale) * -240}px) scale(${scale}) rotate${desktopLayout.matches ? 'Y' : 'X'}(${offset * -1}deg)`;
+        };
+        const destinations = targets.filter(({ element, visible }) => visible || previous.has(element)).map((target) => {
+          const style = getComputedStyle(target.element);
+          return { ...target, transform: style.transform, opacity: target.visible ? Number(style.opacity) : 0, layer: Number(style.zIndex) };
+        });
+        root.dataset.animating = 'true';
+        destinations.forEach(({ element, visible, offset, transform, opacity, layer }) => {
+          const from = previous.get(element);
+          const edge = Math.sign(offset || 1) * 3;
+          const recycled = from && visible && element.hasAttribute('data-stack-card') && from.offset !== 0 && offset !== 0 && Math.abs(offset - from.offset) > cards.length / 2;
+          const outgoing = from && !element.classList.contains('is-active') && (from.active || from.layer >= 10);
+          const frames = recycled ? [
+            { transform: from.transform, opacity: from.opacity, offset: 0, easing },
+            { transform: transformAt(Math.sign(from.offset) * 3), opacity: 0, offset: .42 },
+            { transform: transformAt(edge), opacity: 0, offset: .43, easing },
+            { transform, opacity, offset: 1 },
+          ] : outgoing ? [
+            { transform: from.transform, opacity: from.opacity, offset: 0, easing },
+            { opacity: 0, offset: .42 },
+            { opacity: 0, offset: .43, easing },
+            { transform: visible ? transform : transformAt(Math.sign(from.offset || offset || 1) * 3), opacity, offset: 1 },
+          ] : [
+            { transform: from?.transform || transformAt(edge), opacity: from?.opacity || 0 },
+            { transform: visible ? transform : transformAt(Math.sign(from?.offset || offset || 1) * 3), opacity },
+          ];
+          const animation = element.animate(frames, { duration: 560, easing: recycled || outgoing ? 'linear' : easing });
+          animations.set(element, animation);
+          if (from && from.layer !== layer) {
+            layerAnimations.set(element, element.animate([
+              { zIndex: String(from.layer), offset: 0 },
+              { zIndex: String(from.layer), offset: .42 },
+              { zIndex: String(layer), offset: .43 },
+              { zIndex: String(layer), offset: 1 },
+            ], { duration: 560 }));
+          }
+          animation.finished.then(() => {
+            if (animations.get(element) !== animation) return;
+            if (!visible) element.hidden = true;
+            animations.delete(element);
+            animation.cancel();
+            layerAnimations.get(element)?.cancel();
+            layerAnimations.delete(element);
+            if (!animations.size) delete root.dataset.animating;
+          }, () => {});
+        });
+      }
       dots.forEach((dot, index) => {
         const active = index === activeIndex;
         dot.classList.toggle('is-active', active);
@@ -286,36 +377,57 @@ function mountShowcases(scope) {
       counter.textContent = `${activeIndex + 1} / ${cards.length}`;
       root.dataset.activeIndex = String(activeIndex);
       if (announce) announcement.textContent = `${counter.textContent} — ${caption.textContent}`;
-      if (nearViewport) cardPlayers[activeIndex]?.prepare();
+      if (nearViewport) {
+        prepareVisibleImages();
+        cardPlayers[activeIndex]?.prepare();
+      }
     };
     const goTo = (index) => {
-      const nextIndex = (index + cards.length) % cards.length;
-      if (nextIndex === activeIndex) return;
-      if (cards[activeIndex].contains(document.activeElement)) root.focus({ preventScroll: true });
-      cardPlayers[activeIndex]?.deactivate();
-      activeIndex = nextIndex;
-      render(true);
+      requestedIndex = ((index % cards.length) + cards.length) % cards.length;
+      const nextIndex = requestedIndex;
+      const request = ++navigationRequest;
+      root.removeAttribute('aria-busy');
+      const commit = () => {
+        if (signal.aborted || request !== navigationRequest) return;
+        root.removeAttribute('aria-busy');
+        if (nextIndex === activeIndex) return;
+        if (cards[activeIndex].contains(document.activeElement)) root.focus({ preventScroll: true });
+        cardPlayers[activeIndex]?.deactivate();
+        activeIndex = nextIndex;
+        render(true);
+      };
+      const pendingImages = selectAll(cards[nextIndex], 'img').filter((image) => !image.complete).map(prepareImage);
+      if (pendingImages.length) {
+        root.setAttribute('aria-busy', 'true');
+        Promise.all(pendingImages).then(commit);
+      } else {
+        commit();
+      }
     };
 
-    selectAll(root, '[data-stack-previous]').forEach((button) => button.addEventListener('click', () => goTo(activeIndex - 1), { signal }));
-    selectAll(root, '[data-stack-next]').forEach((button) => button.addEventListener('click', () => goTo(activeIndex + 1), { signal }));
+    selectAll(root, '[data-stack-previous]').forEach((button) => button.addEventListener('click', () => goTo(requestedIndex - 1), { signal }));
+    selectAll(root, '[data-stack-next]').forEach((button) => button.addEventListener('click', () => goTo(requestedIndex + 1), { signal }));
     dots.forEach((dot, index) => dot.addEventListener('click', () => goTo(index), { signal }));
     root.addEventListener('keydown', (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, textarea, select, iframe')) return;
-      const direction = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
+      const directions = desktopLayout.matches
+        ? { ArrowRight: 1, ArrowLeft: -1 }
+        : { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 };
+      const direction = directions[event.key];
       if (cards.length > 1 && (direction || event.key === 'Home' || event.key === 'End')) {
         event.preventDefault();
-        goTo(event.key === 'Home' ? 0 : event.key === 'End' ? cards.length - 1 : activeIndex + direction);
+        goTo(event.key === 'Home' ? 0 : event.key === 'End' ? cards.length - 1 : requestedIndex + direction);
       }
     }, { signal });
     stage.addEventListener('pointerdown', (event) => {
       if (cards.length < 2 || !event.isPrimary || event.button !== 0 || event.target.closest('[data-video-controls], .landing-video-player__error')) return;
-      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: desktopLayout.matches, dragging: false };
     }, { signal });
     stage.addEventListener('pointermove', (event) => {
       if (!gesture || gesture.id !== event.pointerId) return;
-      const vertical = Math.abs(event.clientY - gesture.y);
-      if (vertical > 12 && vertical > Math.abs(event.clientX - gesture.x) * 1.2) {
+      const distance = Math.abs(gesture.horizontal ? event.clientX - gesture.x : event.clientY - gesture.y);
+      const crossDistance = Math.abs(gesture.horizontal ? event.clientY - gesture.y : event.clientX - gesture.x);
+      if (distance > 12 && distance > crossDistance * 1.2) {
         gesture.dragging = true;
         if (!stage.hasPointerCapture(event.pointerId)) stage.setPointerCapture(event.pointerId);
         if (event.cancelable) event.preventDefault();
@@ -323,13 +435,14 @@ function mountShowcases(scope) {
     }, { signal });
     stage.addEventListener('pointerup', (event) => {
       if (!gesture || gesture.id !== event.pointerId) return;
-      const distance = event.clientY - gesture.y;
-      const vertical = Math.abs(distance) > Math.abs(event.clientX - gesture.x) * 1.2;
+      const distance = gesture.horizontal ? event.clientX - gesture.x : event.clientY - gesture.y;
+      const crossDistance = gesture.horizontal ? event.clientY - gesture.y : event.clientX - gesture.x;
+      const alongAxis = Math.abs(distance) > Math.abs(crossDistance) * 1.2;
       if (gesture.dragging) {
         suppressClickUntil = performance.now() + 450;
       }
-      if (gesture.dragging && vertical && Math.abs(distance) >= 36) {
-        goTo(activeIndex + (distance < 0 ? 1 : -1));
+      if (gesture.dragging && alongAxis && Math.abs(distance) >= 36) {
+        goTo(requestedIndex + (distance < 0 ? 1 : -1));
       }
       if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
       gesture = null;
@@ -355,7 +468,7 @@ function mountShowcases(scope) {
       if (now - lastNavigation < 560) return;
       wheelTotal += delta * (event.deltaMode === 1 ? 16 : 1);
       if (Math.abs(wheelTotal) >= 36) {
-        goTo(activeIndex + (wheelTotal > 0 ? 1 : -1));
+        goTo(requestedIndex + (wheelTotal > 0 ? 1 : -1));
         lastNavigation = now;
         wheelTotal = 0;
       }
@@ -364,7 +477,10 @@ function mountShowcases(scope) {
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver(([entry]) => {
         nearViewport = entry.isIntersecting;
-        if (nearViewport) cardPlayers[activeIndex]?.prepare();
+        if (nearViewport) {
+          prepareVisibleImages();
+          cardPlayers[activeIndex]?.prepare();
+        }
         else cardPlayers[activeIndex]?.pause();
       }, { rootMargin: '160px 0px', threshold: 0 });
       observer.observe(stage);
@@ -374,8 +490,49 @@ function mountShowcases(scope) {
     }
     render();
     root.dataset.ready = 'true';
-    cleanups.push(() => { delete root.dataset.ready; });
+    desktopLayout.addEventListener('change', () => { gesture = null; render(); }, { signal });
+    reducedMotion.addEventListener('change', () => render(), { signal });
+    cleanups.push(() => {
+      navigationRequest += 1;
+      stopAnimations();
+      root.removeAttribute('aria-busy');
+      delete root.dataset.motion;
+      delete root.dataset.ready;
+    });
   });
+
+  if ('IntersectionObserver' in window) {
+    const columns = selectAll(scope, '.landing-showcase__column');
+    const reveal = (column, intersecting) => {
+      const focused = column.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+      const visible = reducedMotion.matches || intersecting || focused;
+      column.dataset.inView = String(visible);
+      if (!visible) players.forEach((player) => {
+        if (column.contains(player.element)) player.pause();
+      });
+    };
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => reveal(entry.target, entry.isIntersecting));
+    }, { rootMargin: '-72px 0px -24px 0px', threshold: 0 });
+    const syncVisibility = () => columns.forEach((column) => {
+      const bounds = column.getBoundingClientRect();
+      reveal(column, bounds.bottom > 72 && bounds.top < innerHeight - 24);
+    });
+    columns.forEach((column) => {
+      column.dataset.scrollReveal = 'true';
+      column.addEventListener('focusin', () => reveal(column, true), { signal });
+      observer.observe(column);
+    });
+    syncVisibility();
+    reducedMotion.addEventListener('change', syncVisibility, { signal });
+    cleanups.push(() => {
+      observer.disconnect();
+      columns.forEach((column) => {
+        delete column.dataset.scrollReveal;
+        delete column.dataset.inView;
+      });
+    });
+  }
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pauseOthers();

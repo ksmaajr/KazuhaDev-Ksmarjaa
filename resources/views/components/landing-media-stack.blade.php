@@ -5,15 +5,18 @@
     $nextLabel = $kind === 'image' ? __('Next image') : ($isIndonesian ? 'Video berikutnya' : 'Next video');
     $single = $items->count() < 2;
 @endphp
-<div class="landing-media-stack" data-landing-stack data-kind="{{ $kind }}" data-single="{{ $single ? 'true' : 'false' }}" role="region" aria-roledescription="carousel" aria-labelledby="{{ $headingId }}" tabindex="0">
-  <p class="landing-media-stack__instructions visually-hidden" id="{{ $kind }}-stack-instructions">{{ $isIndonesian ? 'Gunakan tombol panah, indikator, atau usap ke atas dan bawah untuk berpindah. Shift dan roda mouse juga dapat digunakan.' : 'Use the arrow keys, navigation buttons, or swipe up and down to browse. Shift and the mouse wheel also navigate.' }}</p>
+<div class="landing-media-stack" data-landing-stack data-kind="{{ $kind }}" data-single="{{ $single ? 'true' : 'false' }}" role="region" aria-roledescription="carousel" aria-labelledby="{{ $headingId }}" aria-describedby="{{ $kind }}-stack-instructions" tabindex="0">
+  <p class="landing-media-stack__instructions visually-hidden" id="{{ $kind }}-stack-instructions">
+    <span class="landing-media-stack__instructions--vertical">{{ $isIndonesian ? 'Gunakan tombol panah, indikator, atau usap ke atas dan bawah untuk berpindah. Shift dan roda mouse juga dapat digunakan.' : 'Use the arrow keys, navigation buttons, or swipe up and down to browse. Shift and the mouse wheel also navigate.' }}</span>
+    <span class="landing-media-stack__instructions--horizontal">{{ $isIndonesian ? 'Gunakan tombol panah kiri dan kanan, indikator, atau usap ke kiri dan kanan untuk berpindah. Shift dan roda mouse juga dapat digunakan.' : 'Use the left and right arrow keys, navigation buttons, or swipe left and right to browse. Shift and the mouse wheel also navigate.' }}</span>
+  </p>
   <button type="button" class="landing-media-stack__hint landing-media-stack__hint--up" data-stack-next aria-label="{{ $nextLabel }}" @disabled($single)>
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 14 7-7 7 7M5 21l7-7 7 7"/></svg>
     <span>{{ $isIndonesian ? 'Usap ke atas' : 'Swipe up' }}</span>
   </button>
   <div class="landing-media-stack__rail">
     <button type="button" class="landing-media-stack__arrow landing-media-stack__arrow--previous" data-stack-previous aria-label="{{ $previousLabel }}" @disabled($single)><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
-    <div class="landing-media-stack__stage" data-stack-stage aria-describedby="{{ $kind }}-stack-instructions">
+    <div class="landing-media-stack__stage" data-stack-stage>
       @foreach([-2, -1, 1, 2] as $depth)
       <div class="landing-media-card landing-media-card--echo" data-stack-echo="{{ $depth }}" style="--landing-offset:{{ $depth }};--landing-scale:{{ 1 - abs($depth) * 0.07 }};--landing-opacity:{{ abs($depth) === 1 ? '0.64' : '0.32' }};--landing-layer:{{ 10 - abs($depth) * 2 }}" aria-hidden="true">
         <img src="{{ $items->first()['poster'] }}" alt="" width="1280" height="720" loading="lazy" decoding="async" draggable="false">
