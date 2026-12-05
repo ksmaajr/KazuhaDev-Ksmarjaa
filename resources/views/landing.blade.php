@@ -32,15 +32,16 @@
 </header>
 <main id="main">
   <section class="hero" id="beranda" aria-labelledby="hero-title">
+    <canvas class="hero__particles" data-hero-particles aria-hidden="true"></canvas>
     <div class="container hero__inner">
       <div class="hero__content">
         <span class="hero__eyebrow"><x-icon name="gamepad" size="12"/> {{ __('Rules of Survival Cheats') }}</span>
         <h1 class="hero__title" id="hero-title" data-hero-title>
-          <span class="hero__line">{{ __('Enter the battlefield.') }}</span>
+          <span class="hero__line">{{ __('Dominate the lobby.') }}</span>
           <span class="hero__rotate" data-hero-rotate>
-            <span class="hero__rotate-item is-active">{{ __('Take over.') }}</span>
-            <span class="hero__rotate-item">{{ __('Sweep the lobby.') }}</span>
-            <span class="hero__rotate-item">{{ __('Leave your mark.') }}</span>
+            <span class="hero__rotate-item is-active">{{ __('Instant activation.') }}</span>
+            <span class="hero__rotate-item">{{ __('One key per device.') }}</span>
+            <span class="hero__rotate-item">{{ __('Climb the ranks faster.') }}</span>
           </span>
         </h1>
         <p class="hero__desc">{{ __('Rules of Survival cheats by KazuhaDev. Choose your access duration—your license starts at first activation.') }}</p>
@@ -98,17 +99,61 @@
   <section class="stats" id="statistik" aria-labelledby="statistik-title">
     <div class="container stats__inner">
       <div class="stats__item" data-reveal="up">
-        <span class="stats__icon" aria-hidden="true"><x-icon name="users" size="22"/></span>
-        <span class="stats__value">{{ number_format($stats['members'] ?? 0, 0, ',', '.') }}</span>
-        <span class="stats__label">{{ __('Total Members') }}</span>
+        <span class="stats__icon" aria-hidden="true"><x-icon name="users" size="24"/></span>
+        <span class="stats__body">
+          <span class="stats__value">{{ number_format($stats['members'] ?? 0, 0, ',', '.') }}</span>
+          <span class="stats__label">{{ __('Total Members') }}</span>
+          <span class="stats__badge"><span class="dot" aria-hidden="true"></span>{{ __('Live') }}</span>
+        </span>
       </div>
       <div class="stats__item" data-reveal="up">
-        <span class="stats__icon" aria-hidden="true"><x-icon name="shield" size="22"/></span>
-        <span class="stats__value">{{ number_format($stats['active_licenses'] ?? 0, 0, ',', '.') }}</span>
-        <span class="stats__label">{{ __('Active Licenses') }}</span>
+        <span class="stats__icon" aria-hidden="true"><x-icon name="shield" size="24"/></span>
+        <span class="stats__body">
+          <span class="stats__value">{{ number_format($stats['active_licenses'] ?? 0, 0, ',', '.') }}</span>
+          <span class="stats__label">{{ __('Active Licenses') }}</span>
+          <span class="stats__badge"><span class="dot" aria-hidden="true"></span>{{ __('Live') }}</span>
+        </span>
       </div>
     </div>
   </section>
+
+  @if($featuresEnabled && $features->isNotEmpty())
+  <section class="section features" id="fitur" aria-labelledby="fitur-title">
+    <div class="container">
+      <div class="section-head section-head--center">
+        <span class="section-eyebrow" data-reveal="up">{{ $featuresEyebrow }}</span>
+        <h2 class="section-title" id="fitur-title" data-motion-text="words">{{ $featuresTitle }}</h2>
+        @if($featuresIntro)
+          <p class="section-desc" data-reveal="up">{{ $featuresIntro }}</p>
+        @endif
+      </div>
+
+      <div class="features__grid" data-reveal-group="features">
+        @foreach($features as $group)
+        <article class="feature" data-reveal-item>
+          @if($group->icon)
+            <span class="feature__icon" aria-hidden="true"><x-icon :name="$group->icon" size="18"/></span>
+          @else
+            <span class="feature__icon feature__icon--plain" aria-hidden="true"></span>
+          @endif
+          <h3 class="feature__title">{{ $group->title }}</h3>
+          @if($group->description)
+            <p class="feature__desc">{{ $group->description }}</p>
+          @endif
+          @if($group->highlights->isNotEmpty())
+            <div class="feature__tags">
+              @foreach($group->highlights->take(5) as $highlight)
+                <span class="feature__tag">{{ $highlight->text }}</span>
+              @endforeach
+            </div>
+          @endif
+        </article>
+        @endforeach
+      </div>
+    </div>
+  </section>
+  @endif
+
   <section class="section" id="katalog" aria-labelledby="katalog-title">
     <div class="container">
       <div class="section-head section-head--center">
@@ -327,11 +372,12 @@
         <p class="section-desc" data-reveal="up">{{ $videos->isEmpty() ? __('Experience the thrill of Rules Of Survival on video. Videos are on the way.') : __('Watch Rules Of Survival gameplay footage in the score below.') }}</p>
       </div>
       @if($videos->isEmpty())
-      <div class="showcase-video" data-reveal="up">
-        <div class="showcase-video__frame" data-reveal="scale" role="img" aria-label="{{ __('Video showcase area — coming soon') }}">
-          <span class="showcase-video__icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
-          <strong>{{ __('Video coming soon') }}</strong>
-          <p>{{ __('Gameplay footage will be displayed in this area.') }}</p>
+      <div class="showcase-video" data-reveal-group="video">
+        <div class="showcase-video__item" data-reveal-item>
+          <div class="showcase-video__frame">
+            <iframe src="https://www.youtube.com/embed/TZtpXz3NYl8" loading="lazy" title="Rules of Survival gameplay" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          </div>
+          <p class="showcase-video__caption">{{ __('Gameplay preview') }}</p>
         </div>
       </div>
       @else
@@ -340,7 +386,7 @@
         <div class="showcase-video__item" data-reveal-item>
           <div class="showcase-video__frame">
             @if($video->isFile())
-              <video src="{{ $video->url }}" controls preload="metadata"></video>
+              <video src="{{ $video->displayUrl() }}" controls preload="metadata"></video>
             @else
               <iframe src="{{ $video->embedUrl() }}" loading="lazy" title="{{ $video->title ?: 'Video' }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
             @endif
