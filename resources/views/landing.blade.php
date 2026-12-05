@@ -291,106 +291,60 @@ foreach (preg_split('/\s*•\s*/u', trim($product->description)) as $__block) {
     </div>
   </section>
 
-  <section class="section" id="galeri" aria-labelledby="galeri-title">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-eyebrow" data-reveal="left">{{ __('Visual Showcase') }}</span>
-        <h2 class="section-title" id="galeri-title" data-motion-text="words">{{ __('See the Game') }}</h2>
-        <p class="section-desc" data-reveal="up">{{ __('A visual gallery of Rules Of Survival — screenshots and supporting illustrations.') }}</p>
-      </div>
-      @if($screenshots->isEmpty())
-      <div class="gallery-empty" role="status">
-        <span class="gallery-empty__icon" aria-hidden="true"><x-icon name="image" size="26"/></span>
-        <h3 class="gallery-empty__title">{{ __('Gallery coming soon') }}</h3>
-        <p class="gallery-empty__desc">{{ __('Screenshots will appear here once they are added.') }}</p>
-      </div>
-      @else
-      <div class="showcase-grid" data-layout="{{ $galleryLayout }}" data-reveal-group="gallery">
-        @php
-          $galleryLandscape = $screenshots->filter(fn($s) => ($s->height ?? 0) <= 0 || $s->width >= $s->height)->values();
-          $galleryPortrait = $screenshots->filter(fn($s) => ($s->height ?? 0) > 0 && $s->width < $s->height)->values();
-          $galleryLead = $galleryLandscape->take(1);
-          $galleryPairs = $galleryLandscape->slice(1)->chunk(2);
-          $galleryRest = $galleryLandscape->slice(1)->merge($galleryPortrait)->values();
-        @endphp
-        @if($galleryLayout === 'uniform')
-        <div class="showcase-col showcase-col--uniform">
-          @foreach($screenshots as $shot)
-          <x-gallery-figure :shot="$shot"/>
-          @endforeach
+  @php
+      $landingImages = $screenshots->map(fn($shot) => [
+          'type' => 'image',
+          'src' => $shot->imageUrl(),
+          'poster' => $shot->imageUrl(),
+          'title' => $shot->title ?: __('Rules Of Survival atmosphere'),
+          'width' => $shot->width ?: 1280,
+          'height' => $shot->height ?: 720,
+          'placeholder' => $shot->is_placeholder,
+      ])->values();
+      $landingPoster = $landingImages->first()['src'] ?? asset('images/hero/ros-netease-1.jpg');
+      $landingVideos = $videos->map(fn($video) => [
+          'type' => $video->isFile() ? 'video' : 'embed',
+          'src' => $video->isFile() ? $video->displayUrl() : $video->embedUrl(),
+          'poster' => $landingPoster,
+          'title' => $video->title ?: 'Rules Of Survival',
+      ])->values();
+      if ($landingVideos->isEmpty()) {
+          $landingVideos = collect([[
+              'type' => 'embed',
+              'src' => 'https://www.youtube.com/embed/TZtpXz3NYl8',
+              'poster' => $landingPoster,
+              'title' => 'Rules of Survival gameplay',
+          ]]);
+      }
+  @endphp
+  <div class="landing-showcase" id="showcase" data-landing-showcase>
+    <div class="landing-showcase__container">
+      <section class="landing-showcase__column" id="galeri" aria-labelledby="galeri-title">
+        <div class="landing-showcase__heading">
+          <span class="landing-showcase__eyebrow">{{ __('Visual Showcase') }}</span>
+          <h2 class="landing-showcase__title" id="galeri-title">{{ __('See the Game') }}</h2>
+          <p class="landing-showcase__description">{{ __('A visual gallery of Rules Of Survival — screenshots and supporting illustrations.') }}</p>
         </div>
-        @elseif($galleryLayout === 'banner')
-        <div class="showcase-banner">
-          @foreach($galleryLead as $shot)
-          <x-gallery-figure :shot="$shot" :lead="true"/>
-          @endforeach
+        @if($landingImages->isEmpty())
+        <div class="landing-showcase__empty" role="status">
+          <x-icon name="image" size="32"/>
+          <h3>{{ __('Gallery coming soon') }}</h3>
+          <p>{{ __('Screenshots will appear here once they are added.') }}</p>
         </div>
-        @if($galleryRest->isNotEmpty())
-        <div class="showcase-col showcase-col--uniform">
-          @foreach($galleryRest as $shot)
-          <x-gallery-figure :shot="$shot"/>
-          @endforeach
-        </div>
-        @endif
         @else
-        @if($galleryLandscape->isNotEmpty())
-        <div class="showcase-col showcase-col--main">
-          @foreach($galleryLead as $shot)
-          <x-gallery-figure :shot="$shot" :lead="true"/>
-          @endforeach
-          @foreach($galleryPairs as $pair)
-          <div class="showcase-pair">
-            @foreach($pair as $shot)
-            <x-gallery-figure :shot="$shot"/>
-            @endforeach
-          </div>
-          @endforeach
+          <x-landing-media-stack :items="$landingImages" kind="image" heading-id="galeri-title"/>
+        @endif
+      </section>
+      <section class="landing-showcase__column" id="video-showcase" aria-labelledby="video-showcase-title">
+        <div class="landing-showcase__heading">
+          <span class="landing-showcase__eyebrow">{{ __('Video Showcase') }}</span>
+          <h2 class="landing-showcase__title" id="video-showcase-title">{{ __('Watch the Action') }}</h2>
+          <p class="landing-showcase__description">{{ app()->getLocale() === 'id' ? 'Tonton cuplikan gameplay Rules Of Survival dalam showcase di bawah.' : 'Watch Rules Of Survival gameplay footage in the showcase below.' }}</p>
         </div>
-        @endif
-        @if($galleryPortrait->isNotEmpty())
-        <div class="showcase-col showcase-col--side">
-          @foreach($galleryPortrait as $shot)
-          <x-gallery-figure :shot="$shot"/>
-          @endforeach
-        </div>
-        @endif
-        @endif
-      </div>
-      @endif
+        <x-landing-media-stack :items="$landingVideos" kind="video" heading-id="video-showcase-title"/>
+      </section>
     </div>
-  </section>
-
-  <section class="section section--tight" id="video-showcase" aria-labelledby="video-showcase-title">
-    <div class="container">
-      <div class="section-head section-head--center">
-        <span class="section-eyebrow" data-reveal="left">{{ __('Video Showcase') }}</span>
-        <h2 class="section-title" id="video-showcase-title" data-motion-text="words">{{ __('Watch the Action') }}</h2>
-        <p class="section-desc" data-reveal="up">{{ $videos->isEmpty() ? __('Experience the thrill of Rules Of Survival on video. Videos are on the way.') : __('Watch Rules Of Survival gameplay footage in the score below.') }}</p>
-      </div>
-      @if($videos->isEmpty())
-      <div class="showcase-video" data-reveal="up">
-        <div class="showcase-video__frame" data-reveal="scale" role="img" aria-label="{{ __('Video showcase area — coming soon') }}">
-          <iframe src="https://www.youtube.com/embed/TZtpXz3NYl8" loading="lazy" title="Rules of Survival gameplay" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-        </div>
-      </div>
-      @else
-      <div class="showcase-video" data-reveal-group="video">
-        @foreach($videos as $video)
-        <div class="showcase-video__item" data-reveal-item>
-          <div class="showcase-video__frame">
-            @if($video->isFile())
-              <video src="{{ $video->displayUrl() }}" controls preload="metadata"></video>
-            @else
-              <iframe src="{{ $video->embedUrl() }}" loading="lazy" title="{{ $video->title ?: 'Video' }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-            @endif
-          </div>
-          @if($video->title)<p class="showcase-video__caption">{{ $video->title }}</p>@endif
-        </div>
-        @endforeach
-      </div>
-      @endif
-    </div>
-  </section>
+  </div>
 
   <section class="section section--tight" id="cara-beli" aria-labelledby="cara-beli-title">
     <div class="container">

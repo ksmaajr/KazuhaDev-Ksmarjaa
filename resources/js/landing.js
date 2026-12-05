@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { initLandingShowcases } from './landing-showcase';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -769,8 +770,6 @@ gsap.registerPlugin(ScrollTrigger);
     }
   }
 
-  /* Galeri showcase — grid editorial (lih. landing.css), klik-foto → lightbox */
-
   /* Gallery lightbox — foto diklik → tampil besar (fade+scale halus), Tutup via tombol/backdrop/Esc */
   function initLightbox() {
     const box = $('[data-lightbox]');
@@ -1020,6 +1019,7 @@ gsap.registerPlugin(ScrollTrigger);
     safe(initStepsConnect);
     safe(initKineticTypography);
     safe(initHeroCarousel);
+    safe(initLandingShowcases);
     safe(initLightbox);
     safe(initHeroParticles);
     safe(initHeroRotate);
